@@ -42,9 +42,10 @@
     <div class="tgrid" id="tgrid"></div>
     <div class="row2">
       <div>
-        <label for="away">Away dates</label>
-        <textarea id="away" spellcheck="false"></textarea>
-        <p class="hint">One person per line, then the dates they can't serve. Example: Joy Santos: Mar 7, Apr 11-25, Jul</p>
+        <label for="rules">Considerations</label>
+        <textarea id="rules" spellcheck="false" placeholder="Dulce and Mark Anthony"></textarea>
+        <p class="hint">One rule per line. People named on the same line are never scheduled on the same Sunday. Example: Dulce and Mark Anthony</p>
+        <p class="hint" id="rulenote" aria-live="polite"></p>
       </div>
       <div class="gen">
         <div class="yr"><label for="year" style="margin:0">Year</label><select id="year"></select></div>
@@ -195,7 +196,7 @@
     <div class="measures" id="pms"></div>
     <div class="sgrid">
       <div><h4>Serving this month</h4><div class="chips" id="pwho"></div></div>
-      <div><h4>Needs attention</h4><div id="pflag"></div><h4 style="margin-top:16px">Away this month</h4><div id="paway"></div></div>
+      <div><h4>Needs attention</h4><div id="pflag"></div><h4 style="margin-top:16px">Considerations</h4><div id="paway"></div></div>
     </div>
     <div class="sfoot">
       <button id="pcopy">Copy for group chat</button>

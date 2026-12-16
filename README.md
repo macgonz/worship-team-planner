@@ -2,7 +2,7 @@
 
 A small website for a church worship team, with two tabs:
 
-- **Schedule.** Paste your members' names, add away dates and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Nobody is put in two roles on the same Sunday, nobody is scheduled while away, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
+- **Schedule.** Paste your members' names, add considerations and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Nobody is put in two roles on the same Sunday, people you want kept apart are never on the same Sunday, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
 - **Meeting recorder.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
 
 It's a plain static site (HTML, CSS and JavaScript, no build step), so it runs on GitHub Pages for free.
@@ -30,7 +30,7 @@ python3 -m http.server 8000
 
 1. The first time, the lists hold **sample names**. Press **Start with empty lists**, or paste over them.
 2. Paste each role's names, one per line. Someone who can do two roles goes in both lists.
-3. **Away dates:** write one person per line, for example `Joy Santos: Mar 7, Apr 11-25, Jul`. Writing just a month blocks the whole month.
+3. **Considerations:** write one rule per line, for example `Dulce and Mark Anthony`. People named on the same line are never scheduled on the same Sunday. You can name more than two (`Dulce, Mark Anthony, Joy`), and separate names with `and`, `&` or commas.
 4. **Limits:** set the most Sundays each person may serve, per month or per year. "Everyone, at most" sets one limit for the whole team. Tap a role to see only its people; there you can also set one monthly limit for everyone in that role.
 5. Pick the year and press **Generate full year**.
 6. You can change any slot by hand. A conflict turns red, and **Refill this Sunday** fixes it.
