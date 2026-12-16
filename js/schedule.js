@@ -42,7 +42,7 @@ const SAMPLE_AWAY={'Joy Santos':'Mar 7, Apr 11-25','Ella Ramos':'Jul'};
 const slotCount=()=>ROLES.reduce((a,r)=>a+r.n,0);
 const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
 const lc=s=>String(s).toLowerCase();
-let sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
+let rl={piano:true,first:''},sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
 let tFilter='',tSearch='',monthView='days';
 // pins: slots set by hand ('day|role|slot'); outs: people who can't make a Sunday (day -> [names]); away: name -> "Mar 7, Apr 11-25"
 const isPin=(k,r,j)=>!!pins[k+'|'+r+'|'+j];
@@ -68,7 +68,14 @@ const today0=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
 const futureIdx=f=>DATES.map((d,i)=>[d,i]).filter(([d])=>d>=today0()&&(!f||f(d))).map(([,i])=>i);
 const nextIdx=()=>{const f=futureIdx();return f.length?f[0]:0};
 
-function save(){store(KEYS.schedule,{team,rulesTxt,year,sched,limits,defM,roleLim,sample,pins,outs,away,dirty})}
+function save(){syncRL();store(KEYS.schedule,{team,rulesTxt,year,sched,limits,defM,roleLim,sample,pins,outs,away,dirty,rl})}
+// who leads rehearsal: the chosen person whenever they serve on the Worship Team, otherwise the pianist
+function prefRL(day){const on=new Set(WT.flatMap(id=>day[id]||[]).filter(Boolean));
+ if(rl.first&&on.has(rl.first))return rl.first;if(rl.piano&&day.piano&&day.piano[0])return day.piano[0];return ''}
+function syncRL(){let T=null;futureIdx().forEach(i=>{const k=key(DATES[i]);if(!sched[k])return;const day=ensure(k);if(isPin(k,'rehearsal',0))return;
+ const p=prefRL(day);if(p){day.rehearsal[0]=p;return}
+ if(!WT.some(id=>day[id].some(Boolean))){day.rehearsal[0]='';return}
+ if(!day.rehearsal[0]||!WT.some(id=>day[id].includes(day.rehearsal[0]))&&!team.rehearsal.includes(day.rehearsal[0])){day.rehearsal[0]='';if(team.rehearsal.length){T=T||tallies();fillDay(i,T,'rehearsal',null,true)}}})}
 
 const limM=p=>+((limits[p]||{}).m||defM)||Infinity;
 const limY=p=>+((limits[p]||{}).y||0)||Infinity;
@@ -91,7 +98,7 @@ function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k
  const roles=only?[RO(only)]:[...ROLES].sort((a,b)=>(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
  if(only)ROLES.forEach(r=>{if(r.id!==only)(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
  roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;const was=used.has(p);useAdd(used,p,r.id);if(!pinCounted)addT(T,r.id,p,i,was)}}});
- roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){const p=pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
+ roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){let p='';if(r.id==='rehearsal'){const v={};ROLES.forEach(x=>v[x.id]=only&&x.id!==only?(old[x.id]||[]):(day[x.id]||[]));p=prefRL(v)}p=p||pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
  const out={};ROLES.forEach(r=>out[r.id]=only&&r.id!==only?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out}
 const dayStr=d=>fmt(d,{month:'short',day:'numeric'});
 // after a change by hand: redo one role for the rest of that month (past Sundays and slots set by hand stay)
@@ -165,7 +172,7 @@ let R=null;
 function snap(){return JSON.stringify({sched,pins,outs})}
 function restore(sn){const o=JSON.parse(sn);sched=o.sched;pins=o.pins;outs=o.outs}
 function undoTo(sn){restore(sn);save();all();toast('Undone.')}
-function withUndo(msg,sn){toastAction(msg,'Undo',()=>undoTo(sn),20000)}
+function withUndo(msg,sn){toastAction(msg,'Undo',()=>undoTo(sn),8000)}
 function candidates(rid,j){const i=cur,d=DATES[i],k=key(d),day=ensure(k),r=RO(rid),was=day[rid][j],T=tallies();
  const on=new Set();ROLES.forEach(x=>day[x.id].forEach((p,jj)=>{if(p&&!(x.id===rid&&jj===j))on.add(p)}));
  const list=team[rid].filter(p=>p!==was).map(p=>{let no='';
@@ -256,7 +263,7 @@ $('yCancel').onclick=()=>closeModal('ymodal');
 $('gen').onclick=()=>{const sn=JSON.stringify({sched,pins,outs,year});const y=+$('year').value,keep=$('keepHand').checked;
  if(y!==year){year=y;if(keep){pins={};outs={}}}
  generate(keep);month=0;cur=nextIdx();month=DATES[cur].getMonth();closeModal('ymodal');all();
- toastAction('Built all '+DATES.length+' Sundays of '+year+'.'+(keep?' Changes you made by hand stayed.':''),'Undo',()=>{const o=JSON.parse(sn);year=o.year;DATES=sundays(year);restore(sn);save();all();toast('Undone.')},20000)};
+ toastAction('Built all '+DATES.length+' Sundays of '+year+'.'+(keep?' Changes you made by hand stayed.':''),'Undo',()=>{const o=JSON.parse(sn);year=o.year;DATES=sundays(year);restore(sn);save();all();toast('Undone.')},8000)};
 
 // month summary and week preview (modals)
 function monthText(){const L=[fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up',''];
@@ -368,15 +375,19 @@ function renderTeam(){const T=tallies(),ps=people().sort((a,b)=>a.localeCompare(
  const need=ROLES.filter(r=>team[r.id].length<r.n);
  if(need.length&&ps.length)$('tList').insertAdjacentHTML('afterbegin',`<p class="note warn" style="margin:10px">Not enough people for: ${need.map(r=>esc(r.name.toLowerCase())+' (needs '+r.n+', has '+team[r.id].length+')').join(', ')}.</p>`);
  $('defm').value=String(defM);
+ $('rlPiano').checked=rl.piano;
+ const wtp=[...new Set(WT.flatMap(id=>team[id]))].sort((a,b)=>a.localeCompare(b));if(rl.first&&!wtp.includes(rl.first))wtp.unshift(rl.first);
+ $('rlFirst').innerHTML='<option value="">Nobody</option>'+wtp.map(p=>`<option ${p===rl.first?'selected':''}>${esc(p)}</option>`).join('');
  $('rLims').innerHTML=ROLES.map(r=>`<div class="rlim"><span class="ric">${svg(r.id,18)}</span><label for="rl-${r.id}">${r.name}</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month each</option>`).join('')}</select></div>`).join('')}
 $('tFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tFilter=b.dataset.f===tFilter?'':b.dataset.f;renderTeam()});
 $('tSearch').addEventListener('input',e=>{tSearch=e.target.value;renderTeam()});
 $('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b)openPerson(b.dataset.p)});
 $('defm').onchange=e=>{defM=+e.target.value;teamChanged()};
+$('rlPiano').onchange=e=>{rl.piano=e.target.checked;rlChanged('Rehearsal leaders updated on coming Sundays.')};
+$('rlFirst').onchange=e=>{rl.first=e.target.value;rlChanged('Rehearsal leaders updated on coming Sundays.')};
 $('rLims').addEventListener('change',e=>{const t=e.target;if(!t.dataset.role)return;roleLim[t.dataset.role]=+t.value||0;if(!roleLim[t.dataset.role])delete roleLim[t.dataset.role];teamChanged()});
-function teamChanged(msg){dirty=true;if(sample)sample=false;fillRehearsal();save();all();if(msg)toast(msg)}
-// fill open rehearsal leader slots on coming Sundays (other roles stay as they are)
-function fillRehearsal(){if(!team.rehearsal.length)return 0;let n=0;const T=tallies();futureIdx(()=>true).forEach(i=>{const k=key(DATES[i]),day=ensure(k);if(day.rehearsal.some(p=>!p)){fillDay(i,T,'rehearsal',null,true);n++}});return n}
+function rlChanged(msg){save();all();toast(msg)}
+function teamChanged(msg){dirty=true;if(sample)sample=false;save();all();if(msg)toast(msg)}
 
 // rename someone everywhere
 function renameAll(a,b){if(a===b)return;ROLES.forEach(r=>{team[r.id]=team[r.id].map(p=>p===a?b:p);team[r.id]=[...new Set(team[r.id])]});
@@ -525,11 +536,11 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
 // ---------- start ----------
 function all(){renderSunday();renderMonth();renderTeam()}
 {const st=load(KEYS.schedule),now=new Date(),y0=now.getMonth()===11?now.getFullYear()+1:now.getFullYear();
- if(st&&st.team){limits=st.limits||{};roleLim=st.roleLim||{};defM=st.defM||0;team=st.team;rulesTxt=st.rulesTxt||'';year=st.year||y0;sched=st.sched||{};sample=!!st.sample;pins=st.pins||{};outs=st.outs||{};setAway(st.away||{});dirty=!!st.dirty;DATES=sundays(year)}
+ if(st&&st.team){limits=st.limits||{};roleLim=st.roleLim||{};defM=st.defM||0;team=st.team;rulesTxt=st.rulesTxt||'';year=st.year||y0;sched=st.sched||{};sample=!!st.sample;pins=st.pins||{};outs=st.outs||{};setAway(st.away||{});dirty=!!st.dirty;rl=Object.assign({piano:true,first:''},st.rl||{});DATES=sundays(year)}
  else{sample=true;limits={'Grace Uy':{m:2},'Joy Santos':{m:2},'Mark Reyes':{y:20}};team=JSON.parse(JSON.stringify(SAMPLE));rulesTxt=SAMPLE_RULES;setAway(SAMPLE_AWAY);year=y0;DATES=sundays(year)}
  if(sample&&!(team.rehearsal||[]).length)team.rehearsal=SAMPLE.rehearsal.slice();
  ROLES.forEach(r=>team[r.id]=(team[r.id]||[]).filter(Boolean));setRules(rulesTxt);
- if(!Object.keys(sched).length)generate(false);else if(fillRehearsal())save();
+ if(!Object.keys(sched).length)generate(false);save();
  cur=nextIdx();month=DATES[cur].getMonth()}
 window.teamPeople=()=>people();
 all();route();

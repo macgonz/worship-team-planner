@@ -4,7 +4,7 @@ For Beacon of Hope Baptist Church, Bangkok.
 
 A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). It has four tabs:
 
-- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 1 rehearsal leader, 1 kids teacher, 1 juniors teacher, 2 ushers). The rehearsal leader may also play or sing in the Worship Team that Sunday, but not teach or usher that Sunday. Everyone else has one role per Sunday. Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
+- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 1 rehearsal leader, 1 kids teacher, 1 juniors teacher, 2 ushers). The pianist leads rehearsal, except on Sundays when the person picked under Team → Who leads rehearsal is serving on the Worship Team; then that person leads. The rehearsal leader may also play or sing in the Worship Team that Sunday, but not teach or usher that Sunday. Everyone else has one role per Sunday. Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
 - **Month.** Every Sunday of a month on one screen, a list of anything to fix, and who serves how often. Build a whole year, and export to PDF, Excel, Google Sheets, or copy and paste.
 - **Team.** One card per person, with their roles, limits, away dates, and who they're kept apart from.
 - **Meetings.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.

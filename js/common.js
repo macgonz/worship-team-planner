@@ -13,7 +13,12 @@ function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 
 let toastTimer;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.pointerEvents = ''; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3600); }
+function hideToast() { const t = $('toast'); t.classList.remove('on'); t.style.pointerEvents = ''; clearTimeout(toastTimer); }
+/* every pop-up gets a close button, so it never has to block the view */
+function toastFill(msg) { const t = $('toast'); t.textContent = ''; const m = document.createElement('span'); m.className = 'tmsg'; m.textContent = msg; t.appendChild(m);
+  const x = document.createElement('button'); x.className = 'tx'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕'; x.onclick = hideToast; t.appendChild(x);
+  t.style.pointerEvents = 'auto'; t.classList.add('on'); clearTimeout(toastTimer); return t; }
+function toast(msg) { toastFill(msg); toastTimer = setTimeout(hideToast, 3000); }
 
 /* ---------- settings ---------- */
 const DEFAULT_FOLDER = '1_5UpnJeK9CEfjavur4L5IN2aGLwna8pK';
@@ -289,11 +294,11 @@ async function driveLatestJson(tokenPromise) {
 
 /* a toast with one button, e.g. Undo */
 function toastAction(msg, label, fn, ms) {
-  const t = $('toast'); t.textContent = msg + ' ';
+  const t = toastFill(msg);
   const b = document.createElement('button'); b.className = 'tbtn'; b.textContent = label;
-  b.onclick = () => { t.classList.remove('on'); t.style.pointerEvents = ''; fn(); };
-  t.appendChild(b); t.classList.add('on'); t.style.pointerEvents = 'auto';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('on'); t.style.pointerEvents = ''; }, ms || 10000);
+  b.onclick = () => { hideToast(); fn(); };
+  t.insertBefore(b, t.lastChild);
+  toastTimer = setTimeout(hideToast, ms || 6000);
 }
 
 function showSheetLink(el, url, lead) {

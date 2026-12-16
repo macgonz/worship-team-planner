@@ -180,6 +180,10 @@ header .wrap{position:relative}
 .pitem p{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:min(92vw,520px);font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
+.toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px}.toast .tmsg{flex:1;min-width:0}.toast .tbtn{margin-left:0;flex:none}
+.toast .tx{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:0;background:transparent;color:inherit;font-size:16px;line-height:1;opacity:.75;cursor:pointer}.toast .tx:hover{opacity:1;background:rgba(127,127,127,.18)}
+.stk{display:block;margin-top:14px;font-weight:600}.stk select{display:block;width:100%;margin-top:8px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600}.chk input{width:20px;height:20px;accent-color:var(--acc)}
 @media(prefers-reduced-motion:reduce){.wave i,.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:500}.stack td:empty{display:none}}
 /* ---- added for the hosted site ---- */
