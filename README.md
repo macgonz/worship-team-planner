@@ -1,1 +1,127 @@
-# worship-team-planner
+# Worship team planner
+
+A small website for a church worship team, with two tabs:
+
+- **Schedule.** Paste your members' names, add away dates and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 2 kids teachers, 2 juniors teachers). Nobody is put in two roles on the same Sunday, nobody is scheduled while away, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
+- **Meeting recorder.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
+
+It's a plain static site (HTML, CSS and JavaScript, no build step), so it runs on GitHub Pages for free.
+
+---
+
+## Publish on GitHub Pages
+
+1. Create a new repository on GitHub, for example `worship-team`.
+2. Upload every file in this folder, keeping the folders (`css`, `js`, `vendor`) as they are. Include the empty `.nojekyll` file.
+3. In the repository, go to **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, then **Save**.
+4. After a minute your site is live at `https://YOUR-USERNAME.github.io/worship-team/`.
+
+The site must be opened over `https://` for the microphone to work. GitHub Pages already does this.
+
+To try it on your own computer first, run this in the folder and open `http://localhost:8000`:
+
+```bash
+python3 -m http.server 8000
+```
+
+---
+
+## Using the schedule
+
+1. The first time, the lists hold **sample names**. Press **Start with empty lists**, or paste over them.
+2. Paste each role's names, one per line. Someone who can do two roles goes in both lists.
+3. **Away dates:** write one person per line, for example `Joy Santos: Mar 7, Apr 11-25, Jul`. Writing just a month blocks the whole month.
+4. **Limits:** set the most Sundays each person may serve, per month or per year. "Everyone, at most" sets one limit for the whole team. Tap a role to see only its people; there you can also set one monthly limit for everyone in that role.
+5. Pick the year and press **Generate full year**.
+6. You can change any slot by hand. A conflict turns red, and **Refill this Sunday** fixes it.
+7. **Month summary** shows one month at a glance. From there you can copy it for a group chat or save it as a PDF.
+8. **Export** gives you a PDF of the year (one page per month), an Excel file, a new Google Sheet, or rows to paste.
+
+## Using the meeting recorder
+
+1. Type a title, and optionally pick **Who is speaking** (it labels the next lines) and the **Transcript language**.
+2. Press the round button to record. Use **Pause** if needed, and press the button again to stop.
+3. Fix anything in the transcript by clicking on it. You can also type extra lines, or **Paste a transcript** that came from somewhere else.
+4. Press **Summarize meeting**, check the summary, then export it.
+5. Past meetings are listed at the bottom. The audio file isn't kept, so use **Download recording** if you need it.
+
+**Browser support.**
+- **Audio recording** works in Chrome, Edge, Safari and Firefox.
+- **Live transcript** uses the browser's built-in speech recognition:
+  - **Works:** Chrome and Edge on a computer or Android phone.
+  - **Some devices:** Safari.
+  - **Not available:** Firefox. You can still record, type notes, or paste a transcript.
+- **Privacy:** in Chrome, the live transcript sends audio to Google's speech service.
+
+---
+
+## Optional: summaries by Claude
+
+Without setup, **Summarize meeting** makes a quick summary on its own by picking out sentences with cue words like "will", "please" and "agreed". For a proper summary written by Claude:
+
+1. Create an account at **console.anthropic.com**, add billing, and create an **API key**.
+2. On the site, open **Settings**, paste the key into **Claude API key**, and press **Save settings**.
+
+Notes:
+- **Model:** each summary is one request to the `claude-opus-5-5` model, billed to your Anthropic account. A one-hour meeting costs roughly ten US cents.
+- **Where the key is kept:** only in that browser. It's never in the website's code, so publishing the site doesn't expose it. Tick **Remember the key on this device** only on your own computer or phone.
+- **Other leaders:** anyone else who uses the site enters their own key in their own browser.
+
+## Optional: save straight to Google Sheets
+
+Without setup, use **Excel / Sheets file** (then in Google Sheets: File → Import → Upload) or **Copy rows**. To create Sheets directly in your Google Drive, make a free Google OAuth client ID once (about five minutes):
+
+1. Go to **console.cloud.google.com** and create a project (any name).
+2. **APIs & Services → Library**: search for **Google Sheets API** and click **Enable**.
+3. **APIs & Services → OAuth consent screen**: choose **External** and fill in the app name and your email. Add the scope `.../auth/drive.file`. Under **Test users**, add the Google accounts that will use the site.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized JavaScript origins:** add `https://YOUR-USERNAME.github.io`. Add `http://localhost:8000` too if you test locally.
+5. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`), paste it into **Settings → Google OAuth client ID** on the site, and save.
+
+The first time you press **Save to Google Sheets**, Google asks you to sign in and allow access. The site only asks for permission to create and edit the files it makes (`drive.file`), not the rest of your Drive. While the consent screen is in "Testing" mode, only the test users you added can sign in.
+
+---
+
+## Where your data is kept
+
+Everything (team lists, limits, schedule, meetings, settings) is saved in the browser you use, with `localStorage`. Nothing is sent to a server, except:
+- the transcript, which goes to Claude when you summarize with an API key;
+- exports you send to Google Sheets;
+- speech recognition audio, which Chrome sends to Google.
+
+Because the data lives in one browser:
+- another computer or phone won't see it;
+- clearing the browser's site data erases it.
+
+Use **Settings → Download backup** regularly. **Restore from backup** loads that file on another device. The backup leaves out the API key.
+
+## Files
+
+```
+index.html          page markup
+css/style.css       styles (wine and orange, sheet-music theme)
+js/common.js        storage, downloads, PDF builder, Google Sheets, settings, tabs
+js/schedule.js      schedule tab
+js/meeting.js       meeting recorder tab
+vendor/             bundled libraries, so the site works without other CDNs
+  jspdf.umd.min.js      jsPDF 2.5.1 (MIT)
+  xlsx.full.min.js      SheetJS Community Edition 0.18.5 (Apache-2.0)
+  anthropic-sdk.mjs     Anthropic TypeScript SDK 1.16.0, bundled for the browser (Apache-2.0)
+  licenses/             license texts for the above
+```
+
+Fonts (Outfit and Noto Music) load from Google Fonts.
+
+## Changing the roles
+
+The roles and how many people each needs are at the top of `js/schedule.js`:
+
+```js
+const ROLES=[
+ {id:'lead',name:'Worship leader',n:1},{id:'guitar',name:'Guitarists',n:2},{id:'bass',name:'Bassist',n:1},
+ {id:'piano',name:'Pianist',n:1},{id:'cajon',name:'Cajonist',n:1},{id:'singers',name:'Singers',n:3},{id:'ushers',name:'Ushers',n:2},
+ {id:'kids',name:'Kids teachers',n:2},{id:'juniors',name:'Juniors teachers',n:2}];
+```
+
+Change `n` to change the number of slots. If you add a role, also add an icon for its `id` in `ICON` just above it.

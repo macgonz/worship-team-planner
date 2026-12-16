@@ -1,0 +1,292 @@
+/* Shared helpers: storage, downloads, PDF builder, Google Sheets, settings, tabs. */
+'use strict';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmt = (d, o) => d.toLocaleDateString('en-US', o);
+const pad2 = n => String(n).padStart(2, '0');
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+
+const KEYS = { schedule: 'wtp-v3', meetings: 'wtp-meetings', settings: 'wtp-settings', apiKey: 'wtp-claude-key' };
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('Could not save. Your browser storage may be full or turned off.'); return false; } }
+function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+
+let toastTimer;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3600); }
+
+/* ---------- settings ---------- */
+const settings = Object.assign({ name: '', time: '9:00 AM', gid: '' }, load(KEYS.settings) || {});
+const serviceTime = () => settings.time || '9:00 AM';
+function getApiKey() {
+  try { return sessionStorage.getItem(KEYS.apiKey) || localStorage.getItem(KEYS.apiKey) || ''; } catch (e) { return ''; }
+}
+function setApiKey(key, keep) {
+  try {
+    localStorage.removeItem(KEYS.apiKey); sessionStorage.removeItem(KEYS.apiKey);
+    if (key) (keep ? localStorage : sessionStorage).setItem(KEYS.apiKey, key);
+  } catch (e) { /* storage off */ }
+}
+function applyName() {
+  const n = settings.name.trim() || 'Worship team planner';
+  $('appTitle').textContent = n; document.title = n;
+}
+
+/* ---------- files ---------- */
+function saveFile(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const safeName = t => (String(t).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'Export');
+
+const libs = {};
+function lib(src, ready) {
+  if (ready()) return Promise.resolve();
+  return libs[src] = libs[src] || new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = ok; s.onerror = () => { delete libs[src]; no(new Error('Could not load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+const loadPdf = () => lib('vendor/jspdf.umd.min.js', () => window.jspdf);
+const loadXlsx = () => lib('vendor/xlsx.full.min.js', () => window.XLSX);
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove(); return ok;
+  }
+}
+
+/* Run an export with a busy button and a status line. */
+async function busy(btn, label, fn, statusEl) {
+  const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + esc(label);
+  try { return await fn(); }
+  catch (e) {
+    console.error(e);
+    const m = e && e.userMessage ? e.userMessage : 'That didn’t work. ' + (e && e.message ? e.message : 'Please try again.');
+    if (statusEl) statusEl.textContent = m; else toast(m);
+  }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+/* ---------- PDF builder (jsPDF) ---------- */
+const WINE = [74, 22, 48], ACC = [255, 107, 61], MUTE = [109, 85, 96], INK = [34, 18, 26], RULE = [234, 215, 222];
+
+/* Turn characters the built-in PDF fonts can't draw into close equivalents. */
+const pdfSafe = s => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ]/g, '');
+
+async function pdfStart({ title, sub, landscape }) {
+  await loadPdf();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'letter', orientation: landscape ? 'landscape' : 'portrait' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
+  const P = { doc, W, H, M, y: 0 };
+
+  P.band = (t, s) => {
+    doc.setFillColor(...WINE); doc.rect(0, 0, W, 104, 'F');
+    doc.setDrawColor(243, 217, 227); doc.setLineWidth(.5);
+    for (let i = 0; i < 5; i++) doc.line(W * 0.7, 24 + i * 9, W - M, 24 + i * 9);
+    doc.setFillColor(...ACC); doc.setDrawColor(...ACC); doc.setLineWidth(1.2);
+    [[0.74, 60], [0.79, 51], [0.84, 42], [0.88, 55], [0.92, 33]].forEach(([x, yy]) => { doc.ellipse(W * x, yy, 5, 3.6, 'F'); doc.line(W * x + 4.6, yy, W * x + 4.6, yy - 26); });
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(21);
+    doc.text(doc.splitTextToSize(pdfSafe(t), W * 0.64 - M).slice(0, 2), M, 52);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(243, 217, 227);
+    doc.text(pdfSafe(s || ''), M, 88);
+    P.y = 134; doc.setTextColor(...INK);
+  };
+  P.newPage = () => { doc.addPage(); P.y = M; };
+  P.need = h => { if (P.y + h > H - 54) P.newPage(); };
+  P.head = t => {
+    P.need(40); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...WINE);
+    doc.text(pdfSafe(t), M, P.y); doc.setDrawColor(...RULE); doc.setLineWidth(1); doc.line(M, P.y + 6, W - M, P.y + 6);
+    P.y += 24; doc.setTextColor(...INK);
+  };
+  P.bullets = arr => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    arr.forEach(t => {
+      const ls = doc.splitTextToSize(pdfSafe(t), W - 2 * M - 16); P.need(ls.length * 15 + 6);
+      doc.setFillColor(...ACC); doc.circle(M + 4, P.y - 3.5, 2.2, 'F'); doc.setTextColor(...INK); doc.text(ls, M + 16, P.y); P.y += ls.length * 15 + 6;
+    });
+    P.y += 10;
+  };
+  /* cols: [{label, w (fraction)}]; rows: arrays of strings; opts.check adds a checkbox before column 0 */
+  P.table = (cols, rows, opts = {}) => {
+    const total = W - 2 * M, ws = cols.map(c => c.w * total), fs = opts.size || 11, lh = fs * 1.3;
+    const xs = ws.map((_, i) => M + ws.slice(0, i).reduce((a, b) => a + b, 0));
+    const indent0 = opts.check ? 18 : 0;
+    const header = () => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...MUTE);
+      cols.forEach((c, i) => doc.text(pdfSafe(c.label), xs[i] + (i === 0 ? indent0 : 0), P.y));
+      P.y += 8; doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(...INK);
+    };
+    P.need(40); header();
+    rows.forEach(r => {
+      doc.setFontSize(fs);
+      const cells = r.map((t, i) => doc.splitTextToSize(pdfSafe(t || ''), ws[i] - 8 - (i === 0 ? indent0 : 0)));
+      const h = Math.max(1, ...cells.map(c => c.length)) * lh + 10;
+      if (P.y + h + 4 > H - 54) { P.newPage(); header(); }
+      doc.setDrawColor(...RULE); doc.setLineWidth(1); doc.line(M, P.y, W - M, P.y);
+      const top = P.y + fs + 4;
+      if (opts.check) { doc.setDrawColor(...WINE); doc.rect(M, top - fs + 2, 10, 10); }
+      cells.forEach((c, i) => {
+        const bad = opts.flag && opts.flag(r, i);
+        if (bad) doc.setTextColor(180, 35, 24);
+        if (i === 0 && opts.boldFirst) doc.setFont('helvetica', 'bold');
+        doc.text(c, xs[i] + (i === 0 ? indent0 : 0), top);
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(...INK);
+      });
+      P.y += h;
+    });
+    doc.setDrawColor(...RULE); doc.line(M, P.y, W - M, P.y); P.y += 22;
+  };
+  P.para = (t, size = 11, color = INK) => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(...color);
+    const ls = doc.splitTextToSize(pdfSafe(t), W - 2 * M); P.need(ls.length * size * 1.35 + 4); doc.text(ls, M, P.y); P.y += ls.length * size * 1.35 + 6; doc.setTextColor(...INK);
+  };
+  P.finish = footer => {
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUTE); doc.text(pdfSafe(footer), M, H - 28); doc.text('Page ' + i + ' of ' + n, W - M, H - 28, { align: 'right' }); }
+    return doc.output('blob');
+  };
+  if (title) P.band(title, sub);
+  return P;
+}
+
+/* ---------- Excel workbook (SheetJS) ---------- */
+async function makeWorkbook(tabs) {
+  await loadXlsx();
+  const X = window.XLSX, wb = X.utils.book_new();
+  tabs.forEach(t => {
+    const ws = X.utils.aoa_to_sheet(t.rows);
+    if (t.widths) ws['!cols'] = t.widths.map(w => ({ wch: w }));
+    X.utils.book_append_sheet(wb, ws, t.name.slice(0, 31));
+  });
+  return new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ---------- Google Sheets (Google Identity Services + Sheets API) ---------- */
+const GIS_SRC = 'https://accounts.google.com/gsi/client';
+let gToken = null, gTokenExp = 0, gClient = null, gClientId = '';
+function preloadGoogle() { if (settings.gid) lib(GIS_SRC, () => window.google && google.accounts && google.accounts.oauth2).catch(() => {}); }
+function googleReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
+
+/* Must be called straight from a click so the sign-in pop-up isn't blocked. */
+function googleToken() {
+  return new Promise((ok, no) => {
+    if (!settings.gid) { const e = new Error('no client id'); e.userMessage = 'Add your Google OAuth client ID in Settings first.'; return no(e); }
+    if (gToken && Date.now() < gTokenExp - 60000) return ok(gToken);
+    if (!googleReady()) { preloadGoogle(); const e = new Error('gis'); e.userMessage = 'Google sign-in is still loading. Try again in a moment.'; return no(e); }
+    if (!gClient || gClientId !== settings.gid) {
+      gClientId = settings.gid;
+      gClient = google.accounts.oauth2.initTokenClient({ client_id: settings.gid, scope: 'https://www.googleapis.com/auth/drive.file', callback: () => {} });
+    }
+    gClient.callback = r => {
+      if (r.error) { const e = new Error(r.error); e.userMessage = 'Google sign-in didn’t finish (' + r.error + ').'; return no(e); }
+      gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in || 3600) * 1000; ok(gToken);
+    };
+    gClient.error_callback = err => { const e = new Error(err && err.type || 'popup'); e.userMessage = err && err.type === 'popup_closed' ? 'Google sign-in was closed.' : 'Google sign-in was blocked. Allow pop-ups for this site and try again.'; no(e); };
+    gClient.requestAccessToken({ prompt: gToken ? '' : undefined });
+  });
+}
+
+async function gfetch(url, token, body) {
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401) { gToken = null; }
+    const e = new Error(j.error && j.error.message || ('HTTP ' + r.status));
+    e.userMessage = 'Google Sheets said: ' + (j.error && j.error.message || 'error ' + r.status) + (r.status === 403 ? ' Check that the Google Sheets API is turned on for your project.' : '');
+    throw e;
+  }
+  return j;
+}
+
+/* tabs: [{name, rows:[[...]], widths:[chars]}]. Returns the new sheet's URL. */
+async function createGoogleSheet(title, tabs, tokenPromise) {
+  const token = await tokenPromise;
+  const s = await gfetch('https://sheets.googleapis.com/v4/spreadsheets', token, {
+    properties: { title },
+    sheets: tabs.map((t, i) => ({ properties: { sheetId: i, title: t.name.slice(0, 99), gridProperties: { frozenRowCount: t.freeze === 0 ? 0 : 1 } } }))
+  });
+  const clean = rows => rows.map(r => r.map(v => v == null ? '' : String(v)));
+  await gfetch('https://sheets.googleapis.com/v4/spreadsheets/' + s.spreadsheetId + '/values:batchUpdate', token, {
+    valueInputOption: 'RAW',
+    data: tabs.map(t => ({ range: "'" + t.name.replace(/'/g, "''") + "'!A1", values: clean(t.rows) }))
+  });
+  const requests = [];
+  tabs.forEach((t, i) => {
+    if (t.freeze !== 0) requests.push({ repeatCell: { range: { sheetId: i, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
+    (t.widths || []).forEach((w, c) => requests.push({ updateDimensionProperties: { range: { sheetId: i, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 }, properties: { pixelSize: Math.round(w * 7.5) }, fields: 'pixelSize' } }));
+  });
+  if (requests.length) await gfetch('https://sheets.googleapis.com/v4/spreadsheets/' + s.spreadsheetId + ':batchUpdate', token, { requests }).catch(() => {});
+  return s.spreadsheetUrl;
+}
+
+/* Show a finished-sheet link inside a status element (text only, URL checked). */
+function showSheetLink(el, url, lead) {
+  el.textContent = (lead || 'Saved to Google Sheets.') + ' ';
+  if (/^https:\/\/docs\.google\.com\//.test(url)) {
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open the sheet';
+    el.appendChild(a);
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+/* ---------- tabs ---------- */
+function route() {
+  const h = location.hash.slice(1) === 'meetings' ? 'meetings' : 'schedule';
+  ['schedule', 'meetings'].forEach(id => {
+    $('p-' + id).hidden = id !== h;
+    const a = $('t-' + id);
+    if (id === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+addEventListener('hashchange', route);
+
+/* ---------- modals ---------- */
+let lastFocus = null;
+function openModal(id, focusId) { lastFocus = document.activeElement; $(id).hidden = false; ($(focusId) || $(id).querySelector('button')).focus(); }
+function closeModal(id) { $(id).hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m of document.querySelectorAll('.modal')) if (!m.hidden) closeModal(m.id); for (const d of document.querySelectorAll('details.menu[open]')) d.open = false; });
+document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
+
+/* ---------- settings dialog ---------- */
+function fillSettings() {
+  $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid;
+  $('setKey').value = getApiKey();
+  let kept = false; try { kept = !!localStorage.getItem(KEYS.apiKey); } catch (e) { kept = false; }
+  $('setKeyKeep').checked = kept; $('setMsg').textContent = '';
+}
+$('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
+$('setClose').onclick = () => closeModal('settings');
+$('setSave').onclick = () => {
+  settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
+  store(KEYS.settings, settings); setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
+  applyName(); preloadGoogle();
+  document.dispatchEvent(new CustomEvent('settingschange'));
+  closeModal('settings'); toast('Settings saved.');
+};
+$('backup').onclick = () => {
+  const data = { app: 'worship-team-planner', version: 1, saved: new Date().toISOString(), schedule: load(KEYS.schedule), meetings: load(KEYS.meetings), settings: load(KEYS.settings) };
+  saveFile('Worship team backup ' + todayStr() + '.json', new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  $('setMsg').textContent = 'Backup downloaded.';
+};
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'worship-team-planner') throw new Error('not a backup');
+    if (d.schedule) store(KEYS.schedule, d.schedule);
+    if (Array.isArray(d.meetings)) store(KEYS.meetings, d.meetings);
+    if (d.settings) store(KEYS.settings, d.settings);
+    $('setMsg').textContent = 'Restored. Reloading…'; setTimeout(() => location.reload(), 600);
+  } catch (err) { $('setMsg').textContent = 'That file isn’t a backup from this site.'; }
+};
+applyName(); preloadGoogle();

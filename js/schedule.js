@@ -1,0 +1,186 @@
+/* Schedule tab: team lists, away dates, limits, full-year generator, exports. */
+'use strict';
+(function () {
+const ICON={
+ lead:'<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/>',
+ guitar:'<path d="m20 4-6 6"/><circle cx="9" cy="15" r="5"/><circle cx="9" cy="15" r="1.5"/><path d="m18 2 4 4"/>',
+ bass:'<path d="m21 3-8 8"/><path d="M13 11a5 5 0 1 0 0 0"/><circle cx="8.5" cy="15.5" r="4.5"/><path d="M6 15h5"/>',
+ piano:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v8M12 5v8M16 5v8M8 13v6M12 13v6M16 13v6"/>',
+ cajon:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="9" r="2.5"/>',
+ singers:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0"/>',
+ ushers:'<path d="M4 21V9l8-6 8 6v12"/><path d="M10 21v-6h4v6"/>',
+ kids:'<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M9 21l3-6 3 6"/>',
+ juniors:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>'
+};
+const ROLES=[
+ {id:'lead',name:'Worship leader',n:1},{id:'guitar',name:'Guitarists',n:2},{id:'bass',name:'Bassist',n:1},
+ {id:'piano',name:'Pianist',n:1},{id:'cajon',name:'Cajonist',n:1},{id:'singers',name:'Singers',n:3},{id:'ushers',name:'Ushers',n:2},
+ {id:'kids',name:'Kids teachers',n:2},{id:'juniors',name:'Juniors teachers',n:2}];
+const SAMPLE={lead:['Mark Reyes','Joy Santos','Daniel Cruz'],guitar:['Paolo Lim','Ben Torres','Grace Uy','Josh Navarro'],bass:['Ella Ramos','Carlo Dizon'],
+ piano:['Hannah Go','Miguel Tan'],cajon:['Rico Bautista','Sam Villanueva'],singers:['Joy Santos','Anna Reyes','Kim Lopez','Bea Garcia','Leah Mendoza','Grace Uy'],
+ ushers:['Tony Aquino','Rosa Flores','Jun Castillo','Mia Pascual'],
+ kids:['Liza Ramos','Carmen Dela Cruz','Rey Santos','Kim Lopez'],juniors:['Nina Villa','Paul Mendoza','Ana Torres']};
+const SAMPLE_AWAY='Joy Santos: Mar 7, Apr 11-25\nElla Ramos: Jul\nPaolo Lim: Dec 19, Dec 26';
+const SLOTS=ROLES.reduce((a,r)=>a+r.n,0);
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+let sample=false,roleLim={},limFilter='',limits={},defM=0,team={},awayTxt='',year=2027,sched={},cur=0,month=0,awayMap={},dirty=false;
+
+const parseNames=t=>[...new Set(t.split(/[\n,;]+/).map(x=>x.replace(/^\s*(\d+[.)]|[-*•])\s*/,'').replace(/\s+/g,' ').trim()).filter(Boolean))];
+function parseAway(t){const m={};t.split('\n').forEach(line=>{const i=line.indexOf(':');if(i<0)return;const name=line.slice(0,i).trim().toLowerCase();if(!name)return;
+ line.slice(i+1).split(',').forEach(tok=>{const x=tok.trim().match(/^([a-z]{3})[a-z]*\.?\s*(\d{1,2})?(?:\s*-\s*(\d{1,2}))?$/i);if(!x)return;
+  const mo=MON.findIndex(n=>n.toLowerCase()===x[1].toLowerCase());if(mo<0)return;const a=x[2]?+x[2]:1,b=x[3]?+x[3]:(x[2]?+x[2]:31);(m[name]=m[name]||[]).push([mo,a,b])})});return m}
+const isAway=(p,d)=>(awayMap[p.toLowerCase()]||[]).some(([mo,a,b])=>d.getMonth()===mo&&d.getDate()>=a&&d.getDate()<=b);
+function sundays(y){const out=[],d=new Date(y,0,1);while(d.getDay())d.setDate(d.getDate()+1);while(d.getFullYear()===y){out.push(new Date(d));d.setDate(d.getDate()+7)}return out}
+let DATES=sundays(year);
+
+function save(){store(KEYS.schedule,{team,awayTxt,year,sched,limits,defM,roleLim,sample})}
+
+const limM=p=>+((limits[p]||{}).m||defM)||Infinity;
+const limY=p=>+((limits[p]||{}).y||0)||Infinity;
+const rmonKey=(r,p,d)=>r+'|'+p+'|'+d.getMonth();
+const atLimit=(p,d,T,r)=>(T.mon[p+'|'+d.getMonth()]||0)>=limM(p)||(T.tot[p]||0)>=limY(p)||(!!r&&!!roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>=roleLim[r]);
+// tallies from the whole year, optionally skipping one Sunday
+function tallies(skip){const tot={},byRole={},wk={},mon={},rmon={};DATES.forEach((d,i)=>{const k=key(d);if(k===skip||!sched[k])return;for(const r in sched[k])for(const p of sched[k][r]){if(!p)continue;tot[p]=(tot[p]||0)+1;byRole[r+'|'+p]=(byRole[r+'|'+p]||0)+1;(wk[p]=wk[p]||new Set()).add(i);mon[p+'|'+d.getMonth()]=(mon[p+'|'+d.getMonth()]||0)+1;rmon[rmonKey(r,p,d)]=(rmon[rmonKey(r,p,d)]||0)+1}});return {tot,byRole,wk,mon,rmon}}
+function fillDay(i,T){const d=DATES[i],k=key(d),used=new Set(),day={};
+ const order=[...ROLES].sort((a,b)=>(team[a.id].length/a.n)-(team[b.id].length/b.n));
+ order.forEach(r=>{day[r.id]=[];for(let j=0;j<r.n;j++){
+  const c=team[r.id].filter(p=>!used.has(p)&&!isAway(p,d)&&!atLimit(p,d,T,r.id));
+  const L=team[r.id].length,sc=p=>(T.byRole[r.id+'|'+p]||0)*4+(T.tot[p]||0)*6+((T.wk[p]&&(T.wk[p].has(i-1)||T.wk[p].has(i+1)))?15:0)+((team[r.id].indexOf(p)+i*3)%L)/L;
+  c.sort((a,b)=>sc(a)-sc(b));const p=c[0]||'';day[r.id].push(p);
+  if(p){used.add(p);T.tot[p]=(T.tot[p]||0)+1;T.byRole[r.id+'|'+p]=(T.byRole[r.id+'|'+p]||0)+1;(T.wk[p]=T.wk[p]||new Set()).add(i);T.mon[p+'|'+d.getMonth()]=(T.mon[p+'|'+d.getMonth()]||0)+1;T.rmon[rmonKey(r.id,p,d)]=(T.rmon[rmonKey(r.id,p,d)]||0)+1}}});
+ const out={};ROLES.forEach(r=>out[r.id]=day[r.id]);sched[k]=out}
+function generate(){DATES=sundays(year);sched={};const T={tot:{},byRole:{},wk:{},mon:{},rmon:{}};DATES.forEach((_,i)=>fillDay(i,T));dirty=false;save()}
+function ensure(k){if(!sched[k])sched[k]={};const day=sched[k];ROLES.forEach(r=>{if(!Array.isArray(day[r.id]))day[r.id]=[];while(day[r.id].length<r.n)day[r.id].push('');if(day[r.id].length>r.n)day[r.id].length=r.n});return day}
+
+// problems on one Sunday: name -> reason
+function issues(d,T){T=T||tallies();const k=key(d),day=ensure(k),seen={},bad={};
+ for(const r in day)for(const p of day[r]){if(!p)continue;
+  if((T.mon[p+'|'+d.getMonth()]||0)>limM(p))bad[p]='is over their limit of '+limM(p)+' a month';
+  if((T.tot[p]||0)>limY(p))bad[p]='is over their limit of '+limY(p)+' a year';
+  if(roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>roleLim[r])bad[p]='is over the '+ROLES.find(x=>x.id===r).name+' limit of '+roleLim[r]+' a month';
+  if(seen[p]&&seen[p]!==r)bad[p]='is in two roles';seen[p]=seen[p]||r;if(isAway(p,d))bad[p]='is marked away'}return bad}
+function yearStats(){let filled=0,open=0,conf=0;const T=tallies();DATES.forEach(d=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])p?filled++:open++;conf+=Object.keys(issues(d,T)).length});return {filled,open,conf}}
+const people=()=>[...new Set(ROLES.flatMap(r=>team[r.id]))];
+function renderLimits(){const T=tallies(),fid=document.activeElement&&document.activeElement.id;
+ const custom=r=>!!roleLim[r.id]||team[r.id].some(p=>limits[p]&&(limits[p].m||limits[p].y));
+ $('lfilter').innerHTML=ROLES.map(r=>`<button type="button" data-lr="${r.id}" aria-pressed="${limFilter===r.id}">${r.name}<small>${team[r.id].length} ${team[r.id].length===1?'person':'people'}${custom(r)?' · limits set':''}</small></button>`).join('');
+ const r=ROLES.find(x=>x.id===limFilter);
+ if(!r){$('limt').innerHTML='<p class="hint lpick">Pick a role to see its members and set their limits.</p>';}
+ else{const mem=team[r.id];
+  $('limt').innerHTML=`<div class="lrole"><label for="rl-${r.id}">Everyone in ${r.name.toLowerCase()}, at most</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month as ${r.name.replace(/s$/,'').toLowerCase()}</option>`).join('')}</select></div>`+
+  (mem.length?'<div class="lgrid">'+mem.map((p,i)=>{const l=limits[p]||{},other=ROLES.filter(x=>x.id!==r.id&&team[x.id].includes(p)).map(x=>x.name);
+   return `<div class="lr"><div><b>${esc(p)}</b><small class="roles">${T.tot[p]||0}× this year${other.length?' · also '+other.join(', '):''}</small></div><select id="lm-${r.id}-${i}" data-p="${esc(p)}" data-k="m" aria-label="Max a month for ${esc(p)}"><option value="">Default</option>${[1,2,3,4].map(n=>`<option value="${n}" ${+l.m===n?'selected':''}>${n} a month</option>`).join('')}</select><input id="ly-${r.id}-${i}" data-p="${esc(p)}" data-k="y" type="number" min="1" max="53" inputmode="numeric" placeholder="Any/yr" value="${l.y||''}" aria-label="Max a year for ${esc(p)}"></div>`}).join('')+'</div>'
+  :'<p class="hint lpick">No one in this role yet. Paste names in the box above.</p>')+'<p class="hint">A person’s own limit counts all their roles together.</p>';}
+ $('defm').value=String(defM);
+ if(fid&&$(fid)&&$('limits').contains($(fid)))$(fid).focus()}
+function renderTeam(){$('tgrid').innerHTML=ROLES.map(r=>`<div><label for="tm-${r.id}">${r.name}<span id="ct-${r.id}"></span></label><textarea id="tm-${r.id}" data-r="${r.id}" spellcheck="false"></textarea></div>`).join('');
+ ROLES.forEach(r=>{$('tm-'+r.id).value=team[r.id].join('\n')});$('away').value=awayTxt;counts()}
+function counts(){ROLES.forEach(r=>{const n=team[r.id].length;$('ct-'+r.id).textContent=n+' '+(n===1?'name':'names')+(n<r.n?' · need '+r.n:'')})}
+function renderStats(){const s=yearStats();
+ $('stats').innerHTML=[[DATES.length,'Sundays in '+year],[s.filled+' / '+(s.filled+s.open),'slots filled'],[s.conf,s.conf===1?'conflict':'conflicts',s.conf>0],[s.open,'open slots',s.open>0]]
+  .map(([b,t,bad])=>`<div class="${bad?'bad':''}"><b>${b}</b><span>${t}</span></div>`).join('');
+ $('genmsg').textContent=dirty?'Names changed. Generate again to rebuild the year.':'Rota for all '+DATES.length+' Sundays of '+year+' is ready.'}
+function renderMonths(){$('month').innerHTML=MON.map((m,i)=>`<option value="${i}" ${i===month?'selected':''}>${fmt(new Date(year,i,1),{month:'long'})} ${year}</option>`).join('')}
+function inMonth(){return DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month)}
+function renderDates(){
+ $('dates').innerHTML=inMonth().map(([d,i])=>{const day=ensure(key(d));const f=ROLES.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);const bad=Object.keys(issues(d)).length;
+  return `<button aria-pressed="${i===cur}" data-i="${i}">${fmt(d,{month:'short',day:'numeric'})}<small>${bad?bad+' conflict'+(bad>1?'s':''):f+' of '+SLOTS+' filled'}</small></button>`}).join('')}
+function renderRoles(){
+ const d=DATES[cur],k=key(d),day=ensure(k),T=tallies(),bad=issues(d,T);
+ $('dlabel').textContent=fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service';
+ $('roles').innerHTML=ROLES.map(r=>{const got=day[r.id].filter(Boolean).length;
+  return `<div class="role"><div class="hd"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[r.id]}</svg></div><h3>${r.name}</h3><span class="need ${got===r.n?'ok':''}">${got}/${r.n}</span></div>`+
+  day[r.id].map((n,j)=>{const pool=team[r.id].includes(n)||!n?team[r.id]:[n,...team[r.id]];
+   return `<div class="slot">${r.n>1?`<label for="s-${r.id}-${j}">${j+1}</label>`:''}<select id="s-${r.id}-${j}" data-r="${r.id}" data-j="${j}" class="${bad[n]||!n?'clash':''}" aria-label="${r.name} ${j+1}"><option value="">Open slot</option>${pool.map(p=>`<option ${p===n?'selected':''} value="${esc(p)}">${esc(p)}${isAway(p,d)?' · away':p!==n&&atLimit(p,d,T)?' · at limit':''}</option>`).join('')}</select></div>`}).join('')+`</div>`}).join('');
+ const a=$('alert'),list=Object.entries(bad);
+ if(list.length){a.textContent=list.map(([p,why])=>p+' '+why).join('; ')+'. Pick someone else, or use Refill this Sunday.';a.classList.add('on')}else a.classList.remove('on');
+}
+function renderOver(){
+ $('otitle').textContent=fmt(new Date(year,month,1),{month:'long'})+' at a glance';
+ $('overview').innerHTML='<thead><tr><th>Sunday</th>'+ROLES.map(r=>`<th>${r.name}</th>`).join('')+'</tr></thead><tbody>'+
+  inMonth().map(([d])=>{const day=ensure(key(d)),bad=issues(d);return `<tr><td>${fmt(d,{month:'short',day:'numeric'})}</td>`+ROLES.map(r=>`<td>${day[r.id].map(n=>n?(bad[n]?`<span style="color:var(--warn)">${esc(n)}</span>`:esc(n)):'<span style="color:var(--warn)">Open</span>').join('<br>')}</td>`).join('')+'</tr>'}).join('')+'</tbody>';
+}
+function renderLoads(){const T=tallies().tot;const all=[...new Set(ROLES.flatMap(r=>team[r.id]))];const mx=Math.max(1,...all.map(p=>T[p]||0));
+ $('loads').innerHTML=all.sort((a,b)=>(T[b]||0)-(T[a]||0)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(T[p]||0)/mx*100}%"></i><em>${T[p]||0}</em></div>`).join('')}
+function all(){renderLimits();renderStats();renderDates();renderRoles();renderOver();renderLoads()}
+
+$('tgrid').addEventListener('input',e=>{const t=e.target;if(!t.dataset.r)return;team[t.dataset.r]=parseNames(t.value);counts();dirty=true;if(sample){sample=false;$('sampleBanner').hidden=true}save();renderStats();renderLimits()});
+$('limt').addEventListener('change',e=>{const t=e.target;if(!t.dataset.p)return;const l=limits[t.dataset.p]=limits[t.dataset.p]||{};l[t.dataset.k]=t.value?Math.max(1,parseInt(t.value)||0)||'':'';dirty=true;save();all()});
+$('defm').onchange=e=>{defM=+e.target.value;dirty=true;save();all()};
+$('lfilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;limFilter=limFilter===b.dataset.lr?'':b.dataset.lr;renderLimits()});
+$('limt').addEventListener('change',e=>{const t=e.target;if(!t.dataset.role)return;roleLim[t.dataset.role]=+t.value||0;if(!roleLim[t.dataset.role])delete roleLim[t.dataset.role];dirty=true;save();all()});
+
+// month summary preview
+function monthText(){const L=[fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up',''];
+ inMonth().forEach(([d])=>{const day=ensure(key(d));L.push(fmt(d,{weekday:'short',month:'short',day:'numeric'}));ROLES.forEach(r=>L.push(r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open')));L.push('')});return L.join('\n')}
+function openSum(){const ms=inMonth(),T=tallies(),who={},flags=[];
+ $('ptitle').textContent=fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' line-up';
+ $('psub').textContent=ms.length+' Sundays · '+serviceTime()+' service';
+ $('pms').innerHTML=ms.map(([d])=>{const day=ensure(key(d)),bad=issues(d,T);
+  ROLES.forEach(r=>day[r.id].forEach(p=>{if(p)who[p]=(who[p]||0)+1;else flags.push(fmt(d,{month:'short',day:'numeric'})+': '+r.name+' slot is open')}));
+  Object.entries(bad).forEach(([p,w])=>flags.push(fmt(d,{month:'short',day:'numeric'})+': '+p+' '+w));
+  return `<div class="ms"><h3>${fmt(d,{month:'short',day:'numeric'})}</h3><dl>${ROLES.map(r=>`<dt>${r.name}</dt><dd>${day[r.id].map(p=>p?esc(p):'<span class="open">Open</span>').join(', ')}</dd>`).join('')}</dl></div>`}).join('');
+ $('pwho').innerHTML=Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span>${esc(p)}<b>${n}×</b></span>`).join('');
+ const fl=[...new Set(flags)];$('pflag').innerHTML=fl.length?'<ul class="flag">'+fl.map(f=>`<li>${esc(f)}</li>`).join('')+'</ul>':'<p class="ok2">All set. Every slot filled, no conflicts.</p>';
+ const aw=people().filter(p=>ms.some(([d])=>isAway(p,d)));
+ $('paway').innerHTML=aw.length?'<div class="chips">'+aw.map(p=>`<span>${esc(p)}</span>`).join('')+'</div>':'<p class="sub">No one.</p>';
+ openModal('modal','pclose')}
+$('msum').onclick=openSum;$('pclose').onclick=()=>closeModal('modal');
+$('pcopy').onclick=async()=>{toast(await copyText(monthText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
+$('ppdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('PDF downloaded.')});
+$('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.xlsx',await makeWorkbook(sheetTabs([month])));toast('File downloaded.')});
+$('away').addEventListener('input',e=>{awayTxt=e.target.value;awayMap=parseAway(awayTxt);save();all()});
+$('year').onchange=e=>{year=+e.target.value;dirty=true;renderStats()};
+$('gen').onclick=()=>{generate();month=0;cur=inMonth()[0][1];renderMonths();all();toast('Built '+DATES.length+' Sundays for '+year+' with no one in two roles and no one scheduled while away.')};
+$('month').onchange=e=>{month=+e.target.value;cur=inMonth()[0][1];all()};
+$('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;all()});
+$('roles').addEventListener('change',e=>{const s=e.target;if(s.tagName!=='SELECT')return;ensure(key(DATES[cur]))[s.dataset.r][+s.dataset.j]=s.value;save();all()});
+$('clear').onclick=()=>{const k=key(DATES[cur]);ROLES.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));save();all();toast('Cleared. Pick people or use Refill this Sunday.')};
+$('auto').onclick=()=>{const k=key(DATES[cur]);fillDay(cur,tallies(k));save();all();toast('Refilled with whoever has served least, skipping anyone away or already on.')};
+
+// ---- exports ----
+const roleCols=()=>ROLES.flatMap(r=>r.n>1?Array.from({length:r.n},(_,j)=>r.name.replace(/s$/,'')+' '+(j+1)):[r.name]);
+const inMonths=months=>DATES.filter(d=>!months||months.includes(d.getMonth()));
+function yearRows(months){const rows=[['Date',...roleCols()]];inMonths(months).forEach(d=>{const day=ensure(key(d));rows.push([fmt(d,{weekday:'short',year:'numeric',month:'short',day:'numeric'}),...ROLES.flatMap(r=>day[r.id])])});return rows}
+function countRows(months){const T={};inMonths(months).forEach(d=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)T[p]=(T[p]||0)+1});
+ return [['Member','Roles','Sundays'],...people().map(p=>[p,ROLES.filter(r=>team[r.id].includes(p)).map(r=>r.name).join(', '),T[p]||0]).sort((a,b)=>b[2]-a[2])]}
+function sheetTabs(months){const one=months&&months.length===1;
+ return [{name:one?fmt(new Date(year,months[0],1),{month:'long'}):'Schedule '+year,rows:yearRows(months),widths:[20,...roleCols().map(()=>16)]},{name:'Who serves',rows:countRows(months),widths:[22,34,10]}]}
+async function schedulePdf(months,withSummary){
+ const title=(settings.name||'Worship team')+' schedule',T=tallies();let P=null;
+ for(const m of months){const ms=DATES.filter(d=>d.getMonth()===m);
+  const sub=fmt(new Date(year,m,1),{month:'long',year:'numeric'})+'  ·  '+ms.length+' Sundays  ·  '+serviceTime()+' service';
+  if(!P)P=await pdfStart({title,sub,landscape:true});else{P.doc.addPage();P.band(title,sub)}
+  const bad=ms.map(d=>issues(d,T));
+  P.table([{label:'Sunday',w:.1},...ROLES.map(r=>({label:r.name,w:.9/ROLES.length}))],
+   ms.map(d=>{const day=ensure(key(d));return [fmt(d,{month:'short',day:'numeric'}),...ROLES.map(r=>day[r.id].map(p=>p||'Open').join('\n'))]}),
+   {size:10,boldFirst:true,flag:(row,i)=>{if(i===0)return false;const k=ms.findIndex(d=>fmt(d,{month:'short',day:'numeric'})===row[0]);return row[i].split('\n').some(n=>n==='Open'||(bad[k]&&bad[k][n]))}});
+  if(withSummary){const who={};ms.forEach(d=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)who[p]=(who[p]||0)+1});
+   P.head('Serving this month');P.para(Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+' ('+n+')').join(', ')||'No one yet.',10.5);
+   const aw=people().filter(p=>ms.some(d=>isAway(p,d)));if(aw.length){P.head('Away this month');P.para(aw.join(', '),10.5)}}
+ }
+ return P.finish((settings.name||'Worship team planner')+'  ·  made '+fmt(new Date(),{month:'short',day:'numeric',year:'numeric'}))}
+const menuBtn=()=>$('smenu').querySelector('summary');
+const closeMenu=()=>{$('smenu').open=false};
+const baseName=()=>safeName((settings.name||'Worship team')+' schedule '+year);
+$('s-pdf').onclick=()=>{closeMenu();busy(menuBtn(),'Making PDF…',async()=>{saveFile(baseName()+'.pdf',await schedulePdf([0,1,2,3,4,5,6,7,8,9,10,11],false));toast('PDF downloaded: one page per month.')})};
+$('s-xlsx').onclick=()=>{closeMenu();busy(menuBtn(),'Making file…',async()=>{saveFile(baseName()+'.xlsx',await makeWorkbook(sheetTabs()));toast('Downloaded. In Google Sheets use File, Import, Upload.')})};
+$('s-gsheet').onclick=()=>{closeMenu();if(!settings.gid){toast('Add your Google OAuth client ID in Settings to save straight to Google Sheets.');return}
+ const tp=googleToken();tp.catch(()=>{});
+ busy(menuBtn(),'Saving to Google…',async()=>{const url=await createGoogleSheet(baseName(),sheetTabs(),tp);const t=$('toast');showSheetLink(t,url,'Your schedule is in Google Sheets.');t.classList.add('on');t.style.pointerEvents='auto';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.classList.remove('on');t.style.pointerEvents=''},9000)})};
+$('s-copy').onclick=async()=>{closeMenu();const rows=yearRows();toast(await copyText(rows.map(r=>r.join('\t')).join('\n'))?'Copied '+(rows.length-1)+' Sundays. Click cell A1 in a sheet and paste.':'Your browser blocked copying.')};
+function sheetNote(){$('s-gsheet-note').textContent=settings.gid?'Creates it in your Google Drive':'Set up in Settings first'}
+document.addEventListener('settingschange',()=>{sheetNote();all()});sheetNote();
+$('startEmpty').onclick=()=>{ROLES.forEach(r=>team[r.id]=[]);awayTxt='';awayMap={};limits={};roleLim={};limFilter='';defM=0;sample=false;generate();renderTeam();renderLimits();all();$('sampleBanner').hidden=true;$('setup').open=true;$('tm-lead').focus();toast('Lists cleared. Paste your team, then press Generate full year.')};
+
+{const st=load(KEYS.schedule),now=new Date(),y0=now.getMonth()===11?now.getFullYear()+1:now.getFullYear();
+ $('year').innerHTML=[now.getFullYear(),now.getFullYear()+1,now.getFullYear()+2].map(y=>`<option>${y}</option>`).join('');
+ if(st&&st.team){limits=st.limits||{};roleLim=st.roleLim||{};defM=st.defM||0;team=st.team;awayTxt=st.awayTxt||'';year=st.year||y0;sched=st.sched||{};sample=!!st.sample;DATES=sundays(year)}
+ else{sample=true;limits={'Grace Uy':{m:2},'Joy Santos':{m:2},'Mark Reyes':{y:20}};team=JSON.parse(JSON.stringify(SAMPLE));awayTxt=SAMPLE_AWAY;year=y0;DATES=sundays(year)}
+ if(![...$('year').options].some(o=>+o.value===year))$('year').insertAdjacentHTML('afterbegin',`<option>${year}</option>`);
+ ROLES.forEach(r=>team[r.id]=team[r.id]||[]);awayMap=parseAway(awayTxt);$('year').value=String(year);$('sampleBanner').hidden=!sample;
+ if(!Object.keys(sched).length)generate();
+ const t=new Date();month=t.getFullYear()===year?t.getMonth():0;cur=inMonth()[0][1];renderTeam();renderMonths();renderLimits()}
+window.teamPeople=()=>people();
+all();route();
+})();
