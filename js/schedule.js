@@ -39,7 +39,7 @@ const SAMPLE={lead:['Mark Reyes','Joy Santos','Daniel Cruz'],guitar:['Paolo Lim'
  kids:['Liza Ramos','Carmen Dela Cruz','Rey Santos','Kim Lopez'],juniors:['Nina Villa','Paul Mendoza','Ana Torres'],rehearsal:['Daniel Cruz','Grace Uy','Hannah Go']};
 const SAMPLE_RULES='Anna Reyes and Mark Reyes\nBen Torres and Kim Lopez';
 const SAMPLE_AWAY={'Joy Santos':'Mar 7, Apr 11-25','Ella Ramos':'Jul'};
-const slotCount=()=>ROLES.reduce((a,r)=>a+(r.id==='rehearsal'&&!team.rehearsal.length?0:r.n),0);
+const slotCount=()=>ROLES.reduce((a,r)=>a+r.n,0);
 const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
 const lc=s=>String(s).toLowerCase();
 let sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
@@ -125,7 +125,7 @@ function issues(d,T){T=T||tallies();const k=key(d),day=ensure(k),seen={},bad={};
   if(seen[p]&&seen[p]!==r&&!okPair(seen[p],r))bad[p]=r==='rehearsal'||seen[p]==='rehearsal'?'can lead rehearsal only alongside a Worship Team role':'is in two roles';seen[p]=seen[p]||r;if(isAway(p,d))bad[p]='is away that day';if(isOut(k,p))bad[p]='said they can’t make it'}
  const on=new Set(Object.values(day).flat().filter(Boolean));on.forEach(p=>{const q=clashWith(p,on);if(q&&!bad[p])bad[p]='is on with '+q+', but they’re kept apart'});return bad}
 function problems(i,T){const d=DATES[i],day=ensure(key(d)),bad=issues(d,T),out=[];
- ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p&&!(r.id==='rehearsal'&&!team.rehearsal.length))out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
+ ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p)out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
  Object.entries(bad).forEach(([p,w])=>{let r0,j0;ROLES.forEach(r=>day[r.id].forEach((x,j)=>{if(x===p&&r0==null){r0=r.id;j0=j}}));out.push({i,r:r0,j:j0,text:p+' '+w})});return out}
 const people=()=>[...new Set(ROLES.flatMap(r=>team[r.id]))];
 const rolesOf=p=>ROLES.filter(r=>team[r.id].includes(p));
@@ -290,7 +290,7 @@ function drawIcon(c,id,x,y,size){const doc=new DOMParser().parseFromString('<svg
   c.stroke()}
  c.restore()}
 const FONT=w=>s=>w+' '+s+'px Outfit, system-ui, sans-serif';
-function weekGroups(day){return GROUPS.map(g=>({name:g.name,rows:g.ids.filter(id=>!(id==='rehearsal'&&!team.rehearsal.length&&!day.rehearsal.some(Boolean))).map(id=>({r:RO(id),names:day[id].map(p=>p||'')}))})).filter(g=>g.rows.length)}
+function weekGroups(day){return GROUPS.map(g=>({name:g.name,rows:g.ids.map(id=>({r:RO(id),names:day[id].map(p=>p||'')}))})).filter(g=>g.rows.length)}
 async function drawWeek(i){
  const d=DATES[i],day=ensure(key(d));
  try{await Promise.all(['400 23px Outfit','600 31px Outfit','700 58px Outfit'].map(f=>document.fonts.load(f)))}catch(e){}
@@ -374,7 +374,9 @@ $('tSearch').addEventListener('input',e=>{tSearch=e.target.value;renderTeam()});
 $('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b)openPerson(b.dataset.p)});
 $('defm').onchange=e=>{defM=+e.target.value;teamChanged()};
 $('rLims').addEventListener('change',e=>{const t=e.target;if(!t.dataset.role)return;roleLim[t.dataset.role]=+t.value||0;if(!roleLim[t.dataset.role])delete roleLim[t.dataset.role];teamChanged()});
-function teamChanged(msg){dirty=true;if(sample)sample=false;save();all();if(msg)toast(msg)}
+function teamChanged(msg){dirty=true;if(sample)sample=false;fillRehearsal();save();all();if(msg)toast(msg)}
+// fill open rehearsal leader slots on coming Sundays (other roles stay as they are)
+function fillRehearsal(){if(!team.rehearsal.length)return 0;let n=0;const T=tallies();futureIdx(()=>true).forEach(i=>{const k=key(DATES[i]),day=ensure(k);if(day.rehearsal.some(p=>!p)){fillDay(i,T,'rehearsal',null,true);n++}});return n}
 
 // rename someone everywhere
 function renameAll(a,b){if(a===b)return;ROLES.forEach(r=>{team[r.id]=team[r.id].map(p=>p===a?b:p);team[r.id]=[...new Set(team[r.id])]});
@@ -525,8 +527,9 @@ function all(){renderSunday();renderMonth();renderTeam()}
 {const st=load(KEYS.schedule),now=new Date(),y0=now.getMonth()===11?now.getFullYear()+1:now.getFullYear();
  if(st&&st.team){limits=st.limits||{};roleLim=st.roleLim||{};defM=st.defM||0;team=st.team;rulesTxt=st.rulesTxt||'';year=st.year||y0;sched=st.sched||{};sample=!!st.sample;pins=st.pins||{};outs=st.outs||{};setAway(st.away||{});dirty=!!st.dirty;DATES=sundays(year)}
  else{sample=true;limits={'Grace Uy':{m:2},'Joy Santos':{m:2},'Mark Reyes':{y:20}};team=JSON.parse(JSON.stringify(SAMPLE));rulesTxt=SAMPLE_RULES;setAway(SAMPLE_AWAY);year=y0;DATES=sundays(year)}
+ if(sample&&!(team.rehearsal||[]).length)team.rehearsal=SAMPLE.rehearsal.slice();
  ROLES.forEach(r=>team[r.id]=(team[r.id]||[]).filter(Boolean));setRules(rulesTxt);
- if(!Object.keys(sched).length)generate(false);
+ if(!Object.keys(sched).length)generate(false);else if(fillRehearsal())save();
  cur=nextIdx();month=DATES[cur].getMonth()}
 window.teamPeople=()=>people();
 all();route();

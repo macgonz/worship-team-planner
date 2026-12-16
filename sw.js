@@ -1,6 +1,6 @@
 /* BHBCapp offline support: the app's own files are cached so it opens without a connection.
-   Each visit fetches fresh copies in the background, so updates arrive on the next open. */
-const CACHE = 'bhbcapp-v2';
+   Online, every open loads the newest files; the saved copies are used only when offline. */
+const CACHE = 'bhbcapp-v3';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/common.js', 'js/schedule.js', 'js/meeting.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/xlsx.full.min.js'];
@@ -9,9 +9,8 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Google, Claude and fonts go straight to the network
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
-  }));
+  // Network first, so every open gets the newest version; the saved copy is used only when offline.
+  e.respondWith(caches.open(CACHE).then(c => fetch(e.request, { cache: 'no-cache' })
+    .then(r => { if (r.ok) c.put(e.request, r.clone()); return r; })
+    .catch(() => c.match(e.request, { ignoreSearch: true }))));
 });

@@ -365,4 +365,9 @@ $('restoreFile').onchange = async e => {
 applyName(); preloadGoogle();
 
 /* ---------- installable app (BHBCapp) ---------- */
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  // when a new version takes over, reload once so the new files show right away
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
