@@ -51,6 +51,12 @@
         <div class="yr"><label for="year" style="margin:0">Year</label><select id="year"></select></div>
         <button class="pri" id="gen">Generate full year</button>
         <p id="genmsg" class="sub"></p>
+        <div class="teamx">
+          <button id="tx-out">Export team to Excel</button>
+          <button id="tx-in">Import team from Excel</button>
+          <input type="file" id="tx-file" accept=".xlsx,.xls,.csv" hidden>
+        </div>
+        <p class="hint">Team lists, considerations and limits in one file. Use it as a backup, to edit names in Excel, or to move your team to another device.</p>
       </div>
     </div>
     <div class="lim" id="limits">
@@ -81,8 +87,14 @@
       </details>
     </div>
   </div>
+  <div class="saverow">
+    <button class="dark" id="dsave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save to Google Drive</button>
+    <button id="dopen">Open latest from Drive</button>
+    <span class="sub" id="dmsg" role="status"></span>
+  </div>
   <div class="mrow"><label for="month">Month</label><select id="month"></select><button class="dark" id="msum">Month summary</button><button id="wsum">Week preview</button></div>
   <div class="dates" id="dates" role="group" aria-label="Choose a Sunday"></div>
+  <div class="outrow" id="outrow" hidden></div>
   <p class="alert" id="alert"></p>
   <div class="grid" id="roles"></div>
 
@@ -243,10 +255,13 @@
     </div>
 
     <div class="fset">
-      <h3>Google Sheets</h3>
-      <p class="hint">To save straight into Google Sheets, paste the OAuth client ID you made in Google Cloud. The README explains the five-minute setup. Without it, use the Excel / Sheets file or Copy.</p>
+      <h3>Google Sheets and Drive</h3>
+      <p class="hint">To save straight into Google Sheets or Google Drive, paste the OAuth client ID you made in Google Cloud. The README explains the setup. Without it, use the Excel / Sheets file or Copy.</p>
       <label for="setGid">Google OAuth client ID</label>
       <input id="setGid" autocomplete="off" placeholder="1234567890-abc.apps.googleusercontent.com">
+      <label for="setFolder">Google Drive folder for saved schedules</label>
+      <input id="setFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
+      <p class="hint">Save to Google Drive puts a file here, and Open latest loads the newest file from here. Paste the folder's link from your browser.</p>
     </div>
 
     <div class="fset">

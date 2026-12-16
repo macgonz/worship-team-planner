@@ -13,10 +13,13 @@ function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 
 let toastTimer;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3600); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.pointerEvents = ''; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3600); }
 
 /* ---------- settings ---------- */
-const settings = Object.assign({ name: '', time: '9:00 AM', gid: '' }, load(KEYS.settings) || {});
+const DEFAULT_FOLDER = '1_5UpnJeK9CEfjavur4L5IN2aGLwna8pK';
+const settings = Object.assign({ name: '', time: '9:00 AM', gid: '', folder: DEFAULT_FOLDER }, load(KEYS.settings) || {});
+/* accepts a Drive folder link or a bare folder ID */
+const folderId = v => { v = (v || '').trim(); const m = v.match(/folders\/([\w-]{10,})/) || v.match(/[?&]id=([\w-]{10,})/); return m ? m[1] : (/^[\w-]{10,}$/.test(v) ? v : ''); };
 const serviceTime = () => settings.time || '9:00 AM';
 function getApiKey() {
   try { return sessionStorage.getItem(KEYS.apiKey) || localStorage.getItem(KEYS.apiKey) || ''; } catch (e) { return ''; }
@@ -172,26 +175,27 @@ async function makeWorkbook(tabs) {
 
 /* ---------- Google Sheets (Google Identity Services + Sheets API) ---------- */
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
-let gToken = null, gTokenExp = 0, gClient = null, gClientId = '';
+const SCOPE_FILE = 'https://www.googleapis.com/auth/drive.file', SCOPE_DRIVE = 'https://www.googleapis.com/auth/drive';
+const gTok = {}, gCli = {};
 function preloadGoogle() { if (settings.gid) lib(GIS_SRC, () => window.google && google.accounts && google.accounts.oauth2).catch(() => {}); }
 function googleReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
 
 /* Must be called straight from a click so the sign-in pop-up isn't blocked. */
-function googleToken() {
+function googleToken(scope) {
+  scope = scope || SCOPE_FILE;
   return new Promise((ok, no) => {
     if (!settings.gid) { const e = new Error('no client id'); e.userMessage = 'Add your Google OAuth client ID in Settings first.'; return no(e); }
-    if (gToken && Date.now() < gTokenExp - 60000) return ok(gToken);
+    const t = gTok[scope];
+    if (t && Date.now() < t.exp - 60000) return ok(t.token);
     if (!googleReady()) { preloadGoogle(); const e = new Error('gis'); e.userMessage = 'Google sign-in is still loading. Try again in a moment.'; return no(e); }
-    if (!gClient || gClientId !== settings.gid) {
-      gClientId = settings.gid;
-      gClient = google.accounts.oauth2.initTokenClient({ client_id: settings.gid, scope: 'https://www.googleapis.com/auth/drive.file', callback: () => {} });
-    }
-    gClient.callback = r => {
+    let c = gCli[scope];
+    if (!c || c.id !== settings.gid) c = gCli[scope] = { id: settings.gid, client: google.accounts.oauth2.initTokenClient({ client_id: settings.gid, scope, callback: () => {} }) };
+    c.client.callback = r => {
       if (r.error) { const e = new Error(r.error); e.userMessage = 'Google sign-in didn’t finish (' + r.error + ').'; return no(e); }
-      gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in || 3600) * 1000; ok(gToken);
+      gTok[scope] = { token: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }; ok(r.access_token);
     };
-    gClient.error_callback = err => { const e = new Error(err && err.type || 'popup'); e.userMessage = err && err.type === 'popup_closed' ? 'Google sign-in was closed.' : 'Google sign-in was blocked. Allow pop-ups for this site and try again.'; no(e); };
-    gClient.requestAccessToken({ prompt: gToken ? '' : undefined });
+    c.client.error_callback = err => { const e = new Error(err && err.type || 'popup'); e.userMessage = err && err.type === 'popup_closed' ? 'Google sign-in was closed.' : 'Google sign-in was blocked. Allow pop-ups for this site and try again.'; no(e); };
+    c.client.requestAccessToken({ prompt: t ? '' : undefined });
   });
 }
 
@@ -199,7 +203,7 @@ async function gfetch(url, token, body) {
   const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401) { gToken = null; }
+    if (r.status === 401) { for (const k in gTok) delete gTok[k]; }
     const e = new Error(j.error && j.error.message || ('HTTP ' + r.status));
     e.userMessage = 'Google Sheets said: ' + (j.error && j.error.message || 'error ' + r.status) + (r.status === 403 ? ' Check that the Google Sheets API is turned on for your project.' : '');
     throw e;
@@ -229,6 +233,50 @@ async function createGoogleSheet(title, tabs, tokenPromise) {
 }
 
 /* Show a finished-sheet link inside a status element (text only, URL checked). */
+/* ---------- Google Drive: save and open JSON files in one folder ---------- */
+async function driveCall(url, token, init) {
+  const r = await fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: 'Bearer ' + token }, (init && init.headers) || {}) }));
+  if (r.ok) return r;
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) for (const k in gTok) delete gTok[k];
+  const msg = j.error && j.error.message || 'error ' + r.status;
+  const e = new Error(msg);
+  e.userMessage = r.status === 404 ? 'Google Drive couldn’t find the folder. Check the folder link in Settings, and that your Google account can open it.'
+    : r.status === 403 && /has not been used|is disabled/i.test(msg) ? 'Turn on the Google Drive API for your Google Cloud project, then try again.'
+    : r.status === 403 ? 'Google Drive said you don’t have permission: ' + msg
+    : 'Google Drive said: ' + msg;
+  throw e;
+}
+async function driveSaveJson(name, data, tokenPromise) {
+  const token = await tokenPromise, folder = folderId(settings.folder);
+  if (!folder) { const e = new Error('folder'); e.userMessage = 'Add the Google Drive folder link in Settings first.'; throw e; }
+  const b = 'wtp' + Math.random().toString(36).slice(2);
+  const body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name, mimeType: 'application/json', parents: [folder] }) +
+    '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(data, null, 1) + '\r\n--' + b + '--';
+  const r = await driveCall('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,createdTime,webViewLink', token,
+    { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
+  return r.json();
+}
+async function driveLatestJson(tokenPromise) {
+  const token = await tokenPromise, folder = folderId(settings.folder);
+  if (!folder) { const e = new Error('folder'); e.userMessage = 'Add the Google Drive folder link in Settings first.'; throw e; }
+  const q = encodeURIComponent("'" + folder + "' in parents and trashed = false and mimeType = 'application/json'");
+  const list = await (await driveCall('https://www.googleapis.com/drive/v3/files?q=' + q + '&orderBy=createdTime%20desc&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,createdTime)', token)).json();
+  const f = list.files && list.files[0];
+  if (!f) return null;
+  const data = await (await driveCall('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media&supportsAllDrives=true', token)).json();
+  return { file: f, data };
+}
+
+/* a toast with one button, e.g. Undo */
+function toastAction(msg, label, fn, ms) {
+  const t = $('toast'); t.textContent = msg + ' ';
+  const b = document.createElement('button'); b.className = 'tbtn'; b.textContent = label;
+  b.onclick = () => { t.classList.remove('on'); t.style.pointerEvents = ''; fn(); };
+  t.appendChild(b); t.classList.add('on'); t.style.pointerEvents = 'auto';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('on'); t.style.pointerEvents = ''; }, ms || 10000);
+}
+
 function showSheetLink(el, url, lead) {
   el.textContent = (lead || 'Saved to Google Sheets.') + ' ';
   if (/^https:\/\/docs\.google\.com\//.test(url)) {
@@ -258,7 +306,7 @@ document.addEventListener('click', e => { if (e.target.classList && e.target.cla
 
 /* ---------- settings dialog ---------- */
 function fillSettings() {
-  $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid;
+  $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setKey').value = getApiKey();
   let kept = false; try { kept = !!localStorage.getItem(KEYS.apiKey); } catch (e) { kept = false; }
   $('setKeyKeep').checked = kept; $('setMsg').textContent = '';
@@ -267,6 +315,7 @@ $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setNa
 $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
   settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
+  const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   store(KEYS.settings, settings); setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
   applyName(); preloadGoogle();
   document.dispatchEvent(new CustomEvent('settingschange'));

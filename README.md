@@ -33,10 +33,17 @@ python3 -m http.server 8000
 3. **Considerations:** write one rule per line, for example `Dulce and Mark Anthony`. People named on the same line are never scheduled on the same Sunday. You can name more than two (`Dulce, Mark Anthony, Joy`), and separate names with `and`, `&` or commas.
 4. **Limits:** set the most Sundays each person may serve, per month or per year. "Everyone, at most" sets one limit for the whole team. Tap a role to see only its people; there you can also set one monthly limit for everyone in that role.
 5. Pick the year and press **Generate full year**.
-6. You can change any slot by hand. A conflict turns red, and **Refill this Sunday** fixes it.
+6. You can change any slot by hand. When you pick someone else for a slot:
+   - your pick stays, marked with an orange edge as **set by hand**;
+   - the person you replaced is marked **can't make it** for that Sunday (tap their name above the line-up to undo that);
+   - the rest of that month is redone **for that role only**, so turns stay fair. Past Sundays and other slots set by hand don't change. A message lists what moved, with an **Undo** button.
+
+   Choosing **Open slot** just empties the slot. A conflict turns red, and **Refill this Sunday** fixes it.
 7. **Month summary** shows one month at a glance. From there you can copy it for a group chat or save it as a PDF.
    **Week preview** shows the chosen Sunday on an A4 page. Use the arrows to move between Sundays, then print it, save it as an A4 PDF, or copy it for a group chat.
-8. **Export** gives you a PDF of the year (one page per month), an Excel file, a new Google Sheet, or rows to paste.
+8. **Export** gives you a PDF of the year (one page per month), an Excel file (with a Team sheet), a new Google Sheet, or rows to paste.
+9. **Export team to Excel** (under Generate full year) saves the team lists, considerations and limits in one Excel file. **Import team from Excel** loads that file back, for example after editing names in Excel or on another device.
+10. **Save to Google Drive** (under Sunday service line-up) saves everything on the Schedule tab as a `.json` file in your Drive folder. **Open latest from Drive** loads the newest file in that folder. Set the folder in **Settings** by pasting its link. Without a Google client ID, Save downloads the file to your device instead.
 
 ## Using the meeting recorder
 
@@ -68,19 +75,21 @@ Notes:
 - **Where the key is kept:** only in that browser. It's never in the website's code, so publishing the site doesn't expose it. Tick **Remember the key on this device** only on your own computer or phone.
 - **Other leaders:** anyone else who uses the site enters their own key in their own browser.
 
-## Optional: save straight to Google Sheets
+## Optional: save straight to Google Sheets and Google Drive
 
 Without setup, use **Excel / Sheets file** (then in Google Sheets: File → Import → Upload) or **Copy rows**. To create Sheets directly in your Google Drive, make a free Google OAuth client ID once (about five minutes):
 
 1. Go to **console.cloud.google.com** and create a project (any name).
-2. **APIs & Services → Library**: search for **Google Sheets API** and click **Enable**.
-3. **APIs & Services → OAuth consent screen**: choose **External** and fill in the app name and your email. Add the scope `.../auth/drive.file`. Under **Test users**, add the Google accounts that will use the site.
+2. **APIs & Services → Library**: enable **Google Sheets API** and **Google Drive API**.
+3. **APIs & Services → OAuth consent screen**: choose **External** and fill in the app name and your email. Add the scopes `.../auth/drive.file` and `.../auth/drive`. Under **Test users**, add the Google accounts that will use the site.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**.
    - **Authorized JavaScript origins:** add `https://YOUR-USERNAME.github.io`. Add `http://localhost:8000` too if you test locally.
 5. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`), paste it into **Settings → Google OAuth client ID** on the site, and save.
 
-The first time you press **Save to Google Sheets**, Google asks you to sign in and allow access. The site only asks for permission to create and edit the files it makes (`drive.file`), not the rest of your Drive. While the consent screen is in "Testing" mode, only the test users you added can sign in.
+The first time you press **Save to Google Sheets**, Google asks you to sign in and allow access. For Sheets the site only asks for permission to create and edit the files it makes (`drive.file`).
+
+**Save to Google Drive** and **Open latest from Drive** ask for wider Drive access (`drive`), because Google only lets a site put files in a folder you already have, like your team folder, with that permission. The site only reads and writes `.json` files in the folder set in Settings. While the consent screen is in "Testing" mode, only the test users you added can sign in, and Google shows an "unverified app" notice you can continue past.
 
 ---
 
