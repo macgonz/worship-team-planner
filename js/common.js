@@ -31,9 +31,23 @@ function setApiKey(key, keep) {
   } catch (e) { /* storage off */ }
 }
 function applyName() {
-  const n = settings.name.trim() || 'Worship team planner';
-  $('appTitle').textContent = n; document.title = n;
+  const n = settings.name.trim() || 'BHBCapp';
+  $('appTitle').textContent = n; document.title = n === 'BHBCapp' ? 'BHBCapp · Worship team planner' : 'BHBCapp · ' + n;
 }
+
+/* ---------- light / dark theme ---------- */
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => settings.theme === 'dark' || (settings.theme !== 'light' && darkMQ.matches);
+function applyTheme() {
+  const t = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : '';
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const d = isDark(), b = $('themeBtn');
+  if (b) { b.setAttribute('aria-label', d ? 'Switch to light theme' : 'Switch to dark theme'); b.title = b.getAttribute('aria-label'); }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0c1730' : '#1e3257';
+}
+darkMQ.addEventListener('change', applyTheme);
+$('themeBtn').onclick = () => { settings.theme = isDark() ? 'light' : 'dark'; store(KEYS.settings, settings); applyTheme(); };
+applyTheme();
 
 /* ---------- files ---------- */
 function saveFile(name, blob) {
@@ -79,13 +93,21 @@ async function busy(btn, label, fn, statusEl) {
 }
 
 /* ---------- PDF builder (jsPDF) ---------- */
-const WINE = [74, 22, 48], ACC = [255, 107, 61], MUTE = [109, 85, 96], INK = [34, 18, 26], RULE = [234, 215, 222];
+const WINE = [30, 50, 87], ACC = [248, 154, 84], MUTE = [86, 100, 122], INK = [30, 42, 64], RULE = [219, 225, 234];
 
 /* Turn characters the built-in PDF fonts can't draw into close equivalents. */
 const pdfSafe = s => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ]/g, '');
 
+let logoCache;
+async function logoData() {
+  if (logoCache !== undefined) return logoCache;
+  try { const b = await (await fetch('img/logo-mark.png')).blob(); logoCache = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); }); }
+  catch (e) { logoCache = null; }
+  return logoCache;
+}
 async function pdfStart({ title, sub, landscape, format }) {
   await loadPdf();
+  const logo = await logoData();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: format || 'letter', orientation: landscape ? 'landscape' : 'portrait' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
@@ -93,13 +115,10 @@ async function pdfStart({ title, sub, landscape, format }) {
 
   P.band = (t, s) => {
     doc.setFillColor(...WINE); doc.rect(0, 0, W, 104, 'F');
-    doc.setDrawColor(243, 217, 227); doc.setLineWidth(.5);
-    for (let i = 0; i < 5; i++) doc.line(W * 0.7, 24 + i * 9, W - M, 24 + i * 9);
-    doc.setFillColor(...ACC); doc.setDrawColor(...ACC); doc.setLineWidth(1.2);
-    [[0.74, 60], [0.79, 51], [0.84, 42], [0.88, 55], [0.92, 33]].forEach(([x, yy]) => { doc.ellipse(W * x, yy, 5, 3.6, 'F'); doc.line(W * x + 4.6, yy, W * x + 4.6, yy - 26); });
+    if (logo) { const r = 36, cx = W - M - r, cy = 52; doc.setFillColor(255, 255, 255); doc.circle(cx, cy, r + 2, 'F'); try { doc.addImage(logo, 'PNG', cx - r, cy - r, 2 * r, 2 * r); } catch (e) { /* skip logo */ } }
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(21);
     doc.text(doc.splitTextToSize(pdfSafe(t), W * 0.64 - M).slice(0, 2), M, 52);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(243, 217, 227);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(201, 211, 230);
     doc.text(pdfSafe(s || ''), M, 88);
     P.y = 134; doc.setTextColor(...INK);
   };
@@ -291,6 +310,7 @@ const VIEWS = ['sunday', 'month', 'team', 'meetings'];
 function route() {
   let h = location.hash.slice(1).split('?')[0];
   if (h === 'schedule' || !VIEWS.includes(h)) h = 'sunday';
+  if (document.body.dataset.view && document.body.dataset.view !== h) scrollTo(0, 0);
   VIEWS.forEach(id => {
     $('p-' + id).hidden = id !== h;
     const a = $('t-' + id);
@@ -310,7 +330,7 @@ document.addEventListener('click', e => { if (e.target.classList && e.target.cla
 
 /* ---------- settings dialog ---------- */
 function fillSettings() {
-  $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
+  $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setKey').value = getApiKey();
   let kept = false; try { kept = !!localStorage.getItem(KEYS.apiKey); } catch (e) { kept = false; }
   $('setKeyKeep').checked = kept; $('setMsg').textContent = '';
@@ -318,7 +338,7 @@ function fillSettings() {
 $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
 $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
-  settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
+  settings.name = $('setName').value.trim(); settings.theme = $('setTheme').value; applyTheme(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   store(KEYS.settings, settings); setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
   applyName(); preloadGoogle();
@@ -343,3 +363,6 @@ $('restoreFile').onchange = async e => {
   } catch (err) { $('setMsg').textContent = 'That file isn’t a backup from this site.'; }
 };
 applyName(); preloadGoogle();
+
+/* ---------- installable app (BHBCapp) ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

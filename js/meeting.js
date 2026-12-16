@@ -306,7 +306,7 @@ Only include what the transcript supports; never add facts. Write in the same la
     if (S.dec.length) { P.head('Decisions'); P.bullets(S.dec); }
     if (S.acts.length) { P.head('Action items'); P.table([{ label: 'Task', w: .52 }, { label: 'Owner', w: .26 }, { label: 'Due', w: .22 }], S.acts, { check: true }); }
     if (S.tr.length) { P.head('Transcript'); P.table([{ label: 'Time', w: .09 }, { label: 'Speaker', w: .17 }, { label: 'What was said', w: .74 }], S.tr, { size: 10 }); }
-    return P.finish((settings.name || 'Worship team planner') + '  ·  ' + S.title);
+    return P.finish((settings.name || 'Beacon of Hope Baptist Church') + '  ·  ' + S.title);
   }
   function meetingTabs() {
     const S = gather(), sum = [['Meeting', S.title], ['Details', S.meta], ['Exported', todayStr()], []];

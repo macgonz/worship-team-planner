@@ -1,0 +1,17 @@
+{
+  "name": "BHBCapp · Worship team planner",
+  "short_name": "BHBCapp",
+  "description": "Beacon of Hope Baptist Church worship team: Sunday line-ups, team, and meeting notes.",
+  "id": "./",
+  "start_url": "./#sunday",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f4f8",
+  "theme_color": "#1e3257",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

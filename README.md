@@ -1,4 +1,6 @@
-# Worship team planner
+# BHBCapp · Worship team planner
+
+For Beacon of Hope Baptist Church, Bangkok.
 
 A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). It has four tabs:
 
@@ -29,6 +31,18 @@ python3 -m http.server 8000
 ```
 
 ---
+
+## Install the app (BHBCapp)
+
+The site installs like an app, with the Beacon of Hope icon, and opens full screen.
+
+- **iPhone or iPad:** open the site in **Safari**, tap **Share**, then **Add to Home Screen**.
+- **Android:** open the site in **Chrome**, tap the **⋮** menu, then **Install app** (or **Add to Home screen**). An APK is also available; see `android/README.md`.
+- **Computer (Chrome or Edge):** click the install icon at the right of the address bar.
+
+Your team and schedule are saved on each device separately. Use **Save to Drive** and **Open latest from Drive** to move them between devices.
+
+**Light or dark:** tap the sun/moon button at the top, or choose **Theme** in Settings (Light, Dark, or Same as my phone).
 
 ## Using the schedule
 
