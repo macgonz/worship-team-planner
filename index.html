@@ -12,19 +12,21 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band">
+<header class="band app">
   <svg class="staff" aria-hidden="true" viewBox="0 0 1200 120" preserveAspectRatio="xMaxYMid slice"><g class="sl"><line x1="0" x2="1200" y1="30" y2="30"/><line x1="0" x2="1200" y1="44" y2="44"/><line x1="0" x2="1200" y1="58" y2="58"/><line x1="0" x2="1200" y1="72" y2="72"/><line x1="0" x2="1200" y1="86" y2="86"/></g><text x="815" y="100" class="clef">𝄞</text><line x1="1020" x2="1020" y1="30" y2="86" class="bl"/><g class="nt"><ellipse cx="900" cy="72" rx="8" ry="5.6" transform="rotate(-20 900 72)"/><line x1="907" x2="907" y1="72" y2="32" class="st"/><ellipse cx="948" cy="58" rx="8" ry="5.6" transform="rotate(-20 948 58)"/><line x1="955" x2="955" y1="58" y2="18" class="st"/><ellipse cx="996" cy="51" rx="8" ry="5.6" transform="rotate(-20 996 51)"/><line x1="989" x2="989" y1="51" y2="91" class="st"/><ellipse cx="1044" cy="44" rx="8" ry="5.6" transform="rotate(-20 1044 44)"/><line x1="1037" x2="1037" y1="44" y2="84" class="st"/><ellipse cx="1092" cy="58" rx="8" ry="5.6" transform="rotate(-20 1092 58)"/><line x1="1099" x2="1099" y1="58" y2="18" class="st"/><ellipse cx="1140" cy="37" rx="8" ry="5.6" transform="rotate(-20 1140 37)"/><line x1="1133" x2="1133" y1="37" y2="77" class="st"/><ellipse cx="1188" cy="51" rx="8" ry="5.6" transform="rotate(-20 1188 51)"/><line x1="1181" x2="1181" y1="51" y2="91" class="st"/></g></svg>
   <div class="wrap">
     <div class="top">
       <div class="church">
-        <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2a0a00" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
-        <div><h1 id="appTitle">Worship team planner</h1><p>Sunday rota and team meeting notes in one place</p></div>
+        <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2a0a00" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div>
+        <div><h1 id="appTitle">Worship team planner</h1><p class="tag">Sunday line-ups and team meeting notes</p></div>
       </div>
+      <button class="gear" id="openSettings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
     </div>
-    <nav>
-      <a href="#schedule" id="t-schedule">Schedule</a>
-      <a href="#meetings" id="t-meetings">Meeting recorder</a>
-      <button class="gear" id="openSettings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Settings</button>
+    <nav class="tabs" aria-label="Main">
+      <a href="#sunday" id="t-sunday"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Sunday</span></a>
+      <a href="#month" id="t-month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span>Month</span></a>
+      <a href="#team" id="t-team"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>Team</span></a>
+      <a href="#meetings" id="t-meetings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v4"/></svg><span>Meetings</span></a>
     </nav>
   </div>
 </header>
@@ -32,85 +34,99 @@
 <main class="band">
 <div class="wrap">
 
-<section id="p-schedule">
+<section id="p-sunday" class="view" hidden>
   <div class="banner" id="sampleBanner" hidden>
-    <p><b>These are sample names.</b> Replace them with your team, or start with empty lists.</p>
-    <button id="startEmpty">Start with empty lists</button>
+    <p><b>These are sample names.</b> Add your own team on the Team tab, or start with an empty team.</p>
+    <div class="btns"><a class="btnlink" href="#team">Go to Team</a><button id="startEmpty">Start empty</button></div>
   </div>
-  <details class="panel setup" id="setup" open>
-    <summary><h2>Team members</h2><span class="sub">Paste names, one per line. Someone who can do two roles goes in both lists.</span></summary>
-    <div class="tgrid" id="tgrid"></div>
-    <div class="row2">
-      <div>
-        <label for="rules">Considerations</label>
-        <textarea id="rules" spellcheck="false" placeholder="Dulce and Mark Anthony"></textarea>
-        <p class="hint">One rule per line. People named on the same line are never scheduled on the same Sunday. Example: Dulce and Mark Anthony</p>
-        <p class="hint" id="rulenote" aria-live="polite"></p>
+  <div class="banner warnb" id="dirtyBanner" hidden>
+    <p><b>Your team changed.</b> Rebuild the rest of the year so the line-ups use the changes. Changes you made by hand stay.</p>
+    <button class="dark" id="rebuildRest">Rebuild from today</button>
+  </div>
+  <div class="hero">
+    <svg class="hstaff" aria-hidden="true" width="220" height="96" viewBox="0 0 220 96" fill="none" stroke="#fff" stroke-width="1.4"><path d="M0 22h220M0 34h220M0 46h220M0 58h220M0 70h220"/><g fill="#fff" stroke="none"><ellipse cx="60" cy="58" rx="7" ry="5"/><ellipse cx="110" cy="46" rx="7" ry="5"/><ellipse cx="160" cy="34" rx="7" ry="5"/></g></svg>
+    <div class="hnav">
+      <button class="arr" id="prevSun" aria-label="Previous Sunday">‹</button>
+      <div class="hd"><small id="hsmall"></small><h2 id="hdate"></h2></div>
+      <button class="arr" id="nextSun" aria-label="Next Sunday">›</button>
+    </div>
+    <div class="hstat" id="hstat" role="status"></div>
+  </div>
+  <div class="acts">
+    <button class="dark" id="shareSun"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share to group chat</button>
+    <button id="wsum">Week preview</button>
+    <button id="dsave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save to Drive</button>
+    <details class="menu" id="sunMore"><summary>More</summary>
+      <div class="list">
+        <button id="auto">Refill this Sunday<small>Fills open slots with whoever served least. Changes you made by hand stay.</small></button>
+        <button id="clear">Clear this Sunday<small>Empties every slot. You can undo.</small></button>
+        <button id="dopen">Open latest from Drive<small>Loads the newest save from your Drive folder</small></button>
       </div>
-      <div class="gen">
-        <div class="yr"><label for="year" style="margin:0">Year</label><select id="year"></select></div>
-        <button class="pri" id="gen">Generate full year</button>
-        <p id="genmsg" class="sub"></p>
-        <div class="teamx">
-          <button id="tx-out">Export team to Excel</button>
-          <button id="tx-in">Import team from Excel</button>
-          <input type="file" id="tx-file" accept=".xlsx,.xls,.csv" hidden>
-        </div>
-        <p class="hint">Team lists, considerations and limits in one file. Use it as a backup, to edit names in Excel, or to move your team to another device.</p>
-      </div>
-    </div>
-    <div class="lim" id="limits">
-      <h3>Limits</h3>
-      <p class="hint">Set the most Sundays each person may serve, a month or a year. Pick a role to see only its people. The generator never goes past a limit; it leaves the slot open instead.</p>
-      <div class="defrow"><label for="defm">Everyone, at most</label><select id="defm"><option value="0">No limit</option><option value="1">1 a month</option><option value="2">2 a month</option><option value="3">3 a month</option></select></div>
-      <div class="lfilter" id="lfilter" role="group" aria-label="Pick a role"></div>
-      <div id="limt"></div>
-    </div>
-  </details>
-
-  <div class="rule" aria-hidden="true"></div>
-  <div class="stats" id="stats"></div>
-
-  <div class="bar">
-    <div><h2>Sunday service line-up</h2><p class="sub" id="dlabel"></p></div>
-    <div class="btns">
-      <button id="auto">Refill this Sunday</button>
-      <button id="clear">Clear this Sunday</button>
-      <details class="menu" id="smenu">
-        <summary>Export</summary>
-        <div class="list">
-          <button id="s-pdf">PDF of the whole year<small>One month per page, ready to print</small></button>
-          <button id="s-xlsx">Excel / Sheets file<small>Open in Google Sheets with File, Import</small></button>
-          <button id="s-gsheet">New Google Sheet<small id="s-gsheet-note">Creates it in your Google Drive</small></button>
-          <button id="s-copy">Copy for pasting<small>Paste into cell A1 of any sheet</small></button>
-        </div>
-      </details>
-    </div>
+    </details>
   </div>
-  <div class="saverow">
-    <button class="dark" id="dsave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save to Google Drive</button>
-    <button id="dopen">Open latest from Drive</button>
-    <span class="sub" id="dmsg" role="status"></span>
-  </div>
-  <div class="mrow"><label for="month">Month</label><select id="month"></select><button class="dark" id="msum">Month summary</button><button id="wsum">Week preview</button></div>
-  <div class="dates" id="dates" role="group" aria-label="Choose a Sunday"></div>
+  <p class="sub dmsg" id="dmsg" role="status"></p>
   <div class="outrow" id="outrow" hidden></div>
-  <p class="alert" id="alert"></p>
-  <div class="grid" id="roles"></div>
+  <p class="hint tapnote">Tap a name to replace someone.</p>
+  <div id="lineup"></div>
+</section>
 
-  <div class="rule" aria-hidden="true"></div>
-  <div class="over" style="margin-top:0">
-    <h2 id="otitle">Month at a glance</h2>
-    <p class="sub">Every Sunday of the month side by side. Red marks an open slot or a conflict.</p>
-    <div class="scroll"><table class="stack" id="overview"></table></div>
+<section id="p-month" class="view" hidden>
+  <div class="vhead">
+    <div><h2 id="mHead"></h2><p class="sub" id="mSub"></p></div>
+    <div class="mnav"><button class="arr2" id="mPrev" aria-label="Previous month">‹</button><select id="month" aria-label="Month"></select><button class="arr2" id="mNext" aria-label="Next month">›</button></div>
+  </div>
+  <div class="seg" role="group" aria-label="View">
+    <button id="segDays" aria-pressed="true">Sundays</button><button id="segWho" aria-pressed="false">Who serves</button>
+  </div>
+  <div class="acts">
+    <button class="dark" id="msum">Share month</button>
+    <button id="rebuildMonth">Rebuild month</button>
+    <details class="menu" id="smenu"><summary>Whole year</summary>
+      <div class="list">
+        <button id="buildYear">Build a whole year<small>Makes every Sunday of a year at once</small></button>
+        <button id="s-pdf">PDF of the year<small>One month per page, ready to print</small></button>
+        <button id="s-xlsx">Excel / Sheets file<small>Open in Google Sheets with File, Import</small></button>
+        <button id="s-gsheet">New Google Sheet<small id="s-gsheet-note">Creates it in your Google Drive</small></button>
+        <button id="s-copy">Copy for pasting<small>Paste into cell A1 of any sheet</small></button>
+      </div>
+    </details>
+  </div>
+  <div id="mIssues"></div>
+  <div id="mDays" class="card"></div>
+  <div id="mWho" hidden>
+    <div class="card pad"><h3>This month</h3><p class="sub">Sundays served in this month.</p><div class="loads" id="mLoads"></div></div>
+    <div class="card pad"><h3>Whole year</h3><p class="sub">Even bars mean a fair year.</p><div class="loads" id="loads"></div></div>
+  </div>
+</section>
+
+<section id="p-team" class="view" hidden>
+  <div class="vhead">
+    <div><h2>Team <span class="count" id="tCount"></span></h2><p class="sub">Tap a person to change their roles, limits, away dates, and who they’re kept apart from.</p></div>
+    <button class="pri" id="addPeople">+ Add people</button>
+  </div>
+  <input type="search" id="tSearch" class="search" placeholder="Search names" aria-label="Search names">
+  <div class="chips" id="tFilter" role="group" aria-label="Show a role"></div>
+  <div class="card" id="tList"></div>
+
+  <h3 class="sech">Team rules</h3>
+  <div class="card pad">
+    <div class="frow2"><label for="defm">Everyone serves at most</label><select id="defm"><option value="0">No limit</option><option value="1">1 Sunday a month</option><option value="2">2 Sundays a month</option><option value="3">3 Sundays a month</option></select></div>
+    <p class="hint">A person’s own limit, set on their card, replaces this. It counts all their roles together.</p>
+    <h4 class="sub4">Most a month in each role</h4>
+    <div class="rlims" id="rLims"></div>
   </div>
 
-  <div class="over">
-    <h2>Who serves how often</h2>
-    <p class="sub">Times on the rota this year. Even bars mean a fair year.</p>
-    <div class="loads" id="loads"></div>
+  <h3 class="sech">Team file</h3>
+  <div class="card pad">
+    <p class="sub">The team, limits, away dates and keep-apart rules in one Excel file. Use it as a backup, to edit names in Excel, or to move your team to another device.</p>
+    <div class="btns" style="margin-top:12px">
+      <button id="tx-out">Export team to Excel</button>
+      <button id="tx-in">Import team from Excel</button>
+      <input type="file" id="tx-file" accept=".xlsx,.xls,.csv" hidden>
+      <button id="emptyTeam" class="ghostwarn">Start with an empty team</button>
+    </div>
   </div>
-  <p class="note">Your names and schedule are saved in this browser only. Use Settings, Backup to move them to another device.</p>
+  <p class="note">Your team and schedule are saved in this browser. Use Save to Drive on the Sunday tab to keep a copy and open it on another device.</p>
 </section>
 
 <section id="p-meetings" hidden>
@@ -231,6 +247,60 @@
       <button class="dark" id="wpdf">Save as A4 PDF</button>
       <button class="pri" id="wclose">Close</button>
     </div>
+  </div>
+</div>
+<div class="modal bs" id="rmodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <p class="eyebrow" id="rEye"></p>
+    <h2 id="rTitle"></h2>
+    <div class="opts" id="rOpts" role="radiogroup" aria-labelledby="rTitle"></div>
+    <label class="tog" id="rOutRow"><input type="checkbox" id="rOut" checked><span><b id="rOutL"></b><small>They won’t be put on this Sunday again.</small></span></label>
+    <label class="tog" id="rBalRow"><input type="checkbox" id="rBal" checked><span><b id="rBalL"></b><small id="rPrev"></small></span></label>
+    <div class="sfoot"><button id="rCancel">Cancel</button><button class="dark" id="rOk"></button></div>
+  </div>
+</div>
+<div class="modal bs" id="pmodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="phead"><span id="pAv"></span><div><h2 id="pTitle"></h2><p class="sub" id="pStat"></p></div></div>
+    <label for="pName">Name</label>
+    <input id="pName" autocomplete="off">
+    <p class="fieldmsg" id="pNameMsg" role="alert"></p>
+    <fieldset class="rolepick"><legend>Roles</legend><div class="chips wrapc" id="pRoles"></div></fieldset>
+    <div class="frow">
+      <div><label for="pMonth">Most Sundays a month</label><select id="pMonth"></select></div>
+      <div><label for="pYear">Most Sundays a year</label><input id="pYear" type="number" min="1" max="53" inputmode="numeric" placeholder="No limit"></div>
+    </div>
+    <label for="pAway">Away dates</label>
+    <input id="pAway" autocomplete="off" placeholder="e.g. Mar 7, Apr 11-25, Jul">
+    <p class="hint" id="pAwayMsg">Dates they can’t serve, separated by commas. A month on its own means the whole month.</p>
+    <label for="pApartAdd">Never on the same Sunday as</label>
+    <div class="chips wrapc" id="pApart"></div>
+    <select id="pApartAdd"></select>
+    <div class="sfoot spread"><button class="ghostwarn" id="pDel">Remove from team</button><span class="grow"></span><button id="pCancel">Cancel</button><button class="dark" id="pSave">Save</button></div>
+  </div>
+</div>
+<div class="modal bs" id="amodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="aTitle">Add people</h2>
+    <p class="sub">Paste or type names, one per line. Then pick what they can do. You can change each person later.</p>
+    <label for="aNames">Names</label>
+    <textarea id="aNames" spellcheck="false" placeholder="Dulce&#10;Mark Anthony&#10;Neneng"></textarea>
+    <fieldset class="rolepick"><legend>They can serve as</legend><div class="chips wrapc" id="aRoles"></div></fieldset>
+    <div id="aPrev"></div>
+    <div class="sfoot"><button id="aCancel">Cancel</button><button class="dark" id="aAdd">Add</button></div>
+  </div>
+</div>
+<div class="modal bs" id="ymodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="yTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="yTitle">Build a whole year</h2>
+    <p class="sub">Makes every Sunday of the year, sharing turns fairly and following each person’s roles, limits, away dates and keep-apart rules.</p>
+    <div class="frow"><div><label for="year">Year</label><select id="year"></select></div></div>
+    <label class="tog"><input type="checkbox" id="keepHand" checked><span><b>Keep changes I made by hand</b><small>Names you picked yourself, and who can’t make it, stay as they are.</small></span></label>
+    <div class="sfoot"><button id="yCancel">Cancel</button><button class="pri" id="gen">Build the year</button></div>
   </div>
 </div>
 <div class="modal settings" id="settings" hidden>

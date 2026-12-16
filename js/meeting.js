@@ -359,7 +359,7 @@ Only include what the transcript supports; never add facts. Write in the same la
 
   /* start */
   fillSpeakers(); renderLines(); updateButtons(); renderPast(); gNote();
-  $('tgrid').addEventListener('input', () => setTimeout(fillSpeakers, 0));
+  document.addEventListener('viewchange', e => { if (e.detail === 'meetings') fillSpeakers(); });
   if (!SR) warn('Live transcript works in Chrome and Edge (and Safari on some devices). In this browser the audio still records, and you can type notes or paste a transcript.');
   if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) warn('Recording needs a secure (https) address. GitHub Pages is https, so it will work once the site is published there.');
 })();

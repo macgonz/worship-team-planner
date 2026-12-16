@@ -1,9 +1,13 @@
 # Worship team planner
 
-A small website for a church worship team, with two tabs:
+A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). It has four tabs:
 
-- **Schedule.** Paste your members' names, add considerations and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Nobody is put in two roles on the same Sunday, people you want kept apart are never on the same Sunday, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
-- **Meeting recorder.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
+- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
+- **Month.** Every Sunday of a month on one screen, a list of anything to fix, and who serves how often. Build a whole year, and export to PDF, Excel, Google Sheets, or copy and paste.
+- **Team.** One card per person, with their roles, limits, away dates, and who they're kept apart from.
+- **Meetings.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
+
+The schedule never puts anyone in two roles on the same Sunday, on a date they're away, with someone they're kept apart from, or over their limit.
 
 It's a plain static site (HTML, CSS and JavaScript, no build step), so it runs on GitHub Pages for free.
 
@@ -28,22 +32,33 @@ python3 -m http.server 8000
 
 ## Using the schedule
 
-1. The first time, the lists hold **sample names**. Press **Start with empty lists**, or paste over them.
-2. Paste each role's names, one per line. Someone who can do two roles goes in both lists.
-3. **Considerations:** write one rule per line, for example `Dulce and Mark Anthony`. People named on the same line are never scheduled on the same Sunday. You can name more than two (`Dulce, Mark Anthony, Joy`), and separate names with `and`, `&` or commas.
-4. **Limits:** set the most Sundays each person may serve, per month or per year. "Everyone, at most" sets one limit for the whole team. Tap a role to see only its people; there you can also set one monthly limit for everyone in that role.
-5. Pick the year and press **Generate full year**.
-6. You can change any slot by hand. When you pick someone else for a slot:
-   - your pick stays, marked with an orange edge as **set by hand**;
-   - the person you replaced is marked **can't make it** for that Sunday (tap their name above the line-up to undo that);
-   - the rest of that month is redone **for that role only**, so turns stay fair. Past Sundays and other slots set by hand don't change. A message lists what moved, with an **Undo** button.
+**Team tab**
+1. The first time, the team holds **sample names**. Press **Start with an empty team** (or **Start empty** on the Sunday tab).
+2. Press **+ Add people**, paste names one per line, and tick what they can do. If a name looks like someone already on the team (for example `Ana Torres` and `Anna Torres`), the page asks whether it's the same person.
+3. Tap a person to change their **name**, **roles**, **most Sundays a month or a year**, **away dates** (like `Mar 7, Apr 11-25, Jul`; a month on its own means the whole month), and who they're **never on the same Sunday as**.
+4. **Team rules** sets one monthly limit for everyone, and a monthly limit for each role.
+5. After you change the team, a banner on the Sunday tab asks you to **Rebuild from today**. Past Sundays, and names you picked yourself, don't change.
 
-   Choosing **Open slot** just empties the slot. A conflict turns red, and **Refill this Sunday** fixes it.
-7. **Month summary** shows one month at a glance. From there you can copy it for a group chat or save it as a PDF.
-   **Week preview** shows the chosen Sunday on an A4 page. Use the arrows to move between Sundays, then print it, save it as an A4 PDF, or copy it for a group chat.
-8. **Export** gives you a PDF of the year (one page per month), an Excel file (with a Team sheet), a new Google Sheet, or rows to paste.
-9. **Export team to Excel** (under Generate full year) saves the team lists, considerations and limits in one Excel file. **Import team from Excel** loads that file back, for example after editing names in Excel or on another device.
-10. **Save to Google Drive** (under Sunday service line-up) saves everything on the Schedule tab as a `.json` file in your Drive folder. **Open latest from Drive** loads the newest file in that folder. Set the folder in **Settings** by pasting its link. Without a Google client ID, Save downloads the file to your device instead.
+**Sunday tab**
+1. Use the arrows to move between Sundays. The card at the top says how many slots are filled and whether anything needs fixing.
+2. **Tap a name** to replace that person. The list shows the best fit first, with why (for example "Not serving yet this month · 4 this year"). People who can't serve that day are greyed out with the reason (away, kept apart from someone, already serving, over their limit). Then:
+   - your pick stays, marked ✎ as **set by hand**;
+   - the person you replaced is marked **can't make it** for that Sunday (tap their name in the yellow row to undo that);
+   - with **Re-balance** on, the rest of that month is redone **for that role only**, so turns stay fair. The sheet shows what else will change before you confirm. Past Sundays, this Sunday's other slots and names set by hand don't change.
+   - A message appears with **Undo** for 20 seconds.
+3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). **Week preview** shows the Sunday on an A4 page to print, save as a PDF or copy.
+4. **More** has **Refill this Sunday**, **Clear this Sunday** (with Undo) and **Open latest from Drive**.
+
+**Month tab**
+1. Pick a month. **To fix** lists open slots and problems; **Fix** takes you to that slot. Tap a Sunday to open it.
+2. **Who serves** shows how often each person serves this month and this year.
+3. **Share month** shows a month summary to copy or save as a PDF. **Rebuild month** redoes the month from today, keeping names set by hand.
+4. **Whole year** has **Build a whole year** (it keeps your hand changes unless you untick that), a PDF of the year, an Excel file, a new Google Sheet, and rows to paste.
+
+**Backups**
+- **Export team to Excel** (Team tab) saves the team, limits, away dates and keep-apart rules in one file. **Import team from Excel** loads it back.
+- **Save to Drive** (Sunday tab) saves everything as a `.json` file in your Drive folder. **Open latest from Drive** loads the newest file in that folder. Set the folder in **Settings** by pasting its link. Without a Google client ID, Save downloads the file to your device instead.
+- Data saved by the older version of the site opens as it was; each name in the old lists becomes a person card.
 
 ## Using the meeting recorder
 

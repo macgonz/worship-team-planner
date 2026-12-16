@@ -287,13 +287,17 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
+const VIEWS = ['sunday', 'month', 'team', 'meetings'];
 function route() {
-  const h = location.hash.slice(1) === 'meetings' ? 'meetings' : 'schedule';
-  ['schedule', 'meetings'].forEach(id => {
+  let h = location.hash.slice(1).split('?')[0];
+  if (h === 'schedule' || !VIEWS.includes(h)) h = 'sunday';
+  VIEWS.forEach(id => {
     $('p-' + id).hidden = id !== h;
     const a = $('t-' + id);
     if (id === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  document.body.dataset.view = h;
+  document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
 addEventListener('hashchange', route);
 
