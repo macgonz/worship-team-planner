@@ -15,7 +15,7 @@ const ICON={
 const ROLES=[
  {id:'lead',name:'Worship leader',n:1},{id:'guitar',name:'Guitarists',n:2},{id:'bass',name:'Bassist',n:1},
  {id:'piano',name:'Pianist',n:1},{id:'cajon',name:'Cajonist',n:1},{id:'singers',name:'Singers',n:3},{id:'ushers',name:'Ushers',n:2},
- {id:'kids',name:'Kids teachers',n:2},{id:'juniors',name:'Juniors teachers',n:2}];
+ {id:'kids',name:'Kids teachers',n:1},{id:'juniors',name:'Juniors teachers',n:1}];
 const SAMPLE={lead:['Mark Reyes','Joy Santos','Daniel Cruz'],guitar:['Paolo Lim','Ben Torres','Grace Uy','Josh Navarro'],bass:['Ella Ramos','Carlo Dizon'],
  piano:['Hannah Go','Miguel Tan'],cajon:['Rico Bautista','Sam Villanueva'],singers:['Joy Santos','Anna Reyes','Kim Lopez','Bea Garcia','Leah Mendoza','Grace Uy'],
  ushers:['Tony Aquino','Rosa Flores','Jun Castillo','Mia Pascual'],
@@ -125,7 +125,36 @@ function openSum(){const ms=inMonth(),T=tallies(),who={},flags=[];
  const aw=people().filter(p=>ms.some(([d])=>isAway(p,d)));
  $('paway').innerHTML=aw.length?'<div class="chips">'+aw.map(p=>`<span>${esc(p)}</span>`).join('')+'</div>':'<p class="sub">No one.</p>';
  openModal('modal','pclose')}
-$('msum').onclick=openSum;$('pclose').onclick=()=>closeModal('modal');
+$('msum').onclick=openSum;
+// week preview (one Sunday on an A4 page)
+function weekInfo(){const d=DATES[cur],day=ensure(key(d)),T=tallies(),bad=issues(d,T),flags=[];
+ ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p)flags.push(r.name+(r.n>1?' '+(j+1):'')+' is open')}));
+ Object.entries(bad).forEach(([p,w])=>flags.push(p+' '+w));
+ return {d,day,bad,flags:[...new Set(flags)],away:people().filter(p=>isAway(p,d))}}
+function weekText(){const {d,day}=weekInfo();
+ return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service','',...ROLES.map(r=>r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open'))].join('\n')}
+function renderWeek(){const {d,day,bad,flags,away}=weekInfo();
+ $('wdate').textContent=fmt(d,{month:'short',day:'numeric',year:'numeric'});
+ $('wprev').disabled=cur===0;$('wnext').disabled=cur===DATES.length-1;
+ $('wpage').innerHTML=`<div class="a4band"><svg viewBox="0 0 120 56" aria-hidden="true" fill="none" stroke="#f3d9e3" stroke-width=".6">${[0,1,2,3,4].map(i=>`<line x1="0" x2="120" y1="${8+i*8}" y2="${8+i*8}"/>`).join('')}<g fill="#ff6b3d" stroke="#ff6b3d" stroke-width="1.2">${[[14,40],[38,32],[62,24],[86,36],[108,16]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="4.4" ry="3.2" stroke="none"/><line x1="${x+4}" x2="${x+4}" y1="${y}" y2="${y-22}"/>`).join('')}</g></svg>
+  <div class="tm">${esc(settings.name||'Worship team')}</div><h3>Sunday line-up</h3><p>${fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${esc(serviceTime())} service</p></div>
+  <div class="a4body"><div class="a4roles">${ROLES.map(r=>`<div class="a4r"><span class="ic" style="display:grid;place-items:center;flex:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[r.id]}</svg></span><div><small>${r.name}</small><b>${day[r.id].map(p=>p?(bad[p]?`<span class="open">${esc(p)}</span>`:esc(p)):'<span class="open">Open</span>').join(', ')}</b></div></div>`).join('')}</div>
+  <h4>Needs attention</h4>${flags.length?'<ul>'+flags.map(f=>`<li>${esc(f)}</li>`).join('')+'</ul>':'<p>All set. Every slot filled, no conflicts.</p>'}
+  <h4>Away this Sunday</h4><p>${away.length?away.map(esc).join(', '):'No one.'}</p></div>
+  <div class="a4foot"><span>${esc(settings.name||'Worship team planner')}</span><span>Made ${fmt(new Date(),{month:'short',day:'numeric',year:'numeric'})}</span></div>`}
+function goWeek(i){cur=Math.max(0,Math.min(DATES.length-1,i));const m=DATES[cur].getMonth();if(m!==month){month=m;renderMonths()}all();renderWeek()}
+$('wsum').onclick=()=>{renderWeek();openModal('wmodal','wclose')};
+$('wclose').onclick=()=>closeModal('wmodal');
+$('wprev').onclick=()=>goWeek(cur-1);$('wnext').onclick=()=>goWeek(cur+1);
+$('wcopy').onclick=async()=>{toast(await copyText(weekText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
+$('wprint').onclick=()=>{document.body.classList.add('pweek');addEventListener('afterprint',()=>document.body.classList.remove('pweek'),{once:true});print()};
+async function weekPdf(){const {d,day,bad,flags,away}=weekInfo();
+ const P=await pdfStart({title:(settings.name||'Worship team')+' line-up',sub:fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'  ·  '+serviceTime()+' service',format:'a4'});
+ P.table([{label:'Role',w:.4},{label:'Serving',w:.6}],ROLES.map(r=>[r.name,day[r.id].map(p=>p||'Open').join(', ')]),{size:12.5,boldFirst:true,flag:(row,i)=>i===1&&row[1].split(', ').some(n=>n==='Open'||bad[n])});
+ P.head('Needs attention');if(flags.length)P.bullets(flags);else P.para('All set. Every slot filled, no conflicts.');
+ P.head('Away this Sunday');P.para(away.join(', ')||'No one.');
+ return P.finish((settings.name||'Worship team planner')+'  ·  made '+fmt(new Date(),{month:'short',day:'numeric',year:'numeric'}))}
+$('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName((settings.name||'Worship team')+' line-up '+key(DATES[cur]))+'.pdf',await weekPdf());toast('A4 PDF downloaded.')});$('pclose').onclick=()=>closeModal('modal');
 $('pcopy').onclick=async()=>{toast(await copyText(monthText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('ppdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('PDF downloaded.')});
 $('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.xlsx',await makeWorkbook(sheetTabs([month])));toast('File downloaded.')});

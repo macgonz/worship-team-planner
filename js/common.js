@@ -81,10 +81,10 @@ const WINE = [74, 22, 48], ACC = [255, 107, 61], MUTE = [109, 85, 96], INK = [34
 /* Turn characters the built-in PDF fonts can't draw into close equivalents. */
 const pdfSafe = s => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ]/g, '');
 
-async function pdfStart({ title, sub, landscape }) {
+async function pdfStart({ title, sub, landscape, format }) {
   await loadPdf();
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'pt', format: 'letter', orientation: landscape ? 'landscape' : 'portrait' });
+  const doc = new jsPDF({ unit: 'pt', format: format || 'letter', orientation: landscape ? 'landscape' : 'portrait' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
   const P = { doc, W, H, M, y: 0 };
 

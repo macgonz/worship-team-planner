@@ -2,7 +2,7 @@
 
 A small website for a church worship team, with two tabs:
 
-- **Schedule.** Paste your members' names, add away dates and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 2 kids teachers, 2 juniors teachers). Nobody is put in two roles on the same Sunday, nobody is scheduled while away, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
+- **Schedule.** Paste your members' names, add away dates and limits, and build a full year of Sunday line-ups (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Nobody is put in two roles on the same Sunday, nobody is scheduled while away, and nobody goes over their limit. You can export to PDF, Excel, Google Sheets, or copy and paste.
 - **Meeting recorder.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
 
 It's a plain static site (HTML, CSS and JavaScript, no build step), so it runs on GitHub Pages for free.
@@ -35,6 +35,7 @@ python3 -m http.server 8000
 5. Pick the year and press **Generate full year**.
 6. You can change any slot by hand. A conflict turns red, and **Refill this Sunday** fixes it.
 7. **Month summary** shows one month at a glance. From there you can copy it for a group chat or save it as a PDF.
+   **Week preview** shows the chosen Sunday on an A4 page. Use the arrows to move between Sundays, then print it, save it as an A4 PDF, or copy it for a group chat.
 8. **Export** gives you a PDF of the year (one page per month), an Excel file, a new Google Sheet, or rows to paste.
 
 ## Using the meeting recorder
@@ -121,7 +122,7 @@ The roles and how many people each needs are at the top of `js/schedule.js`:
 const ROLES=[
  {id:'lead',name:'Worship leader',n:1},{id:'guitar',name:'Guitarists',n:2},{id:'bass',name:'Bassist',n:1},
  {id:'piano',name:'Pianist',n:1},{id:'cajon',name:'Cajonist',n:1},{id:'singers',name:'Singers',n:3},{id:'ushers',name:'Ushers',n:2},
- {id:'kids',name:'Kids teachers',n:2},{id:'juniors',name:'Juniors teachers',n:2}];
+ {id:'kids',name:'Kids teachers',n:1},{id:'juniors',name:'Juniors teachers',n:1}];
 ```
 
 Change `n` to change the number of slots. If you add a role, also add an icon for its `id` in `ICON` just above it.

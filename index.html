@@ -80,7 +80,7 @@
       </details>
     </div>
   </div>
-  <div class="mrow"><label for="month">Month</label><select id="month"></select><button class="dark" id="msum">Month summary</button></div>
+  <div class="mrow"><label for="month">Month</label><select id="month"></select><button class="dark" id="msum">Month summary</button><button id="wsum">Week preview</button></div>
   <div class="dates" id="dates" role="group" aria-label="Choose a Sunday"></div>
   <p class="alert" id="alert"></p>
   <div class="grid" id="roles"></div>
@@ -202,6 +202,21 @@
       <button class="dark" id="ppdf">Save as PDF</button>
       <button id="pxlsx">Excel / Sheets file</button>
       <button class="pri" id="pclose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="modal week" id="wmodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wtitle">
+    <div class="wtop">
+      <div><h2 id="wtitle">Week preview</h2><p class="sub">A4 page, ready to print or share.</p></div>
+      <div class="wnav"><button id="wprev" aria-label="Previous Sunday">&larr;</button><span id="wdate"></span><button id="wnext" aria-label="Next Sunday">&rarr;</button></div>
+    </div>
+    <div class="a4wrap"><div class="a4" id="wpage"></div></div>
+    <div class="sfoot">
+      <button id="wcopy">Copy for group chat</button>
+      <button id="wprint">Print</button>
+      <button class="dark" id="wpdf">Save as A4 PDF</button>
+      <button class="pri" id="wclose">Close</button>
     </div>
   </div>
 </div>
