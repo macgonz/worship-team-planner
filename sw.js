@@ -1,6 +1,6 @@
 /* BHBCapp offline support: the app's own files are cached so it opens without a connection.
    Each visit fetches fresh copies in the background, so updates arrive on the next open. */
-const CACHE = 'bhbcapp-v1';
+const CACHE = 'bhbcapp-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/common.js', 'js/schedule.js', 'js/meeting.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/xlsx.full.min.js'];

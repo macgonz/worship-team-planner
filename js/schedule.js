@@ -10,7 +10,8 @@ const ICON={
  singers:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0"/>',
  ushers:'<path d="M4 21V9l8-6 8 6v12"/><path d="M10 21v-6h4v6"/>',
  kids:'<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M9 21l3-6 3 6"/>',
- juniors:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>'
+ juniors:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
+ rehearsal:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3.5H9zM9 11h6M9 15h4"/>'
 };
 const svg=(id,s)=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>`;
 // name: list heading; one: one person; tag: short label; verb: for "Who ___?"
@@ -21,18 +22,24 @@ const ROLES=[
  {id:'piano',name:'Pianist',one:'Pianist',tag:'Piano',verb:'plays piano',n:1},
  {id:'cajon',name:'Cajonist',one:'Cajonist',tag:'Cajon',verb:'plays cajon',n:1},
  {id:'singers',name:'Singers',one:'Singer',tag:'Singer',verb:'sings',n:3},
- {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2},
+ {id:'rehearsal',name:'Rehearsal leader',one:'Rehearsal leader',tag:'Rehearsal',verb:'leads rehearsal',n:1},
  {id:'kids',name:'Kids teachers',one:'Kids teacher',tag:'Kids',verb:'teaches the kids',n:1},
- {id:'juniors',name:'Juniors teachers',one:'Juniors teacher',tag:'Juniors',verb:'teaches the juniors',n:1}];
-const GROUPS=[{name:'Music',ids:['lead','guitar','bass','piano','cajon']},{name:'Vocals',ids:['singers']},{name:'Ministry',ids:['ushers','kids','juniors']}];
+ {id:'juniors',name:'Juniors teachers',one:'Juniors teacher',tag:'Juniors',verb:'teaches the juniors',n:1},
+ {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2}];
+const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']},{name:'Sunday School Teachers',ids:['kids','juniors']},{name:'Ushers',ids:['ushers']}];
+// The rehearsal leader may also hold one Worship Team role on the same Sunday. Every other role is one per person per Sunday.
+const WT=['lead','guitar','bass','piano','cajon','singers'];
+const okPair=(a,b)=>(a==='rehearsal'&&WT.includes(b))||(b==='rehearsal'&&WT.includes(a));
+const canAdd=(used,p,rid)=>!used.has(p)||used.get(p).every(x=>okPair(x,rid));
+const useAdd=(used,p,rid)=>{if(!used.has(p))used.set(p,[]);used.get(p).push(rid)};
 const RO=id=>ROLES.find(r=>r.id===id);
 const SAMPLE={lead:['Mark Reyes','Joy Santos','Daniel Cruz'],guitar:['Paolo Lim','Ben Torres','Grace Uy','Josh Navarro'],bass:['Ella Ramos','Carlo Dizon'],
  piano:['Hannah Go','Miguel Tan'],cajon:['Rico Bautista','Sam Villanueva'],singers:['Joy Santos','Anna Reyes','Kim Lopez','Bea Garcia','Leah Mendoza','Grace Uy'],
  ushers:['Tony Aquino','Rosa Flores','Jun Castillo','Mia Pascual'],
- kids:['Liza Ramos','Carmen Dela Cruz','Rey Santos','Kim Lopez'],juniors:['Nina Villa','Paul Mendoza','Ana Torres']};
+ kids:['Liza Ramos','Carmen Dela Cruz','Rey Santos','Kim Lopez'],juniors:['Nina Villa','Paul Mendoza','Ana Torres'],rehearsal:['Daniel Cruz','Grace Uy','Hannah Go']};
 const SAMPLE_RULES='Anna Reyes and Mark Reyes\nBen Torres and Kim Lopez';
 const SAMPLE_AWAY={'Joy Santos':'Mar 7, Apr 11-25','Ella Ramos':'Jul'};
-const SLOTS=ROLES.reduce((a,r)=>a+r.n,0);
+const slotCount=()=>ROLES.reduce((a,r)=>a+(r.id==='rehearsal'&&!team.rehearsal.length?0:r.n),0);
 const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
 const lc=s=>String(s).toLowerCase();
 let sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
@@ -66,24 +73,25 @@ function save(){store(KEYS.schedule,{team,rulesTxt,year,sched,limits,defM,roleLi
 const limM=p=>+((limits[p]||{}).m||defM)||Infinity;
 const limY=p=>+((limits[p]||{}).y||0)||Infinity;
 const rmonKey=(r,p,d)=>r+'|'+p+'|'+d.getMonth();
-const atLimit=(p,d,T,r)=>(T.mon[p+'|'+d.getMonth()]||0)>=limM(p)||(T.tot[p]||0)>=limY(p)||(!!r&&!!roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>=roleLim[r]);
-function limitWhy(p,d,T,r){if((T.mon[p+'|'+d.getMonth()]||0)>=limM(p))return 'At their limit of '+limM(p)+' a month';if((T.tot[p]||0)>=limY(p))return 'At their limit of '+limY(p)+' a year';
+const atLimit=(p,d,T,r,already)=>!already&&((T.mon[p+'|'+d.getMonth()]||0)>=limM(p)||(T.tot[p]||0)>=limY(p))||(!!r&&!!roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>=roleLim[r]);
+function limitWhy(p,d,T,r,already){if(!already&&(T.mon[p+'|'+d.getMonth()]||0)>=limM(p))return 'At their limit of '+limM(p)+' a month';if(!already&&(T.tot[p]||0)>=limY(p))return 'At their limit of '+limY(p)+' a year';
  if(r&&roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>=roleLim[r])return 'At the '+RO(r).one.toLowerCase()+' limit of '+roleLim[r]+' a month';return ''}
 // tallies from the whole year, optionally skipping one Sunday
-function tallies(skip){const tot={},byRole={},wk={},mon={},rmon={};DATES.forEach((d,i)=>{const k=key(d);if(k===skip||!sched[k])return;for(const r in sched[k])for(const p of sched[k][r]){if(!p)continue;tot[p]=(tot[p]||0)+1;byRole[r+'|'+p]=(byRole[r+'|'+p]||0)+1;(wk[p]=wk[p]||new Set()).add(i);mon[p+'|'+d.getMonth()]=(mon[p+'|'+d.getMonth()]||0)+1;rmon[rmonKey(r,p,d)]=(rmon[rmonKey(r,p,d)]||0)+1}});return {tot,byRole,wk,mon,rmon}}
-function addT(T,r,p,i){const d=DATES[i];T.tot[p]=(T.tot[p]||0)+1;T.byRole[r+'|'+p]=(T.byRole[r+'|'+p]||0)+1;(T.wk[p]=T.wk[p]||new Set()).add(i);T.mon[p+'|'+d.getMonth()]=(T.mon[p+'|'+d.getMonth()]||0)+1;T.rmon[rmonKey(r,p,d)]=(T.rmon[rmonKey(r,p,d)]||0)+1}
+// tot and mon count Sundays served (two roles on one Sunday count once); byRole and rmon count turns in each role
+function tallies(skip){const T={tot:{},byRole:{},wk:{},mon:{},rmon:{}};DATES.forEach((d,i)=>{const k=key(d);if(k===skip||!sched[k])return;const seen=new Set();for(const r in sched[k])for(const p of sched[k][r]){if(!p)continue;addT(T,r,p,i,seen.has(p));seen.add(p)}});return T}
+function addT(T,r,p,i,already){const d=DATES[i];if(!already){T.tot[p]=(T.tot[p]||0)+1;T.mon[p+'|'+d.getMonth()]=(T.mon[p+'|'+d.getMonth()]||0)+1}T.byRole[r+'|'+p]=(T.byRole[r+'|'+p]||0)+1;(T.wk[p]=T.wk[p]||new Set()).add(i);T.rmon[rmonKey(r,p,d)]=(T.rmon[rmonKey(r,p,d)]||0)+1}
 // lower is better: fewest turns in this role and overall, not on back-to-back weeks
 function score(r,i,T,p,prev){const L=team[r.id].length||1;return (T.byRole[r.id+'|'+p]||0)*4+(T.tot[p]||0)*6+((T.wk[p]&&(T.wk[p].has(i-1)||T.wk[p].has(i+1)))?15:0)+((team[r.id].indexOf(p)+i*3)%L)/L-(prev&&prev.includes(p)?5:0)}
 function pickFor(r,i,T,used,prev){const d=DATES[i],k=key(d);
- const c=team[r.id].filter(p=>!used.has(p)&&!isOut(k,p)&&!isAway(p,d)&&!clashWith(p,used)&&!atLimit(p,d,T,r.id));
+ const c=team[r.id].filter(p=>canAdd(used,p,r.id)&&!isOut(k,p)&&!isAway(p,d)&&!clashWith(p,used.keys())&&!atLimit(p,d,T,r.id,used.has(p)));
  c.sort((a,b)=>score(r,i,T,a,prev)-score(r,i,T,b,prev));return c[0]||''}
 // fill one Sunday. only = a role id to fill just that role; slots set by hand are kept.
 // pinCounted: T already includes the kept slots
-function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k]?JSON.parse(JSON.stringify(sched[k])):{},day={},used=new Set();
- const roles=only?[RO(only)]:[...ROLES].sort((a,b)=>(team[a.id].length/a.n)-(team[b.id].length/b.n));
- if(only)ROLES.forEach(r=>{if(r.id!==only)(old[r.id]||[]).forEach(p=>{if(p)used.add(p)})});
- roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;used.add(p);if(!pinCounted)addT(T,r.id,p,i)}}});
- roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){const p=pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){used.add(p);addT(T,r.id,p,i)}}});
+function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k]?JSON.parse(JSON.stringify(sched[k])):{},day={},used=new Map();
+ const roles=only?[RO(only)]:[...ROLES].sort((a,b)=>(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
+ if(only)ROLES.forEach(r=>{if(r.id!==only)(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
+ roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;const was=used.has(p);useAdd(used,p,r.id);if(!pinCounted)addT(T,r.id,p,i,was)}}});
+ roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){const p=pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
  const out={};ROLES.forEach(r=>out[r.id]=only&&r.id!==only?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out}
 const dayStr=d=>fmt(d,{month:'short',day:'numeric'});
 // after a change by hand: redo one role for the rest of that month (past Sundays and slots set by hand stay)
@@ -114,10 +122,10 @@ function issues(d,T){T=T||tallies();const k=key(d),day=ensure(k),seen={},bad={};
   if((T.mon[p+'|'+d.getMonth()]||0)>limM(p))bad[p]='is over their limit of '+limM(p)+' a month';
   if((T.tot[p]||0)>limY(p))bad[p]='is over their limit of '+limY(p)+' a year';
   if(roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>roleLim[r])bad[p]='is over the '+RO(r).one.toLowerCase()+' limit of '+roleLim[r]+' a month';
-  if(seen[p]&&seen[p]!==r)bad[p]='is in two roles';seen[p]=seen[p]||r;if(isAway(p,d))bad[p]='is away that day';if(isOut(k,p))bad[p]='said they can’t make it'}
+  if(seen[p]&&seen[p]!==r&&!okPair(seen[p],r))bad[p]=r==='rehearsal'||seen[p]==='rehearsal'?'can lead rehearsal only alongside a Worship Team role':'is in two roles';seen[p]=seen[p]||r;if(isAway(p,d))bad[p]='is away that day';if(isOut(k,p))bad[p]='said they can’t make it'}
  const on=new Set(Object.values(day).flat().filter(Boolean));on.forEach(p=>{const q=clashWith(p,on);if(q&&!bad[p])bad[p]='is on with '+q+', but they’re kept apart'});return bad}
 function problems(i,T){const d=DATES[i],day=ensure(key(d)),bad=issues(d,T),out=[];
- ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p)out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
+ ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p&&!(r.id==='rehearsal'&&!team.rehearsal.length))out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
  Object.entries(bad).forEach(([p,w])=>{let r0,j0;ROLES.forEach(r=>day[r.id].forEach((x,j)=>{if(x===p&&r0==null){r0=r.id;j0=j}}));out.push({i,r:r0,j:j0,text:p+' '+w})});return out}
 const people=()=>[...new Set(ROLES.flatMap(r=>team[r.id]))];
 const rolesOf=p=>ROLES.filter(r=>team[r.id].includes(p));
@@ -136,7 +144,7 @@ function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(
  $('hsmall').textContent=(i===ni&&!past?'Next Sunday':past?'Past Sunday':'Sunday')+' · '+serviceTime();
  $('hdate').textContent=fmt(d,{month:'long',day:'numeric',year:'numeric'});
  $('prevSun').disabled=i===0;$('nextSun').disabled=i===DATES.length-1;
- $('hstat').innerHTML=pill('g',f+' of '+SLOTS+' filled')+(pr.length?pill('w','⚠ '+plural(pr.length,'thing')+' to fix'):pill('ok','✓ All set'));
+ $('hstat').innerHTML=pill('g',f+' of '+slotCount()+' filled')+(pr.length?pill('w','⚠ '+plural(pr.length,'thing')+' to fix'):pill('ok','✓ All set'));
  $('lineup').innerHTML=GROUPS.map(g=>`<div class="card grp"><h3 class="sec">${g.name}</h3>`+g.ids.map(id=>{const r=RO(id),names=day[id],why=names.filter(p=>p&&bad[p]).map(p=>'⚠ '+esc(p)+' '+esc(bad[p]));
   const open=names.some(p=>!p);
   return `<div class="r1 ${why.length||open?'bad':''}"><span class="ric">${svg(id)}</span><div class="rb"><div class="rl">${r.name}${r.n>1?' · '+r.n:''}</div><div class="who">`+
@@ -161,13 +169,14 @@ function withUndo(msg,sn){toastAction(msg,'Undo',()=>undoTo(sn),20000)}
 function candidates(rid,j){const i=cur,d=DATES[i],k=key(d),day=ensure(k),r=RO(rid),was=day[rid][j],T=tallies();
  const on=new Set();ROLES.forEach(x=>day[x.id].forEach((p,jj)=>{if(p&&!(x.id===rid&&jj===j))on.add(p)}));
  const list=team[rid].filter(p=>p!==was).map(p=>{let no='';
-  const where=ROLES.find(x=>day[x.id].some((q,jj)=>q===p&&!(x.id===rid&&jj===j)));
+  const where=ROLES.find(x=>(x.id===rid||!okPair(x.id,rid))&&day[x.id].some((q,jj)=>q===p&&!(x.id===rid&&jj===j)));
+  const also=ROLES.find(x=>x.id!==rid&&okPair(x.id,rid)&&day[x.id].includes(p));
   if(where)no='Already '+(where.id===rid?'on this Sunday':where.one.toLowerCase()+' this Sunday');
   else if(isAway(p,d))no='Away on this date';
   else if(isOut(k,p))no='Said they can’t make it';
-  else{const q=clashWith(p,on);if(q)no='Kept apart from '+q+', who is on';else no=limitWhy(p,d,T,rid)}
+  else{const q=clashWith(p,on);if(q)no='Kept apart from '+q+', who is on';else no=limitWhy(p,d,T,rid,!!also)}
   const m=T.mon[p+'|'+d.getMonth()]||0,y=T.tot[p]||0,adj=T.wk[p]&&(T.wk[p].has(i-1)||T.wk[p].has(i+1));
-  const why=(m?'Serves '+plural(m,'time')+' this month':'Not serving yet this month')+' · '+y+' this year'+(adj?' · also on a Sunday next to this one':'');
+  const why=(also?'Also '+also.one.toLowerCase()+' this Sunday · ':'')+(m?'Serves '+plural(m,'time')+' this month':'Not serving yet this month')+' · '+y+' this year'+(adj?' · also on a Sunday next to this one':'');
   return {p,no,why,s:score(r,i,T,p)}});
  const ok=list.filter(x=>!x.no).sort((a,b)=>a.s-b.s),no=list.filter(x=>x.no);
  return {was,ok,no}}
@@ -206,7 +215,8 @@ $('rOk').onclick=()=>{const sn=snap(),{was,pick,rid}=R,r=RO(rid);const ch=applyR
 $('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);ROLES.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));Object.keys(pins).forEach(x=>{if(x.startsWith(k+'|'))delete pins[x]});save();all();withUndo('Sunday cleared.',sn)};
 $('auto').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);fillDay(cur,tallies(k));save();all();withUndo('Refilled with whoever served least. Changes you made by hand stayed.',sn)};
 function weekText(){const d=DATES[cur],day=ensure(key(d));
- return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service','',...ROLES.map(r=>r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open'))].join('\n')}
+ return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service',
+  ...weekGroups(day).flatMap(g=>['','*'+g.name+'*',...g.rows.map(x=>weekLabel(x.r)+': '+(x.names.filter(Boolean).join(', ')||'open'))])].join('\n')}
 $('shareSun').onclick=async()=>{const text=weekText();
  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
  toast(await copyText(text)?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
@@ -266,29 +276,84 @@ $('msum').onclick=openSum;$('pclose').onclick=()=>closeModal('modal');
 $('pcopy').onclick=async()=>{toast(await copyText(monthText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('ppdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('PDF downloaded.')});
 $('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.xlsx',await makeWorkbook(sheetTabs([month])));toast('File downloaded.')});
-function weekInfo(){const d=DATES[cur],day=ensure(key(d)),T=tallies(),bad=issues(d,T);return {d,day,bad,flags:problems(cur,T).map(x=>x.text)}}
-function renderWeek(){const {d,day,bad,flags}=weekInfo();
+// ---------- A4 week page: drawn once on a canvas; the preview, JPG and PDF all use this same image ----------
+const WEEK_W=2480,WEEK_H=3508,PW=794,PH=1123,WS=WEEK_W/PW;
+const weekLabel=r=>r.n>1?r.name:r.one;
+let logoImg=null;
+function loadLogo(){return logoImg||(logoImg=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='img/logo-mark.png'}))}
+function drawIcon(c,id,x,y,size){const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+ICON[id]+'</svg>','image/svg+xml');
+ c.save();c.translate(x,y);c.scale(size/24,size/24);c.strokeStyle='#1e3257';c.lineWidth=2;c.lineCap='round';c.lineJoin='round';
+ for(const el of doc.documentElement.children){const a=n=>+el.getAttribute(n)||0;
+  if(el.tagName==='path'){c.stroke(new Path2D(el.getAttribute('d')));continue}
+  c.beginPath();if(el.tagName==='circle')c.arc(a('cx'),a('cy'),a('r'),0,Math.PI*2);
+  else if(el.tagName==='rect'){if(c.roundRect)c.roundRect(a('x'),a('y'),a('width'),a('height'),a('rx'));else c.rect(a('x'),a('y'),a('width'),a('height'))}
+  c.stroke()}
+ c.restore()}
+const FONT=w=>s=>w+' '+s+'px Outfit, system-ui, sans-serif';
+function weekGroups(day){return GROUPS.map(g=>({name:g.name,rows:g.ids.filter(id=>!(id==='rehearsal'&&!team.rehearsal.length&&!day.rehearsal.some(Boolean))).map(id=>({r:RO(id),names:day[id].map(p=>p||'')}))})).filter(g=>g.rows.length)}
+async function drawWeek(i){
+ const d=DATES[i],day=ensure(key(d));
+ try{await Promise.all(['400 23px Outfit','600 31px Outfit','700 58px Outfit'].map(f=>document.fonts.load(f)))}catch(e){}
+ const logo=await loadLogo();
+ const cv=document.createElement('canvas');cv.width=WEEK_W;cv.height=WEEK_H;const c=cv.getContext('2d');c.scale(WS,WS);
+ const M=56,ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'};
+ const fit=(t,font,size,min,maxW)=>{for(let z=size;z>=min;z-=.5){c.font=font(z);if(c.measureText(t).width<=maxW)return z}return min};
+ c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
+ // header band with the lighthouse beam
+ const BH=222,LX=PW-48-76,LY=111;
+ c.fillStyle='#1e3257';c.fillRect(0,0,PW,BH);
+ c.save();c.beginPath();c.rect(0,0,PW,BH);c.clip();
+ const g=c.createLinearGradient(LX,0,330,0);g.addColorStop(0,'rgba(248,154,84,.30)');g.addColorStop(1,'rgba(248,154,84,0)');
+ c.fillStyle=g;c.beginPath();c.moveTo(LX,LY);c.lineTo(330,30);c.lineTo(330,200);c.closePath();c.fill();c.restore();
+ c.textBaseline='alphabetic';c.textAlign='left';
+ const kick=(settings.name||'Beacon of Hope Baptist Church').toUpperCase(),hw=LX-80-M-10;
+ ls(1);c.fillStyle='#f8b380';c.font=FONT('600')(fit(kick,FONT('600'),20,13,hw));c.fillText(kick,M,70);ls(0);
+ c.fillStyle='#fff';c.font=FONT('700')(58);c.fillText('Sunday line-up',M,134);
+ const dl=fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service';
+ c.fillStyle='#dfe6f2';c.font=FONT('400')(fit(dl,FONT('400'),23,15,hw));c.fillText(dl,M,178);
+ c.fillStyle='rgba(248,154,84,.5)';c.beginPath();c.arc(LX,LY,81,0,Math.PI*2);c.fill();
+ c.fillStyle='#fff';c.beginPath();c.arc(LX,LY,76,0,Math.PI*2);c.fill();
+ if(logo)c.drawImage(logo,LX-72,LY-72,144,144);
+ // body: groups and rows, spread to fill the page
+ const groups=weekGroups(day),NX=M+58+16+250+16,NW=PW-M-NX,LBL=M+58+16;
+ const rows=[];groups.forEach(gr=>gr.rows.forEach(x=>{const parts=x.names.map(p=>p||'Open');let z=fit(parts.join(', '),FONT('600'),31,22,NW),lines=[parts];
+   c.font=FONT('600')(z);if(c.measureText(parts.join(', ')).width>NW){c.font=FONT('600')(z=26);lines=[];let cur2=[];parts.forEach(p=>{const t=[...cur2,p].join(', ');if(cur2.length&&c.measureText(t).width>NW){lines.push(cur2);cur2=[p]}else cur2.push(p)});lines.push(cur2)}
+   x.z=z;x.lines=lines;x.h=Math.max(66,lines.length*z*1.22+22);rows.push(x)}));
+ const TOP=BH+28,BOT=PH-78,SH=52,natural=rows.reduce((a,x)=>a+x.h,0)+groups.length*SH;
+ const extra=Math.max(0,BOT-TOP-natural),rowAdd=Math.min(34,extra*.85/Math.max(1,rows.length)),secAdd=Math.min(18,(extra-rowAdd*rows.length)/Math.max(1,groups.length));
+ let y=TOP;
+ groups.forEach((gr,gi)=>{y+=gi?secAdd:0;
+  ls(1.6);c.font=FONT('700')(24);c.fillStyle='#d0661c';const t=gr.name.toUpperCase();c.fillText(t,M,y+34);const tw=c.measureText(t).width;ls(0);
+  c.fillStyle='rgba(248,154,84,.55)';c.fillRect(M+tw+18,y+24,PW-M-(M+tw+18),3);y+=SH;
+  gr.rows.forEach(x=>{const h=x.h+rowAdd,cy=y+h/2;
+   c.fillStyle='#fff1e6';c.beginPath();if(c.roundRect)c.roundRect(M,cy-26,52,52,14);else c.rect(M,cy-26,52,52);c.fill();
+   drawIcon(c,x.r.id,M+12,cy-14,28);
+   c.fillStyle='#56647a';c.font=FONT('400')(fit(weekLabel(x.r),FONT('400'),23,17,250));c.fillText(weekLabel(x.r),LBL,cy+23*.35);
+   const lh=x.z*1.22,y0=cy-(x.lines.length*lh)/2+lh/2+x.z*.35;
+   x.lines.forEach((ln,li)=>{let xx=NX;c.font=FONT('600')(x.z);ln.forEach((p,pi)=>{const open=p==='Open'&&!x.names.includes('Open');c.fillStyle=open?'#b42318':'#1e2a40';const seg=p+(pi<ln.length-1?', ':(li<x.lines.length-1?',':''));c.fillText(seg,xx,y0+li*lh);xx+=c.measureText(seg).width})});
+   c.fillStyle='#edf0f5';c.fillRect(M,y+h-2,PW-2*M,2);y+=h})});
+ // footer
+ c.fillStyle='#56647a';c.font=FONT('400')(16);c.fillText('Beacon of Hope Baptist Church',M,PH-30);
+ c.textAlign='right';c.fillText('Made '+fmt(new Date(),{month:'short',day:'numeric',year:'numeric'}),PW-M,PH-30);c.textAlign='left';
+ return cv}
+let weekTok=0;
+function renderWeek(){const d=DATES[cur],tok=++weekTok;
  $('wdate').textContent=fmt(d,{month:'short',day:'numeric',year:'numeric'});
  $('wprev').disabled=cur===0;$('wnext').disabled=cur===DATES.length-1;
- $('wpage').innerHTML=`<div class="a4band"><img class="a4logo" src="img/logo-mark.png" alt="">
-  <div class="tm">${esc(settings.name||'Worship team')}</div><h3>Sunday line-up</h3><p>${fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${esc(serviceTime())} service</p></div>
-  <div class="a4body"><div class="a4roles">${ROLES.map(r=>`<div class="a4r"><span class="ic" style="display:grid;place-items:center;flex:none">${svg(r.id)}</span><div><small>${r.name}</small><b>${day[r.id].map(p=>p?(bad[p]?`<span class="open">${esc(p)}</span>`:esc(p)):'<span class="open">Open</span>').join(', ')}</b></div></div>`).join('')}</div>
-  <h4>Needs attention</h4>${flags.length?'<ul>'+flags.map(f=>`<li>${esc(f)}</li>`).join('')+'</ul>':'<p>All set. Every slot filled, no conflicts.</p>'}
-  ${rules.length?`<h4>Kept apart</h4><p>${rules.map(g=>esc(ruleText(g))).join('; ')}</p>`:''}</div>
-  <div class="a4foot"><span>${esc(settings.name||'Beacon of Hope Baptist Church')}</span><span>Made ${fmt(new Date(),{month:'short',day:'numeric',year:'numeric'})}</span></div>`}
+ drawWeek(cur).then(cv=>{if(tok!==weekTok)return;cv.setAttribute('role','img');cv.setAttribute('aria-label','Sunday line-up for '+fmt(d,{month:'long',day:'numeric',year:'numeric'}));$('wpage').replaceChildren(cv)})}
 function goWeek(i){goSunday(i);renderWeek()}
 $('wsum').onclick=()=>{renderWeek();openModal('wmodal','wclose')};
 $('wclose').onclick=()=>closeModal('wmodal');
 $('wprev').onclick=()=>goWeek(cur-1);$('wnext').onclick=()=>goWeek(cur+1);
 $('wcopy').onclick=async()=>{toast(await copyText(weekText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('wprint').onclick=()=>{document.body.classList.add('pweek');addEventListener('afterprint',()=>document.body.classList.remove('pweek'),{once:true});print()};
-async function weekPdf(){const {d,day,bad,flags}=weekInfo();
- const P=await pdfStart({title:(settings.name||'Worship team')+' line-up',sub:fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'  ·  '+serviceTime()+' service',format:'a4'});
- P.table([{label:'Role',w:.4},{label:'Serving',w:.6}],ROLES.map(r=>[r.name,day[r.id].map(p=>p||'Open').join(', ')]),{size:12.5,boldFirst:true,flag:(row,i)=>i===1&&row[1].split(', ').some(n=>n==='Open'||bad[n])});
- P.head('Needs attention');if(flags.length)P.bullets(flags);else P.para('All set. Every slot filled, no conflicts.');
- if(rules.length){P.head('Kept apart');P.para(rules.map(ruleText).join('; '))}
- return P.finish((settings.name||'Beacon of Hope Baptist Church')+'  ·  made '+fmt(new Date(),{month:'short',day:'numeric',year:'numeric'}))}
-$('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName((settings.name||'Worship team')+' line-up '+key(DATES[cur]))+'.pdf',await weekPdf());toast('A4 PDF downloaded.')});
+const weekFile=()=>safeName((settings.name||'Worship team')+' line-up '+key(DATES[cur]));
+async function weekPdf(){const cv=await drawWeek(cur);await loadPdf();const {jsPDF}=window.jspdf;
+ const doc=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+ doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,W,H);return doc.output('blob')}
+async function weekJpg(){const cv=await drawWeek(cur);return new Promise(res=>cv.toBlob(res,'image/jpeg',.92))}
+$('wjpg').onclick=e=>busy(e.currentTarget,'Making JPG…',async()=>{saveFile(weekFile()+'.jpg',await weekJpg());toast('JPG downloaded.')});
+$('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(weekFile()+'.pdf',await weekPdf());toast('A4 PDF downloaded.')});
 
 // ---------- Team ----------
 function renderTeam(){const T=tallies(),ps=people().sort((a,b)=>a.localeCompare(b));

@@ -4,7 +4,7 @@ For Beacon of Hope Baptist Church, Bangkok.
 
 A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). It has four tabs:
 
-- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 2 ushers, 1 kids teacher, 1 juniors teacher). Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
+- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 1 rehearsal leader, 1 kids teacher, 1 juniors teacher, 2 ushers). The rehearsal leader may also play or sing in the Worship Team that Sunday, but not teach or usher that Sunday. Everyone else has one role per Sunday. Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
 - **Month.** Every Sunday of a month on one screen, a list of anything to fix, and who serves how often. Build a whole year, and export to PDF, Excel, Google Sheets, or copy and paste.
 - **Team.** One card per person, with their roles, limits, away dates, and who they're kept apart from.
 - **Meetings.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
@@ -60,7 +60,7 @@ Your team and schedule are saved on each device separately. Use **Save to Drive*
    - the person you replaced is marked **can't make it** for that Sunday (tap their name in the yellow row to undo that);
    - with **Re-balance** on, the rest of that month is redone **for that role only**, so turns stay fair. The sheet shows what else will change before you confirm. Past Sundays, this Sunday's other slots and names set by hand don't change.
    - A message appears with **Undo** for 20 seconds.
-3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). **Week preview** shows the Sunday on an A4 page to print, save as a PDF or copy.
+3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
 4. **More** has **Refill this Sunday**, **Clear this Sunday** (with Undo) and **Open latest from Drive**.
 
 **Month tab**

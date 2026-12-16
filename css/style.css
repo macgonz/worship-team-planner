@@ -621,3 +621,5 @@ header.app .kicker,header.app h1{white-space:nowrap;overflow:hidden;text-overflo
 @media(max-width:760px){header.app h1{font-size:19px}.kicker{font-size:10.5px;letter-spacing:.06em}}
 .banner{background:light-dark(#fff4e5,#1f2a40)}
 @media(max-width:760px){.kicker .wide{display:none}header.app h1{font-size:21px}}
+#wpage{display:block;background:#fff}
+#wpage canvas{display:block;width:100%;height:100%}
