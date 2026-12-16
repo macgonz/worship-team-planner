@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+// The site the app opens. Change it here if the site moves.
+def siteHost = 'macgonz.github.io'
+def siteUrl = 'https://macgonz.github.io/worship-team-planner/#sunday'
+
+android {
+    namespace 'com.bhbc.bhbcapp'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.bhbc.bhbcapp'
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        manifestPlaceholders = [hostName: siteHost, defaultUrl: siteUrl]
+        resValue 'string', 'app_name', 'BHBCapp'
+        resValue 'string', 'asset_statements', """[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "web", "site": "https://${siteHost}" } }]"""
+    }
+    signingConfigs {
+        release {
+            // Keep the keystore out of the repository. Point to it with environment variables.
+            storeFile file(System.getenv('BHBC_KEYSTORE') ?: 'missing.jks')
+            storePassword System.getenv('BHBC_KEYSTORE_PASSWORD') ?: ''
+            keyAlias 'bhbcapp'
+            keyPassword System.getenv('BHBC_KEYSTORE_PASSWORD') ?: ''
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

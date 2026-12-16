@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.bhbc.bhbcapp",
+    "sha256_cert_fingerprints": ["65:96:13:78:76:CE:56:AE:EF:87:03:10:06:29:02:0E:6D:46:7D:88:D0:13:5C:94:DC:BC:74:20:3C:4E:30:DF"]
+  }
+}]
