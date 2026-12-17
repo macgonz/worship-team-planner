@@ -328,7 +328,7 @@ function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DAT
  if(!isAdmin())monthView='days';$('mDays').hidden=monthView!=='days';$('mIssues').hidden=monthView!=='days'||!isAdmin();$('mWho').hidden=monthView!=='who';
  $('mIssues').innerHTML=all.length?`<div class="note warn"><b>To fix</b><ul>${all.map(x=>`<li><span>${dayStr(DATES[x.i])}: ${esc(x.text)}</span> ${x.r&&canEdit(x.r)?`<button class="linkb" data-go="${x.i}" data-r="${x.r}" data-j="${x.j==null?'':x.j}">Fix</button>`:''}</li>`).join('')}</ul></div>`:'';
  $('mDays').innerHTML=ms.map(([d,i])=>{const k=key(d),day=ensure(k),bad=issues(d,T),pr=problems(i,T).length,np=Object.keys(pins).filter(x=>x.startsWith(k+'|')).length,no=(outs[k]||[]).length;
-  return `<button class="mday" data-go="${i}"><span class="dbox"><small>${fmt(d,{month:'short'}).toUpperCase()}</small><b>${d.getDate()}</b></span><span class="ln">`+
+  return `<button class="mday" data-go="${i}"><span class="dbox"><small>${fmt(d,{month:'short'})}</small><b>${d.getDate()}</b></span><span class="ln">`+
    ROLES.map(r=>`<b>${r.tag}</b> ${day[r.id].map(p=>p?(bad[p]?`<span class="openn">${esc(p)}</span>`:esc(p)):'<span class="openn">Open</span>').join(', ')}`).join(' · ')+
    `<span class="pills">${pr?pill('w','⚠ '+plural(pr,'thing')+' to fix'):pill('ok','✓ All set')}${np?pill('a','✎ '+np+' set by hand'):''}${no?pill('a',plural(no,'person','people')+' can’t make it'):''}${i===cur?pill('cur','Showing on Sunday tab'):''}</span></span></button>`}).join('');
  const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
@@ -639,37 +639,16 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
 function all(){renderSunday();renderMonth();renderTeam();renderMe()}
 
 // ---------- Me: my Sundays (this week, this month) ----------
-let meView='week',meMonth=null;
 window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
 window.BHBC_SUN={time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
-function meCard(i){const d=DATES[i],k=key(d),me=myName(),rs=mineOn(i),out=isOut(k,me),why=outWhy[k+'|'+me],past=d<today0();
- return `<div class="card mecard${out?' out':''}${past?' past':''}"><div class="medate"><small>${fmt(d,{weekday:'short'}).toUpperCase()}</small><b>${d.getDate()}</b><small>${fmt(d,{month:'short'})}</small></div><div class="mebody">`+
-  `<div class="meroles">${rs.map(r=>`<span class="merole">${svg(r.id,16)}${esc(r.one)}</span>`).join('')}</div>`+
-  (out?`<p class="meout">You said you can’t make it${why?' ('+esc(why)+')':''}. The admins will find someone to cover.</p>${readOnly||past?'':`<button class="linkb" data-meback="${k}">I can make it after all</button>`}`
-   :past||readOnly?'':`<button class="cant" data-cant="${i}">Can’t make it</button>`)+`</div></div>`}
-function renderMe(){if(!ON()||!BHBC.me)return;const me=myName(),n=nextIdx(),fut=futureIdx().filter(i=>mineOn(i).length);
- if(meMonth==null)meMonth=DATES[n].getMonth();
- $('meHi').textContent='Hi, '+me.split(' ')[0];
- const tm=DATES.map((d,i)=>i).filter(i=>DATES[i].getMonth()===DATES[n].getMonth()&&DATES[i]>=today0()&&mineOn(i).length).length;
- $('meSub').textContent=fut.length?'Worship: '+plural(tm,'Sunday')+' left this month · '+plural(fut.length,'Sunday')+' left in '+year+'.':'No Sundays assigned to you yet in '+year+'.';
- $('meWeek').setAttribute('aria-pressed',meView==='week');$('meMonth').setAttribute('aria-pressed',meView==='month');
- let h='';
- if(meView==='week'){const d=DATES[n];
-  h+=`<h3 class="sech">This Sunday · ${fmt(d,{month:'long',day:'numeric'})}</h3>`;
-  h+=mineOn(n).length?meCard(n):`<div class="card pad"><p><b>You’re not serving this Sunday.</b></p></div>`;
-  const nx=fut.find(i=>i!==n);if(nx!=null)h+=`<h3 class="sech">Your next Sunday</h3>`+meCard(nx);
-  h+=`<button class="linkb seeall" data-go="${n}">See this Sunday’s whole line-up</button>`}
- else{const ms=DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===meMonth),mine=ms.filter(([,i])=>mineOn(i).length);
-  h+=`<div class="mnav menav"><button class="arr2" data-mm="-1" aria-label="Previous month" ${meMonth===0?'disabled':''}>‹</button><b>${fmt(new Date(year,meMonth,1),{month:'long',year:'numeric'})}</b><button class="arr2" data-mm="1" aria-label="Next month" ${meMonth===11?'disabled':''}>›</button></div>`;
-  h+=`<p class="sub">${mine.length?'You’re on '+plural(mine.length,'Sunday')+' this month.':'You’re not on any Sunday this month.'}</p>`;
-  h+=mine.map(([,i])=>meCard(i)).join('')}
- $('meBody').innerHTML=h}
-$('meWeek').onclick=()=>{meView='week';renderMe()};$('meMonth').onclick=()=>{meView='month';renderMe()};
+function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
+// what home.js (the Me tab) needs from the worship schedule
+window.BHBC_ME={get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
+ sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
+ cant:i=>{cantI=i;$('oEye').textContent=fmt(DATES[i],{weekday:'long',month:'long',day:'numeric'})+' · '+mineOn(i).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
+ back:k=>{const me=myName();outs[k]=(outs[k]||[]).filter(p=>p!==me);if(!outs[k].length)delete outs[k];delete outWhy[k+'|'+me];save();all();toast('Thanks. You’re back on for that Sunday.')}};
 let cantI=null;
-$('meBody').addEventListener('click',e=>{const m=e.target.closest('[data-mm]');if(m){meMonth=Math.max(0,Math.min(11,meMonth+ +m.dataset.mm));renderMe();return}
- const c=e.target.closest('[data-cant]');if(c){cantI=+c.dataset.cant;$('oEye').textContent=fmt(DATES[cantI],{weekday:'long',month:'long',day:'numeric'})+' · '+mineOn(cantI).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy');return}
- const b=e.target.closest('[data-meback]');if(b){const k=b.dataset.meback,me=myName();outs[k]=(outs[k]||[]).filter(p=>p!==me);if(!outs[k].length)delete outs[k];delete outWhy[k+'|'+me];save();all();toast('Thanks. You’re back on for that Sunday.')}});
 $('oCancel').onclick=()=>closeModal('omodal');
 $('oOk').onclick=()=>{if(cantI==null)return;const k=key(DATES[cantI]),me=myName(),why=$('oWhy').value.trim();
  if(!isOut(k,me))(outs[k]=outs[k]||[]).push(me);if(why)outWhy[k+'|'+me]=why;else delete outWhy[k+'|'+me];
@@ -684,9 +663,9 @@ function needOk(n){return n.split(/\s+/).every(w=>w==='super'?(!ON()||access()==
 function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
- const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
+ $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()&&a==='user'?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

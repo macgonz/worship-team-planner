@@ -315,7 +315,7 @@ function showSheetLink(el, url, lead) {
 /* ---------- tabs ---------- */
 const VIEWS = ['me', 'sunday', 'month', 'team', 'prayer', 'survey', 'finance', 'calendar', 'meetings'];
 // the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team.
-const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['calendar', ['calendar']], ['meetings', ['meetings']]];
+const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['calendar', ['calendar']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['meetings', ['meetings']]];
 const tabOf = v => (TABS.find(t => t[1].includes(v)) || [v])[0];
 // which pages this person may open (set by the schedule code once we know who is logged in)
 let viewOk = () => true, homeView = () => 'sunday';
@@ -357,10 +357,12 @@ let lastFocus = null;
 function openModal(id, focusId) { lastFocus = document.activeElement; $(id).hidden = false; ($(focusId) || $(id).querySelector('button')).focus(); }
 function closeModal(id) { $(id).hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m of document.querySelectorAll('.modal')) if (!m.hidden) closeModal(m.id); for (const d of document.querySelectorAll('details.menu[open]')) d.open = false; });
+// a choice in a ⋯ / More menu closes the menu
+document.addEventListener('click', e => { const b = e.target.closest('details.menu .list button'); if (b) setTimeout(() => { const d = b.closest('details'); if (d) d.open = false; }, 0); });
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '2.14';
+const APP_VERSION = '3.0';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

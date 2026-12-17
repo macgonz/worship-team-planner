@@ -36,7 +36,7 @@ python3 -m http.server 8000
 
 BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone logs in with their user name (from the Access tab) and own password, is shown everywhere by their Display Name, sees what their access allows, and every change is saved in the sheet (and edits made in the sheet show up in the app). Meeting PDFs, line-up PDFs/JPGs and backups are saved into the church Drive folder. Setup steps: [apps-script/README.md](apps-script/README.md).
 
-- **Me**: your Sundays this week and this month, with a **Can't make it** button.
+- **Me** is where everyone starts: what you're serving next (with **See line-up** and **Can't make it**), any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is Me, Worship and Calendar, then the tabs your access adds (on a phone, past three tabs they go under **More**).
 - **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything; only they see Meetings).
 - **Schedules** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Everyone sees their own Wednesdays on the Me tab.
 - **Survey** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
@@ -72,13 +72,13 @@ Your team and schedule are saved on each device separately. Use **Save to Drive*
    - the person you replaced is marked **can't make it** for that Sunday (tap their name in the yellow row to undo that);
    - with **Re-balance** on, the rest of that month is redone **for that role only**, so turns stay fair. The sheet shows what else will change before you confirm. Past Sundays, this Sunday's other slots and names set by hand don't change.
    - A message appears with **Undo** for 20 seconds.
-3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
+3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). The **⋯** button next to it has **Week preview** and **Back up to Drive**. **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
 4. **More** has **Refill this Sunday**, **Clear this Sunday** (with Undo) and **Open latest from Drive**.
 
 **Month tab**
 1. Pick a month. **To fix** lists open slots and problems; **Fix** takes you to that slot. Tap a Sunday to open it.
 2. **Who serves** shows how often each person serves this month and this year.
-3. **Share month** shows a month summary to copy or save as a PDF. **Rebuild month** redoes the month from today, keeping names set by hand.
+3. **Share month** shows a month summary to copy or save as a PDF. **More** has **Rebuild month**, which redoes the month from today, keeping names set by hand.
 4. **Whole year** has **Build a whole year** (it keeps your hand changes unless you untick that), a PDF of the year, an Excel file, a new Google Sheet, and rows to paste.
 
 **Backups**
@@ -153,16 +153,23 @@ Use **Settings → Download backup** regularly. **Restore from backup** loads th
 index.html          page markup
 css/style.css       styles (wine and orange, sheet-music theme)
 js/common.js        storage, downloads, PDF builder, Google Sheets, settings, tabs
-js/schedule.js      schedule tab
+js/schedule.js      Worship tab (Sunday, Month, Team)
+js/home.js          Me tab
+js/prayer.js        Schedules tab (Wednesday prayer meeting)
+js/survey.js        Survey tab
+js/finance.js       Finance tab
+js/calendar.js      Calendar tab
 js/meeting.js       meeting recorder tab
+js/sync.js          talks to the Apps Script web app (log-in, load, save)
 vendor/             bundled libraries, so the site works without other CDNs
   jspdf.umd.min.js      jsPDF 2.5.1 (MIT)
   xlsx.full.min.js      SheetJS Community Edition 0.18.5 (Apache-2.0)
   anthropic-sdk.mjs     Anthropic TypeScript SDK 1.16.0, bundled for the browser (Apache-2.0)
+  fonts/                Figtree (SIL Open Font License 1.1)
   licenses/             license texts for the above
 ```
 
-Fonts (Outfit and Noto Music) load from Google Fonts.
+The app's font is Figtree (SIL Open Font License), in `vendor/fonts/`, so it also works offline. Outfit (used only in exported pictures and PDFs) and Noto Music load from Google Fonts.
 
 ## Changing the roles
 

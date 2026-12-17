@@ -84,19 +84,8 @@
   $('pmList').addEventListener('focusout', () => setTimeout(() => { if (renderLater && !editing()) { renderLater = false; render(); } }, 0));
 
   /* ---------- Me tab: my Wednesdays ---------- */
-  function renderMe() {
-    const who = me(), box = $('mePm');
-    if (!who) { box.innerHTML = ''; return; }
-    const mine = keys().filter(k => dOf(k) >= today0() && partsOf(pm.days[k], who).length).slice(0, 4);
-    if (!mine.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<h3 class="sech">Wednesday prayer meeting</h3>' + mine.map(k => {
-      const d = dOf(k), day = pm.days[k];
-      const extra = [day.note, !blank(day.focus) && !isNone(day.focus) ? 'Prayer focus: ' + day.focus : ''].filter(Boolean).join(' · ');
-      return `<div class="card mecard"><div class="medate"><small>${fmt(d, { weekday: 'short' }).toUpperCase()}</small><b>${d.getDate()}</b><small>${fmt(d, { month: 'short' })}</small></div><div class="mebody">` +
-        `<div class="meroles">${partsOf(day, who).map(p => `<span class="merole">${esc(p)}</span>`).join('')}</div>` +
-        (extra ? `<p class="sub pmextra">${esc(extra)}</p>` : '') + '</div></div>';
-    }).join('');
-  }
+  // the Me tab (home.js) shows my Wednesdays
+  function renderMe() { if (window.BHBC_HOME) BHBC_HOME.render(); }
 
   /* ---------- Schedules tab ---------- */
   function pickMonth() {
@@ -356,7 +345,7 @@
   });
 
   // for tests and the console
-  window.BHBC_PM = { get data() { return pm; }, render, fillMonth };
+  window.BHBC_PM = { get data() { return pm; }, render, fillMonth, mine: who => keys().map(k => ({ k, parts: partsOf(pm.days[k], who), note: pm.days[k].note, focus: pm.days[k].focus })) };
 
   document.addEventListener('viewchange', e => { if (e.detail === 'prayer' && canEdit()) render(); if (e.detail === 'me') renderMe(); });
   renderMe();

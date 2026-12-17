@@ -31,6 +31,7 @@
     if (!d.cal || busyNow) return;
     cal = d.cal; store(CKEY, { me: me(), cal });
     render(); if (!$('clLinkModal').hidden) drawLinks();
+    if (window.BHBC_HOME) BHBC_HOME.render();
   });
   const refresh = () => { if (typeof window.pull === 'function') window.pull(); };
 
@@ -203,7 +204,7 @@
       });
     } finally { busyNow--; }
   }
-  const saved = () => { store(CKEY, { me: me(), cal }); render(); refresh(); };
+  const saved = () => { store(CKEY, { me: me(), cal }); render(); refresh(); if (window.BHBC_HOME) BHBC_HOME.render(); };
 
   /* ---------- adding / changing an event ---------- */
   let E = null;
@@ -290,5 +291,5 @@
   };
 
   render();
-  window.BHBC_CAL = { get data() { return cal; } };
+  window.BHBC_CAL = { get data() { return cal; }, between: (a, b) => eventsIn(a, b), open: o => openView(o) };
 })();
