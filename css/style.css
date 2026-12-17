@@ -730,3 +730,53 @@ main .wrap>.subnav{max-width:420px}
 .fnslides{display:flex;flex-direction:column;gap:14px;max-width:960px;margin:0 auto}
 .fnslides canvas{display:block;width:100%;height:auto;box-shadow:0 6px 24px #1e325733;border-radius:4px}
 @media(max-width:760px){.fnstats{grid-template-columns:repeat(3,1fr);gap:8px}.fnstats b{font-size:clamp(17px,5.2vw,24px)}.fnstats span{font-size:13px}}
+
+/* ---------- Surveys ---------- */
+#meSurvey:empty{display:none}
+.svnote{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 12px;border-left:5px solid var(--acc)}
+.svnb{flex:1;min-width:0}
+.svnb b{font-size:17px}
+.svnb .sub{margin:2px 0 0}
+.svnote button{flex:none}
+.svcard{padding:14px 16px;margin:0 0 12px}
+.svhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.svhead b{font-size:17px}
+.svcard .sub{margin:4px 0 0}
+.svmeta{font-size:13.5px}
+.svbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.svopts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:14px}
+.modal.bs .svopts label.svclose{margin:0;font-weight:600;font-size:14px}
+.svq{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px;background:var(--soft)}
+.svqh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.svqmove{display:flex;gap:6px;align-items:center}
+.svmv{min-height:36px;min-width:40px;padding:0 8px}
+.svqrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.svqrow select{flex:1;min-width:150px;min-height:44px}
+.modal.bs .svq textarea{margin-top:8px;width:100%}
+.svf{border:0;padding:0;margin:0 0 18px;min-width:0}
+.svf legend,.modal.bs .svf label:not(.chip){display:block;font-weight:600;margin:0 0 8px;padding:0}
+.svf.bad legend,.svf.bad>label{color:var(--warn)}
+.svf.bad input:not([type=radio]):not([type=checkbox]),.svf.bad textarea{border-color:var(--warn)}
+.svreq{color:var(--warn)}
+.svchoices{display:flex;flex-wrap:wrap;gap:8px}
+.svc{cursor:pointer;white-space:normal;text-align:left;min-height:44px}
+.svc input{width:18px;height:18px;margin:0;accent-color:var(--wine)}
+.svc:has(input:checked){background:var(--rose);border-color:var(--wine)}
+.svc:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.svrate .svc{min-width:56px;justify-content:center}
+.svr{padding:12px 0;border-top:1.5px solid var(--line)}
+.svr:first-child{border-top:0}
+.svr h3{margin:0;font-size:16px}
+.svr .sub{margin:2px 0 8px}
+.svavg{margin:0 0 6px}
+.svbar{display:grid;grid-template-columns:minmax(60px,38%) 1fr 2.5em;align-items:center;gap:10px;margin:6px 0}
+.svbl{overflow-wrap:anywhere;font-size:14.5px}
+.svbt{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.svbt i{display:block;height:100%;background:var(--wine);border-radius:6px}
+.svbar b{text-align:right;font-variant-numeric:tabular-nums}
+.svtext{margin:0;padding-left:20px}
+.svtext li{margin:4px 0}
+.svtext small{color:var(--mute)}
+nav.tabs a.svdot{position:relative}
+nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px);width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--card)}
+@media(min-width:761px){nav.tabs a.svdot::after{top:8px;left:26px;width:9px;height:9px}}

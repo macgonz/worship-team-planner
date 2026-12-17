@@ -67,7 +67,7 @@
 
   function logout(expired) {
     const t = session && session.token;
-    session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache'); localStorage.removeItem('bhbc-pm'); localStorage.removeItem('bhbc-fin');
+    session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache'); localStorage.removeItem('bhbc-pm'); localStorage.removeItem('bhbc-fin'); localStorage.removeItem('bhbc-surv');
     if (t && !expired) call('logout', { token: t }).catch(() => {});
     if (expired) showLogin('Please log in again.'); else location.reload();
   }

@@ -80,6 +80,14 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 - **NONE** means a part isn't needed that day.
 - Everyone sees their own Wednesdays on the **Me** tab. The whole schedule is only on the Schedules tab.
 
+## Surveys (the Survey Setup and Surveys tabs)
+
+- People with *Survey* in **Extra tabs** (Ivan), and the Super User, make surveys in the app. Question types: short answer, long answer, choose one, choose any, rating 1–5, yes / no.
+- **Survey Setup** tab: one row per survey: Survey, Description, Status (Open or Closed), Anonymous, Closes on, Made by, Made on, and two hidden columns the app reads (the questions, and an ID). You can type *Closed* in Status or change Closes on by hand.
+- **Surveys** tab: the answers, one row per answer: Survey, Answered on, Name, Question, Answer. Three hidden columns (Survey ID, Response ID, Key) stop anyone answering twice.
+- Answers carry the person's Display Name. For an **anonymous** survey the Name is left empty, only the day is kept (not the time), and the answer is not in the Change log.
+- Deleting a survey in the app removes its Survey Setup row; its answers stay on the Surveys tab.
+
 ## Finance (the Finance tab)
 
 - For people with *Finance* in **Extra tabs** (Melcris), and the Super User. No one else can read or change it.

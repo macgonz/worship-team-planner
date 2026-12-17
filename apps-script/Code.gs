@@ -42,7 +42,8 @@ var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ush
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists',
-  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories';
+  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories',
+  T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -291,6 +292,7 @@ function loadFor_(me) {
   d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access, tabs: me.tabs };
   d.pm = pmFor_(me);
   if (canFin_(me)) d.fin = finRead_();
+  d.surveys = surveysFor_(me);
   // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
   if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
@@ -342,6 +344,12 @@ function save_(me, ops) {
         sheet_(T_MEET).appendRow([op.date ? dateOf_(op.date) : new Date(), op.title || 'Team meeting', (op.kp || []).join('\n'), (op.dec || []).join('\n'),
           (op.acts || []).map(function (a) { return a.join(' · '); }).join('\n'), me.name]);
         log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
+      } else if (op.t === 'survey') {
+        if (!canSurvey_(me)) { rejected++; return; }
+        log = log.concat(writeSurvey_(me, op));
+      } else if (op.t === 'answer') {
+        var r = answer_(me, op);
+        if (!r) rejected++; else if (r !== 'anon') log.push(r); // anonymous answers are not in the change log
       } else if (op.t === 'fin') {
         if (!canFin_(me)) { rejected++; return; }
         log = log.concat(writeFin_(me, op));
@@ -780,6 +788,131 @@ function writeFin_(me, op) {
     log.push('Finance: categories updated');
   }
   return log.length > 8 ? log.slice(0, 1).concat(['Finance: ' + (log.length - 1) + ' more changes']) : log;
+}
+
+/* ===================== Surveys ===================== */
+
+// "Survey Setup": one row per survey (its questions are stored as text the app reads).
+// "Surveys": the answers, one row per answer. People with Survey in Extra tabs (and the Super User) make surveys.
+var SURV_DEF_HEAD = ['Survey', 'Description', 'Status', 'Anonymous', 'Closes on', 'Made by', 'Made on', 'Questions (for the app)', 'ID'];
+var SURV_HEAD = ['Survey', 'Answered on', 'Name', 'Question', 'Answer', 'Survey ID', 'Response ID', 'Key'];
+var Q_TYPES = ['text', 'long', 'one', 'many', 'rating', 'yesno'];
+function canSurvey_(me) { return me.access === 'super' || (me.tabs || []).indexOf('survey') >= 0; }
+function survSheet_(name, head, hide) {
+  var ss = ss_(), sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) {
+    sh.getRange(1, 1, 1, head.length).setValues([head]); header_(sh, head.length);
+    sh.setColumnWidth(1, 240); hide.forEach(function (c) { sh.hideColumns(c); });
+  }
+  return sh;
+}
+var defSheet_ = function () { return survSheet_(T_SURVDEF, SURV_DEF_HEAD, [8, 9]); };
+var ansSheet_ = function () { var sh = survSheet_(T_SURV, SURV_HEAD, [6, 7, 8]); return sh; };
+function survKey_(id, user) {
+  var pr = PropertiesService.getScriptProperties(), salt = pr.getProperty('surveySalt');
+  if (!salt) { salt = Utilities.getUuid(); pr.setProperty('surveySalt', salt); }
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + id + '|' + user, Utilities.Charset.UTF_8)).slice(0, 24);
+}
+function survDefs_() {
+  var sh = defSheet_(), m = heads_(sh), last = sh.getLastRow(), out = [];
+  var c = { title: col_(m, ['survey']), desc: col_(m, ['description']), status: col_(m, ['status']), anon: col_(m, ['anonymous']), closes: col_(m, ['closes on']),
+    by: col_(m, ['made by']), on: col_(m, ['made on']), qs: col_(m, ['questions*']), id: col_(m, ['id']) };
+  if (last >= 2) sh.getRange(2, 1, last - 1, m._w).getValues().forEach(function (r, i) {
+    var g = function (x) { return x ? r[x - 1] : ''; }, id = String(g(c.id)).trim(); if (!id) return;
+    var qs = []; try { qs = JSON.parse(String(g(c.qs)) || '[]'); } catch (e) { qs = []; }
+    var cl = g(c.closes);
+    out.push({ row: i + 2, id: id, title: String(g(c.title)).trim(), desc: String(g(c.desc)).trim(), open: !/^clos/i.test(String(g(c.status)).trim()),
+      anon: g(c.anon) === true || /^(yes|true)$/i.test(String(g(c.anon))), closes: cl instanceof Date ? key_(cl) : '', by: String(g(c.by)), qs: qs });
+  });
+  return { list: out, cols: c, sh: sh };
+}
+function survAnswers_() {
+  var sh = ansSheet_(), last = sh.getLastRow(), rows = [];
+  if (last >= 2) sh.getRange(2, 1, last - 1, SURV_HEAD.length).getValues().forEach(function (r) {
+    rows.push({ on: r[1] instanceof Date ? r[1].toISOString() : String(r[1]), name: String(r[2]), q: String(r[3]), a: String(r[4]), sid: String(r[5]), rid: String(r[6]), key: String(r[7]) });
+  });
+  return rows;
+}
+// open = not closed, and the close date (if any) not passed
+function survOpen_(s) { if (!s.open) return false; if (!s.closes) return true; var t = new Date(); t.setHours(0, 0, 0, 0); return dateOf_(s.closes) >= t; }
+function surveysFor_(me) {
+  var defs = survDefs_().list, ans = survAnswers_(), done = {};
+  ans.forEach(function (a) { done[a.sid + '|' + a.key] = 1; });
+  var mine = function (s) { return !!done[s.id + '|' + survKey_(s.id, me.user)]; };
+  var out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(function (s) {
+    return { id: s.id, title: s.title, desc: s.desc, anon: s.anon, closes: s.closes, qs: s.qs }; }) };
+  if (canSurvey_(me)) {
+    out.edit = true;
+    out.all = defs.map(function (s) {
+      var resp = {};
+      ans.filter(function (a) { return a.sid === s.id; }).forEach(function (a) {
+        var r = resp[a.rid] = resp[a.rid] || { name: s.anon ? '' : a.name, on: a.on, a: {} };
+        r.a[a.q] = a.a;
+      });
+      return { id: s.id, title: s.title, desc: s.desc, open: s.open, isOpen: survOpen_(s), anon: s.anon, closes: s.closes, by: s.by, qs: s.qs,
+        resp: Object.keys(resp).map(function (k) { return resp[k]; }) };
+    });
+  }
+  return out;
+}
+function cleanQs_(qs) {
+  return (qs || []).slice(0, 40).map(function (q, i) {
+    var t = Q_TYPES.indexOf(q.type) >= 0 ? q.type : 'text';
+    return { id: String(q.id || ('q' + (i + 1))).slice(0, 30), type: t, q: String(q.q || '').trim().slice(0, 300), req: !!q.req,
+      opts: (t === 'one' || t === 'many') ? (q.opts || []).map(function (o) { return String(o).trim().slice(0, 120); }).filter(String).slice(0, 20) : [] };
+  }).filter(function (q) { return q.q; });
+}
+// op: { t:'survey', put: { id, title, desc, anon, closes, qs, open } } or { t:'survey', del: id } or { t:'survey', id, open: true|false }
+function writeSurvey_(me, op) {
+  var D = survDefs_(), sh = D.sh, c = D.cols, find = function (id) { return D.list.filter(function (s) { return s.id === id; })[0]; };
+  if (op.del) {
+    var s = find(op.del); if (!s) return [];
+    sh.deleteRow(s.row); return ['Survey deleted: ' + s.title + ' (its answers stay on the Surveys tab)'];
+  }
+  if (op.put) {
+    var p = op.put, id = String(p.id || '').slice(0, 60); if (!id) return [];
+    var qs = cleanQs_(p.qs), title = String(p.title || '').trim().slice(0, 150) || 'Survey', was = find(id);
+    var row = was ? sh.getRange(was.row, 1, 1, sh.getLastColumn()).getValues()[0] : Array(Math.max(sh.getLastColumn(), SURV_DEF_HEAD.length)).fill('');
+    var set = function (col, v) { if (col) row[col - 1] = v; };
+    set(c.title, title); set(c.desc, String(p.desc || '').trim().slice(0, 1000)); set(c.status, p.open === false ? 'Closed' : 'Open');
+    set(c.anon, p.anon ? 'Yes' : 'No'); set(c.closes, /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(p.closes || '')) ? dateOf_(p.closes) : '');
+    set(c.qs, JSON.stringify(qs)); set(c.id, id);
+    if (!was) { set(c.by, me.name); set(c.on, new Date()); }
+    var r = was ? was.row : sh.getLastRow() + 1;
+    sh.getRange(r, 1, 1, row.length).setValues([row]);
+    if (c.closes) sh.getRange(r, c.closes).setNumberFormat('mmm d, yyyy'); if (c.on) sh.getRange(r, c.on).setNumberFormat('mmm d, yyyy');
+    return [(was ? 'Survey changed: ' : 'New survey: ') + title];
+  }
+  if (op.id && typeof op.open === 'boolean') {
+    var t = find(op.id); if (!t || !c.status) return [];
+    sh.getRange(t.row, c.status).setValue(op.open ? 'Open' : 'Closed');
+    return ['Survey ' + (op.open ? 'reopened' : 'closed') + ': ' + t.title];
+  }
+  return [];
+}
+// op: { t:'answer', id, a: { questionId: answer } }. Returns a log line, or '' when not allowed (closed, or already answered).
+function answer_(me, op) {
+  var s = survDefs_().list.filter(function (x) { return x.id === op.id; })[0];
+  if (!s || !survOpen_(s)) return '';
+  var key = survKey_(s.id, me.user);
+  if (survAnswers_().some(function (a) { return a.sid === s.id && a.key === key; })) return '';
+  var a = op.a || {}, now = new Date(), rid = Utilities.getUuid().slice(0, 13), rows = [];
+  s.qs.forEach(function (q) {
+    var v = a[q.id];
+    if (Array.isArray(v)) v = v.map(String).filter(function (x) { return q.opts.indexOf(x) >= 0; }).join(', ');
+    else v = String(v == null ? '' : v).trim().slice(0, 2000);
+    if (q.type === 'one' && v && q.opts.indexOf(v) < 0) v = '';
+    if (q.type === 'rating') v = /^[1-5]$/.test(v) ? +v : '';
+    if (q.type === 'yesno') v = /^(yes|no)$/i.test(v) ? (v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()) : '';
+    // anonymous: no name, and only the day (an exact time could show who it was)
+    rows.push([s.title, s.anon ? dateOf_(key_(now)) : now, s.anon ? '' : me.name, q.q, v, s.id, rid, key]);
+  });
+  if (!rows.length) return '';
+  var sh = ansSheet_();
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, SURV_HEAD.length).setValues(rows);
+  if (s.anon) { bump_(); return 'anon'; }
+  return 'Answered the survey: ' + s.title;
 }
 
 /* ===================== one-time setup ===================== */

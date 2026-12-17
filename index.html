@@ -54,6 +54,7 @@
       <a href="#me" id="t-me" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Me</span></a>
       <a href="#sunday" id="t-worship"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Worship</span></a>
       <a href="#prayer" id="t-schedules" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14.5h2M14 14.5h2M8 18h2"/></svg><span>Schedules</span></a>
+      <a href="#survey" id="t-survey" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM8.5 12l2 2 4-4M8.5 17.5h7"/></svg><span>Survey</span></a>
       <a href="#finance" id="t-finance" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg><span>Finance</span></a>
       <a href="#meetings" id="t-meetings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v4"/></svg><span>Meetings</span></a>
       <button type="button" class="tmore" id="t-more" aria-haspopup="true" aria-expanded="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>More</span></button>
@@ -71,6 +72,7 @@
 
 <section id="p-me" class="view" hidden>
   <div class="vhead"><div><h2 id="meHi">My schedule</h2><p class="sub" id="meSub"></p></div></div>
+  <div id="meSurvey"></div>
   <div class="seg" role="group" aria-label="View">
     <button id="meWeek" aria-pressed="true">This week</button><button id="meMonth" aria-pressed="false">This month</button>
   </div>
@@ -197,6 +199,14 @@
   <p class="hint" id="pmHint">Type a name or pick one. Type <b>NONE</b> when a part isn’t needed that day. Changes save to the spreadsheet as you go.</p>
   <div id="pmList"></div>
   <datalist id="dl-pm-speaker"></datalist><datalist id="dl-pm-focus"></datalist><datalist id="dl-pm-song"></datalist><datalist id="dl-pm-leaders"></datalist>
+</section>
+
+<section id="p-survey" class="view" hidden>
+  <div class="vhead">
+    <div><h2>Surveys</h2><p class="sub" id="svSub">Make a survey. Everyone who logs in sees it on their Me tab until they answer.</p></div>
+    <button class="pri" id="svAdd">+ Add survey</button>
+  </div>
+  <div id="svList"></div>
 </section>
 
 <section id="p-finance" class="view" hidden>
@@ -400,6 +410,47 @@
     </div>
   </div>
 </div>
+<div class="modal bs svmodal" id="svEdit" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svETitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="svETitle">New survey</h2>
+    <label for="svTitle">Title</label>
+    <input id="svTitle" autocomplete="off" placeholder="e.g. Church retreat 2027">
+    <label for="svDesc">Description (optional)</label>
+    <textarea id="svDesc" rows="2" placeholder="What it’s for, and anything people should know"></textarea>
+    <div class="svopts">
+      <label class="chip ck"><input type="checkbox" id="svAnon"> Anonymous (names aren’t saved)</label>
+      <label class="svclose">Closes on (optional)<input type="date" id="svCloses"></label>
+    </div>
+    <h3 class="sech">Questions</h3>
+    <div id="svQs"></div>
+    <button id="svAddQ">+ Add question</button>
+    <p class="fieldmsg" id="svEMsg" aria-live="polite"></p>
+    <div class="sfoot"><button id="svECancel">Cancel</button><button class="dark" id="svESave">Publish</button></div>
+  </div>
+</div>
+<div class="modal bs svmodal" id="svAnswer" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svATitle">
+    <div class="grab" aria-hidden="true"></div>
+    <p class="eyebrow">Survey</p>
+    <h2 id="svATitle"></h2>
+    <p class="sub" id="svADesc"></p>
+    <p class="hint" id="svANote"></p>
+    <form id="svForm" onsubmit="return false"></form>
+    <p class="fieldmsg" id="svAMsg" aria-live="polite"></p>
+    <div class="sfoot"><button id="svALater">Later</button><button class="dark" id="svASend">Send answers</button></div>
+  </div>
+</div>
+<div class="modal bs svmodal" id="svResults" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svRTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <p class="eyebrow">Results</p>
+    <h2 id="svRTitle"></h2>
+    <p class="sub" id="svRSub"></p>
+    <div id="svRes"></div>
+    <div class="sfoot"><button id="svRCopy">Copy results</button><button class="pri" id="svRClose">Close</button></div>
+  </div>
+</div>
 <div class="modal bs" id="rmodal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
     <div class="grab" aria-hidden="true"></div>
@@ -543,5 +594,6 @@
 <script src="js/meeting.js"></script>
 <script src="js/prayer.js"></script>
 <script src="js/finance.js"></script>
+<script src="js/survey.js"></script>
 </body>
 </html>
