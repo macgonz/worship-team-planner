@@ -314,22 +314,43 @@ function showSheetLink(el, url, lead) {
 
 /* ---------- tabs ---------- */
 const VIEWS = ['me', 'sunday', 'month', 'team', 'meetings'];
-// which tabs this person may open (set by the schedule code once we know who is logged in)
+// the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team.
+const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['meetings', ['meetings']]];
+const tabOf = v => (TABS.find(t => t[1].includes(v)) || [v])[0];
+// which pages this person may open (set by the schedule code once we know who is logged in)
 let viewOk = () => true, homeView = () => 'sunday';
-function setViews(ok, home) { viewOk = ok; homeView = home; VIEWS.forEach(id => { $('t-' + id).hidden = !ok(id); }); route(); }
+function setViews(ok, home) { viewOk = ok; homeView = home; layoutTabs(); route(); }
+// on a phone, up to 4 tabs fit; with more, the first 3 stay and the rest go under More
+function layoutTabs() {
+  const shown = TABS.filter(t => t[1].some(v => viewOk(v)));
+  TABS.forEach(t => { const a = $('t-' + t[0]); a.hidden = !shown.includes(t); a.classList.toggle('inmore', shown.length > 4 && shown.indexOf(t) >= 3);
+    const first = t[1].find(v => viewOk(v)); if (first) a.setAttribute('href', '#' + first); });
+  $('t-more').hidden = shown.length <= 4;
+  $('moreMenu').innerHTML = shown.slice(3).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
+  $('wnTeam').hidden = !viewOk('team');
+}
+function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
+$('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
+document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
+$('moreMenu').addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
+$('worshipNav').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; });
 function route() {
   let h = location.hash.slice(1).split('?')[0];
   if (h === 'schedule' || !VIEWS.includes(h) || !viewOk(h)) h = homeView();
   if (document.body.dataset.view && document.body.dataset.view !== h) scrollTo(0, 0);
-  VIEWS.forEach(id => {
-    $('p-' + id).hidden = id !== h;
-    const a = $('t-' + id);
-    if (id === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
+  VIEWS.forEach(id => { $('p-' + id).hidden = id !== h; });
+  const tab = tabOf(h);
+  TABS.forEach(t => { const a = $('t-' + t[0]); if (t[0] === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const inMore = $('t-' + tab) && $('t-' + tab).classList.contains('inmore');
+  if (inMore) $('t-more').setAttribute('aria-current', 'page'); else $('t-more').removeAttribute('aria-current');
+  [...$('moreMenu').children].forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  $('worshipNav').hidden = tab !== 'worship';
+  $('worshipNav').querySelectorAll('[data-to]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.to === h)));
   document.body.dataset.view = h;
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
 addEventListener('hashchange', route);
+layoutTabs();
 
 /* ---------- modals ---------- */
 let lastFocus = null;
@@ -339,7 +360,9 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m 
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
+const APP_VERSION = '2.10';
 function fillSettings() {
+  $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
   $('setKey').value = getApiKey();

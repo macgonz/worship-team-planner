@@ -647,7 +647,8 @@ function meCard(i){const d=DATES[i],k=key(d),me=myName(),rs=mineOn(i),out=isOut(
 function renderMe(){if(!ON()||!BHBC.me)return;const me=myName(),n=nextIdx(),fut=futureIdx().filter(i=>mineOn(i).length);
  if(meMonth==null)meMonth=DATES[n].getMonth();
  $('meHi').textContent='Hi, '+me.split(' ')[0];
- $('meSub').textContent=fut.length?'You’re on '+plural(fut.length,'more Sunday')+' in '+year+'.':'No Sundays assigned to you yet in '+year+'.';
+ const tm=DATES.map((d,i)=>i).filter(i=>DATES[i].getMonth()===DATES[n].getMonth()&&DATES[i]>=today0()&&mineOn(i).length).length;
+ $('meSub').textContent=fut.length?'Worship: '+plural(tm,'Sunday')+' left this month · '+plural(fut.length,'Sunday')+' left in '+year+'.':'No Sundays assigned to you yet in '+year+'.';
  $('meWeek').setAttribute('aria-pressed',meView==='week');$('meMonth').setAttribute('aria-pressed',meView==='month');
  let h='';
  if(meView==='week'){const d=DATES[n];
