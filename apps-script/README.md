@@ -21,7 +21,7 @@ Your spreadsheet: **BHBC Worship Team**. Files go into your Drive folder (Meetin
 3. Go back to the spreadsheet. You now have these tabs:
    - **Start here**: how the sheet works.
    - **Team**: one row per person, a checkbox for each role.
-   - **Access**: who can log in, with dropdowns.
+   - **Access**: who can log in: **User Name** (what they type to log in), **Display Name** (the name shown in the app and on the Schedule), Role, Admin access, Last log-in, Password (hidden).
    - **Schedule**: one row per Sunday, a dropdown in each cell.
    - **Can't make it**, **Rules**, **Change log**, **Meetings**.
    - Your old tabs are kept as **Old Team** and **Old Data**. Delete them once you're happy.
@@ -46,6 +46,8 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 
 ## Everyday use
 
+- **User names**: people log in by typing their **User Name** from the **Access** tab (capitals and extra spaces don't matter). Each user name must be on the Access tab only once. The Team tab's User Name column is just for reference; the two tabs are linked by **Display Name**, so keep Display Names the same on both tabs and on the Schedule.
+- **Columns**: the script finds columns by their header, so you can move columns or add new ones. Don't rename the headers it uses (User Name, Display Name, Role, Admin access, Last log-in, Password, the role names, Max a month, Max a year, Away dates, Notes).
 - **Passwords**: open the **Access** tab and show the hidden column E (**Password**). Either type a password in a person's cell (it works at once, and the app scrambles it after their first log-in), or leave it empty so they make their own the first time. To reset one, type a new one or clear the cell. Setting or clearing a password here also ends a 10-minute lock-out. Tip: format column E as plain text so passwords like 0123 keep their leading zero.
 - **Adding someone**: add a row on the **Team** tab (tick their roles) and on the **Access** tab (Role and Admin access).
 - **Editing in the sheet**: names you type on the **Schedule** tab count as "set by hand", so rebuilding in the app keeps them. The app picks up sheet edits within a minute, or when someone reopens it.

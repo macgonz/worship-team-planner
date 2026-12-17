@@ -26,15 +26,15 @@
     <p class="kicker">Beacon of Hope Baptist Church</p>
     <h1>BHBCapp</h1>
     <p class="sub">Log in to see your Sundays.</p>
-    <label for="lgName">Your name</label>
-    <select id="lgName" autocomplete="username"><option value="">Loading names…</option></select>
+    <label for="lgName">User name</label>
+    <input id="lgName" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
     <label for="lgPw">Password</label>
     <input id="lgPw" type="password" autocomplete="current-password">
     <div id="lgNew" hidden><label for="lgPw2">Type the password again</label><input id="lgPw2" type="password" autocomplete="new-password"></div>
     <button class="pri" id="lgGo" type="submit">Log in</button>
     <p class="lgmsg" id="lgMsg" role="alert"></p>
     <button type="button" id="lgRetry" hidden>Try again</button>
-    <p class="hint">First time? Choose your name and you’ll make your own password. Forgot it? Ask Mark to reset it.</p>
+    <p class="hint">First time? Type your user name and you’ll make your own password. Forgot your user name or password? Ask Mark.</p>
   </form>
 </div>
 <header class="band app">

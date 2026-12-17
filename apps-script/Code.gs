@@ -66,7 +66,6 @@ function doPost(e) {
 function handle_(req) {
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
-    case 'names': return { ok: true, names: accessRows_().map(function (a) { return a.name; }) };
     case 'login': return login_(req);
     case 'logout': endSession_(req.token); return { ok: true };
   }
@@ -95,12 +94,42 @@ function accessOf_(role, access) {
   return 'user';
 }
 
+/* Columns are found by their header, so columns can be moved or added in the sheet. */
+function heads_(sh) {
+  var w = Math.max(sh.getLastColumn(), 1), m = { _w: w };
+  sh.getRange(1, 1, 1, w).getValues()[0].forEach(function (h, i) { var k = String(h).trim().toLowerCase(); if (k && !m[k]) m[k] = i + 1; });
+  return m;
+}
+// the first header that matches one of the names (a name ending in * matches the start of a header)
+function col_(m, names) {
+  for (var i = 0; i < names.length; i++) {
+    var n = names[i];
+    if (n.slice(-1) === '*') { for (var k in m) if (k !== '_w' && k.indexOf(n.slice(0, -1)) === 0) return m[k]; }
+    else if (m[n]) return m[n];
+  }
+  return 0;
+}
+function accessCols_() {
+  var m = heads_(sheet_(T_ACCESS));
+  return { w: m._w, user: col_(m, ['user name', 'username', 'user']), name: col_(m, ['display name', 'name']),
+    role: col_(m, ['role']), acc: col_(m, ['admin access', 'access']), last: col_(m, ['last log-in', 'last login']), pw: col_(m, ['password*']) };
+}
+function teamCols_() {
+  var m = heads_(sheet_(T_TEAM)), c = { w: m._w, user: col_(m, ['user name', 'username', 'user']), name: col_(m, ['display name', 'name']),
+    maxM: col_(m, ['max a month']), maxY: col_(m, ['max a year']), away: col_(m, ['away dates', 'away']), notes: col_(m, ['notes']), roles: {} };
+  ROLES.forEach(function (r) { c.roles[r.id] = col_(m, [r.team.toLowerCase()]); });
+  return c;
+}
+var normUser_ = function (u) { return String(u || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+
 function accessRows_() {
-  var sh = sheet_(T_ACCESS), last = sh.getLastRow();
+  var sh = sheet_(T_ACCESS), last = sh.getLastRow(), c = accessCols_();
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 5).getValues().map(function (r, i) {
-    return { row: i + 2, name: String(r[0]).trim(), access: accessOf_(r[1], r[2]), hash: String(r[4] || '') };
-  }).filter(function (a) { return a.name; });
+  var get = function (r, i) { return i ? r[i - 1] : ''; };
+  return sh.getRange(2, 1, last - 1, c.w).getValues().map(function (r, i) {
+    var name = String(get(r, c.name)).trim(), user = normUser_(get(r, c.user));
+    return { row: i + 2, user: user, name: name || String(get(r, c.user)).trim(), access: accessOf_(get(r, c.role), get(r, c.acc)), hash: String(get(r, c.pw) || '') };
+  }).filter(function (a) { return a.user; });
 }
 
 // Stored passwords look like v1$salt$hash. Anything else was typed into the sheet by hand.
@@ -113,7 +142,9 @@ function pwOk_(stored, pw) {
 
 function setPw_(row, pw) {
   var salt = Utilities.getUuid();
-  sheet_(T_ACCESS).getRange(row, 5).setValue('v1$' + salt + '$' + hash_(salt, String(pw)));
+  var c = accessCols_();
+  if (!c.pw) throw new Error('The Access tab has no Password column.');
+  sheet_(T_ACCESS).getRange(row, c.pw).setValue('v1$' + salt + '$' + hash_(salt, String(pw)));
 }
 
 function hash_(salt, pw) {
@@ -125,10 +156,14 @@ function hash_(salt, pw) {
 }
 
 function login_(req) {
-  var name = String(req.name || '').trim(), pw = String(req.password || '');
-  var a = accessRows_().filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
-  if (!a) return { ok: false, error: 'Name not found. Ask Mark to add you on the Access tab.' };
-  var cache = CacheService.getScriptCache(), fk = 'fail_' + a.name.toLowerCase(), fails = +(cache.get(fk) || 0);
+  var user = normUser_(req.user != null ? req.user : req.name), pw = String(req.password || '');
+  var WRONG = 'User name or password is wrong.';
+  if (!user) return { ok: false, error: 'Type your user name.' };
+  var found = accessRows_().filter(function (x) { return x.user === user; });
+  if (found.length > 1) return { ok: false, error: 'That user name is on the Access tab more than once. Ask Mark to fix it.' };
+  var a = found[0];
+  if (!a) return { ok: false, error: WRONG };
+  var cache = CacheService.getScriptCache(), fk = 'fail_' + a.user, fails = +(cache.get(fk) || 0);
   if (fails >= 5) return { ok: false, error: 'Too many wrong passwords. Try again in 10 minutes.' };
   if (!a.hash) {
     // first log-in: the person makes their password
@@ -138,15 +173,16 @@ function login_(req) {
   } else {
     if (!pwOk_(a.hash, pw)) {
       cache.put(fk, String(fails + 1), 600);
-      return { ok: false, error: 'Wrong password.' };
+      return { ok: false, error: WRONG };
     }
     // a password typed straight into the sheet is scrambled once it has worked
     if (!isHashed_(a.hash)) setPw_(a.row, pw);
   }
   cache.remove(fk);
-  sheet_(T_ACCESS).getRange(a.row, 4).setValue(new Date());
+  var lc = accessCols_().last;
+  if (lc) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ name: a.name, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 }));
   return { ok: true, token: token, name: a.name, access: a.access };
 }
 
@@ -157,9 +193,11 @@ function session_(token) {
   var s = JSON.parse(raw);
   if (s.exp < Date.now()) { props.deleteProperty('s_' + token); return null; }
   // access is read fresh each time, so a change on the Access tab applies at once
-  var a = accessRows_().filter(function (x) { return x.name === s.name; })[0];
+  // sessions from before user names have no user: they log in again once
+  if (!s.user) { props.deleteProperty('s_' + token); return null; }
+  var a = accessRows_().filter(function (x) { return x.user === s.user; })[0];
   if (!a) return null;
-  return { name: a.name, access: a.access, row: a.row, hash: a.hash };
+  return { user: a.user, name: a.name, access: a.access, row: a.row, hash: a.hash };
 }
 
 function endSession_(token) {
@@ -190,13 +228,14 @@ function slotIds_() {
 function readAll_() {
   var team = {}, limits = {}, away = {};
   ROLES.forEach(function (r) { team[r.id] = []; });
-  var ts = sheet_(T_TEAM), tl = ts.getLastRow();
-  if (tl > 1) ts.getRange(2, 1, tl - 1, 15).getValues().forEach(function (r) {
-    var name = String(r[0]).trim(); if (!name) return;
-    ROLES.forEach(function (role, i) { if (r[1 + i] === true) team[role.id].push(name); });
-    var m = +r[11] || 0, y = +r[12] || 0;
+  var ts = sheet_(T_TEAM), tl = ts.getLastRow(), tc = teamCols_();
+  var at = function (r, i) { return i ? r[i - 1] : ''; };
+  if (tl > 1 && tc.name) ts.getRange(2, 1, tl - 1, tc.w).getValues().forEach(function (r) {
+    var name = String(at(r, tc.name)).trim(); if (!name) return;
+    ROLES.forEach(function (role) { if (at(r, tc.roles[role.id]) === true) team[role.id].push(name); });
+    var m = +at(r, tc.maxM) || 0, y = +at(r, tc.maxY) || 0;
     if (m || y) limits[name] = { m: m || '', y: y || '' };
-    if (String(r[13]).trim()) away[name] = String(r[13]).trim();
+    if (String(at(r, tc.away)).trim()) away[name] = String(at(r, tc.away)).trim();
   });
 
   var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } }, church = { name: '', time: '' };
@@ -354,19 +393,26 @@ function writeOut_(me, op) {
 }
 
 function writeTeam_(op) {
-  var sh = sheet_(T_TEAM), last = sh.getLastRow();
-  var old = last > 1 ? sh.getRange(2, 1, last - 1, 15).getValues() : [], notes = {}, order = [];
-  old.forEach(function (r) { var n = String(r[0]).trim(); if (n) { notes[n] = r[14]; order.push(n); } });
+  var sh = sheet_(T_TEAM), last = sh.getLastRow(), tc = teamCols_();
+  if (!tc.name) throw new Error('The Team tab has no Display Name column.');
+  // keep each person's other cells (User Name, Notes, anything added) and their order
+  var old = last > 1 ? sh.getRange(2, 1, last - 1, tc.w).getValues() : [], byName = {}, order = [];
+  old.forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n && !byName[n]) { byName[n] = r; order.push(n); } });
   var names = {};
   ROLES.forEach(function (r) { (op.team[r.id] || []).forEach(function (n) { names[n] = 1; }); });
   Object.keys(op.limits || {}).concat(Object.keys(op.away || {})).forEach(function (n) { if (names[n] === undefined && order.indexOf(n) >= 0) names[n] = 1; });
   var list = order.filter(function (n) { return names[n]; }).concat(Object.keys(names).filter(function (n) { return order.indexOf(n) < 0; }).sort());
   var rows = list.map(function (n) {
-    var l = (op.limits || {})[n] || {};
-    return [n].concat(ROLES.map(function (r) { return (op.team[r.id] || []).indexOf(n) >= 0; }), [l.m || '', l.y || '', (op.away || {})[n] || '', notes[n] || '']);
+    var row = (byName[n] || []).slice(); while (row.length < tc.w) row.push('');
+    var l = (op.limits || {})[n] || {}, put = function (c, v) { if (c) row[c - 1] = v; };
+    put(tc.name, n);
+    if (!byName[n]) put(tc.user, n.toLowerCase());
+    ROLES.forEach(function (r) { put(tc.roles[r.id], (op.team[r.id] || []).indexOf(n) >= 0); });
+    put(tc.maxM, l.m || ''); put(tc.maxY, l.y || ''); put(tc.away, (op.away || {})[n] || '');
+    return row;
   });
-  if (last > 1) sh.getRange(2, 1, last - 1, 15).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, 15).setValues(rows);
+  if (last > 1) sh.getRange(2, 1, last - 1, tc.w).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, tc.w).setValues(rows);
   styleTeam_(sh, Math.max(rows.length + 20, 60));
 }
 
@@ -444,12 +490,15 @@ function onSheetEdit(e) {
         cell.setValue(tags.join(','));
       }
     }
-    if (name === T_ACCESS && e.range.getLastColumn() >= 5) {
-      // a password set or cleared in the sheet also ends any lock-out for that person
-      var cache = CacheService.getScriptCache();
-      for (var ar = Math.max(2, e.range.getRow()); ar <= e.range.getLastRow(); ar++) {
-        var nm = String(sh.getRange(ar, 1).getValue()).trim().toLowerCase();
-        if (nm) cache.remove('fail_' + nm);
+    if (name === T_ACCESS) {
+      var ac_ = accessCols_();
+      if (ac_.pw && ac_.user && e.range.getColumn() <= ac_.pw && e.range.getLastColumn() >= ac_.pw) {
+        // a password set or cleared in the sheet also ends any lock-out for that person
+        var cache = CacheService.getScriptCache();
+        for (var ar = Math.max(2, e.range.getRow()); ar <= e.range.getLastRow(); ar++) {
+          var nm = normUser_(sh.getRange(ar, ac_.user).getValue());
+          if (nm) cache.remove('fail_' + nm);
+        }
       }
     }
     if (name !== T_LOG && name.charAt(0) !== '_') {
@@ -501,7 +550,7 @@ function setupSheet() {
   }
   var access = [];
   if (oldData) oldData.getDataRange().getValues().slice(1).forEach(function (r) {
-    var n = String(r[0]).trim(); if (n) access.push([n, String(r[1]).trim() || 'User', String(r[3]).trim(), '', '']);
+    var n = String(r[0]).trim(); if (n) access.push([n.toLowerCase(), n, String(r[1]).trim() || 'User', String(r[3]).trim(), '', '']);
   });
 
   // Start here
@@ -509,8 +558,8 @@ function setupSheet() {
   st.getRange('A1:A14').setValues([
     ['BHBCapp · how this spreadsheet works'], [''],
     ['This spreadsheet is the data for the BHBCapp app. The app reads and saves here, and you can edit it here too.'], [''],
-    ['Team · one row per person. Tick the roles they can do. Max a month / Max a year limit their turns. Away dates: e.g. Mar 7, Apr 11-25, Jul'],
-    ['Access · who can log in. Role: Admin or User. Admin access: Super User, Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
+    ['Team · one row per person: User Name, Display Name (the name shown in the app), then tick the roles they can do. Max a month / Max a year limit their turns. Away dates: e.g. Mar 7, Apr 11-25, Jul'],
+    ['Access · who can log in with their User Name. The Display Name is the name shown in the app and on the Schedule. Role: Admin or User. Admin access: Super User, Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
     ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
     ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
     ['Rules · limits for everyone, who leads rehearsal, pairs who are never on the same Sunday, and the church name and service time shown in the app.'],
@@ -523,29 +572,29 @@ function setupSheet() {
 
   // Team
   var tm = ss.insertSheet(T_TEAM, 1);
-  tm.getRange(1, 1, 1, 15).setValues([['Name'].concat(ROLES.map(function (r) { return r.team; }), ['Max a month', 'Max a year', 'Away dates', 'Notes'])]);
-  var rows = order.map(function (n) { return [n].concat(ROLES.map(function (r) { return team[r.id].indexOf(n) >= 0; }), ['', '', '', '']); });
-  if (rows.length) tm.getRange(2, 1, rows.length, 15).setValues(rows);
+  tm.getRange(1, 1, 1, 16).setValues([['User Name', 'Display Name'].concat(ROLES.map(function (r) { return r.team; }), ['Max a month', 'Max a year', 'Away dates', 'Notes'])]);
+  var rows = order.map(function (n) { return [n.toLowerCase(), n].concat(ROLES.map(function (r) { return team[r.id].indexOf(n) >= 0; }), ['', '', '', '']); });
+  if (rows.length) tm.getRange(2, 1, rows.length, 16).setValues(rows);
   styleTeam_(tm, Math.max(rows.length + 20, 60));
 
   // Access
   var ac = ss.insertSheet(T_ACCESS, 2);
-  ac.getRange(1, 1, 1, 5).setValues([['Name', 'Role', 'Admin access', 'Last log-in', 'Password']]);
-  ac.getRange('E2:E500').setNumberFormat('@');
-  if (access.length) ac.getRange(2, 1, access.length, 5).setValues(access);
-  header_(ac, 5);
-  ac.getRange('B2:B500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Admin', 'User'], true).build());
-  ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Super User', 'Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
-  ac.getRange('D2:D500').setNumberFormat('mmm d, yyyy h:mm am/pm');
-  ac.setColumnWidths(1, 4, 170); ac.hideColumns(5);
-  ac.getRange('E1:E500').protect().setDescription('Passwords. Type one to set it (it is scrambled after the first log-in), or clear a cell so the person makes their own.').setWarningOnly(true);
+  ac.getRange(1, 1, 1, 6).setValues([['User Name', 'Display Name', 'Role', 'Admin access', 'Last log-in', 'Password']]);
+  ac.getRange('F2:F500').setNumberFormat('@');
+  if (access.length) ac.getRange(2, 1, access.length, 6).setValues(access);
+  header_(ac, 6);
+  ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Admin', 'User'], true).build());
+  ac.getRange('D2:D500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Super User', 'Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
+  ac.getRange('E2:E500').setNumberFormat('mmm d, yyyy h:mm am/pm');
+  ac.setColumnWidths(1, 5, 170); ac.hideColumns(6);
+  ac.getRange('F1:F500').protect().setDescription('Passwords. Type one to set it (it is scrambled after the first log-in), or clear a cell so the person makes their own.').setWarningOnly(true);
 
   // _lists: who can do each role, for the Schedule dropdowns
   var li = ss.insertSheet(T_LISTS);
   ROLES.forEach(function (r, i) {
     li.getRange(1, i + 1).setValue(r.team);
-    var col = String.fromCharCode(66 + i);
-    li.getRange(2, i + 1).setFormula('=IFERROR(SORT(FILTER(Team!A2:A,Team!' + col + '2:' + col + '=TRUE)),"")');
+    var col = String.fromCharCode(67 + i);
+    li.getRange(2, i + 1).setFormula('=IFERROR(SORT(FILTER(Team!B2:B,Team!' + col + '2:' + col + '=TRUE)),"")');
   });
   li.hideSheet();
 
@@ -569,8 +618,8 @@ function setupSheet() {
   header_(ru, 5); ru.getRange('C1').setBackground(null);
   ru.getRange('B3').insertCheckboxes();
   ru.getRange('B3').setValue(true);
-  ru.getRange('B4').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!A2:A'), true).setAllowInvalid(true).build());
-  ru.getRange('D2:E200').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!A2:A'), true).setAllowInvalid(true).build());
+  ru.getRange('B4').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!B2:B'), true).setAllowInvalid(true).build());
+  ru.getRange('D2:E200').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!B2:B'), true).setAllowInvalid(true).build());
   ru.setColumnWidth(1, 380); ru.setColumnWidth(2, 160); ru.setColumnWidth(3, 30); ru.setColumnWidths(4, 2, 200);
 
   // Change log, Meetings
@@ -599,14 +648,20 @@ function header_(sh, cols) {
 }
 
 function styleTeam_(sh, rows) {
-  header_(sh, 15); sh.setFrozenColumns(1);
-  sh.getRange(2, 2, rows, ROLES.length).insertCheckboxes();
-  sh.getRange(1, 2, 1, ROLES.length).setHorizontalAlignment('center');
-  sh.setColumnWidth(1, 170); sh.setColumnWidths(2, ROLES.length, 92); sh.setColumnWidths(12, 2, 90); sh.setColumnWidth(14, 200); sh.setColumnWidth(15, 220);
-  sh.getRange(2, 12, rows, 2).setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(0, 53).setAllowInvalid(false).build());
-  sh.getRange(1, 2, 1, 6).setBackground('#2b4677'); // Worship Team roles
-  sh.getRange(1, 8, 1, 1).setBackground('#2b4677');
-  var band = sh.getRange(2, 1, rows, 15);
+  var tc = teamCols_();
+  header_(sh, tc.w); if (tc.name) sh.setFrozenColumns(tc.name);
+  if (tc.user) sh.setColumnWidth(tc.user, 130);
+  if (tc.name) sh.setColumnWidth(tc.name, 170);
+  ROLES.forEach(function (r) {
+    var c = tc.roles[r.id]; if (!c) return;
+    sh.getRange(2, c, rows, 1).insertCheckboxes();
+    sh.getRange(1, c).setHorizontalAlignment('center'); sh.setColumnWidth(c, 92);
+    if (WT.indexOf(r.id) >= 0 || r.id === 'rehearsal') sh.getRange(1, c).setBackground('#2b4677'); // Worship Team roles
+  });
+  [tc.maxM, tc.maxY].forEach(function (c) { if (c) { sh.setColumnWidth(c, 90); sh.getRange(2, c, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(0, 53).setAllowInvalid(false).build()); } });
+  if (tc.away) sh.setColumnWidth(tc.away, 200);
+  if (tc.notes) sh.setColumnWidth(tc.notes, 220);
+  var band = sh.getRange(2, 1, rows, tc.w);
   sh.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=ISEVEN(ROW())').setBackground(BAND).setRanges([band]).build()]);
 }
 

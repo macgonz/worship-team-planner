@@ -26,40 +26,28 @@
   }
 
   /* ---------- log-in screen ---------- */
-  let names = null, waiters = [];
+  let waiters = [];
   const L = id => $(id);
-  async function fillNames() {
-    if (names) return;
-    try {
-      const j = await call('names');
-      names = (j.names || []).slice().sort((a, b) => a.localeCompare(b));
-      L('lgName').innerHTML = '<option value="">Choose your name</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
-      if (session && session.name) L('lgName').value = session.name;
-      L('lgMsg').textContent = '';
-    } catch (e) {
-      L('lgMsg').textContent = 'Can’t reach the spreadsheet. Check your internet connection, then try again.';
-      L('lgRetry').hidden = false;
-    }
-  }
+  const LASTUSER = 'bhbc-user';
   function showLogin(msg) {
     document.body.classList.add('locked');
     L('login').hidden = false; L('lgNew').hidden = true; L('lgPw').value = ''; L('lgPw2').value = '';
     L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = msg || ''; L('lgRetry').hidden = true;
-    fillNames();
+    if (!L('lgName').value) L('lgName').value = localStorage.getItem(LASTUSER) || '';
     setTimeout(() => (L('lgName').value ? L('lgPw') : L('lgName')).focus(), 50);
   }
   function hideLogin() { L('login').hidden = true; document.body.classList.remove('locked'); }
 
   async function submit(e) {
     e.preventDefault();
-    const name = L('lgName').value, pw = L('lgPw').value, creating = !L('lgNew').hidden;
-    if (!name) { L('lgMsg').textContent = 'Choose your name.'; L('lgName').focus(); return; }
+    const user = L('lgName').value.trim(), pw = L('lgPw').value, creating = !L('lgNew').hidden;
+    if (!user) { L('lgMsg').textContent = 'Type your user name.'; L('lgName').focus(); return; }
     if (!pw) { L('lgMsg').textContent = creating ? 'Make a password.' : 'Type your password.'; L('lgPw').focus(); return; }
     if (creating && pw !== L('lgPw2').value) { L('lgMsg').textContent = 'The two passwords don’t match.'; L('lgPw2').focus(); return; }
     if (creating && pw.length < 4) { L('lgMsg').textContent = 'Use at least 4 characters.'; L('lgPw').focus(); return; }
     L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Checking…';
     try {
-      const j = await call('login', { name, password: pw, create: creating });
+      const j = await call('login', { user, password: pw, create: creating });
       if (j.needNew) {
         L('lgNew').hidden = false; L('lgGo').textContent = 'Save password and log in';
         L('lgMsg').textContent = j.error || 'First time here. Make a password you’ll remember, then type it again.';
@@ -67,7 +55,7 @@
       }
       if (!j.ok) { L('lgMsg').textContent = j.error || 'Could not log in.'; L('lgPw').select(); return; }
       session = { token: j.token, name: j.name, access: j.access };
-      store(SKEY, session);
+      store(SKEY, session); try { localStorage.setItem(LASTUSER, user); } catch (e2) { /* storage off */ }
       hideLogin();
       const w = waiters; waiters = [];
       if (!w.length) { location.reload(); return; } // logged in again after the session ended
@@ -99,7 +87,6 @@
   if (apiUrl()) {
     document.body.dataset.mode = 'online';
     L('lgForm').addEventListener('submit', submit);
-    L('lgRetry').onclick = () => { names = null; L('lgRetry').hidden = true; L('lgMsg').textContent = 'Trying again…'; fillNames(); };
-    L('lgName').onchange = () => { L('lgNew').hidden = true; L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = ''; };
+    L('lgName').oninput = () => { if (!L('lgNew').hidden) { L('lgNew').hidden = true; L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = ''; } };
   } else document.body.dataset.mode = 'local';
 })();
