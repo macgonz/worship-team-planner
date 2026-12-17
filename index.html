@@ -392,10 +392,11 @@
     <div class="fset" data-need="super">
       <h3>Meeting summaries by Claude</h3>
       <p class="hint">Paste a Claude API key from console.anthropic.com to get full summaries. Without one, the page makes a quick summary on its own. Each summary is a small paid API call on your account.</p>
+      <p class="hint" data-need="online">The key is kept by the spreadsheet's script, not in the sheet. Only Full Access admins and Super Users get it, so their meeting summaries use Claude.</p>
       <label for="setKey">Claude API key</label>
       <input id="setKey" type="password" autocomplete="off" placeholder="sk-ant-...">
-      <label class="check"><input type="checkbox" id="setKeyKeep"> Remember the key on this device</label>
-      <p class="hint">Only use this on your own device. Anyone who uses this browser could use the key. If you don't tick the box, the key is forgotten when you close the tab.</p>
+      <label class="check" data-need="local"><input type="checkbox" id="setKeyKeep"> Remember the key on this device</label>
+      <p class="hint" data-need="local">Only use this on your own device. Anyone who uses this browser could use the key. If you don't tick the box, the key is forgotten when you close the tab.</p>
     </div>
 
     <div class="fset" data-need="local">

@@ -58,11 +58,11 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 |---|---|---|---|---|---|---|---|
 | **Super User** | All year | ✓ | ✓ | Everything | Change | ✓ | All |
 | **Full Access** | All year | ✓ | ✓ | Everything | Change | ✓ | Theme, password |
-| **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | ✓ | Theme, password |
-| **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | ✓ | Theme, password |
-| **Usher admin** | All year | ✓ | ✓ | Ushers | View | ✓ | Theme, password |
+| **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | – | Theme, password |
+| **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | – | Theme, password |
+| **Usher admin** | All year | ✓ | ✓ | Ushers | View | – | Theme, password |
 | **User** | This month only | ✓ | For themselves | – | – | – | Theme, password |
 
-Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time, spreadsheet connection and Claude key in Settings. Everyone logs out from the bottom of the **Me** tab.
+Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time, spreadsheet connection and Claude key in Settings. The church name and service time are saved on the **Rules** tab for everyone. The Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User, who are also the only ones with the Meetings tab. Everyone logs out from the bottom of the **Me** tab.
 
 An Admin with no Admin access set is treated as a User.

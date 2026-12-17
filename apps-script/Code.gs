@@ -199,13 +199,15 @@ function readAll_() {
     if (String(r[13]).trim()) away[name] = String(r[13]).trim();
   });
 
-  var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } };
+  var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } }, church = { name: '', time: '' };
   var rs = sheet_(T_RULES), rlast = rs.getLastRow();
   if (rlast > 1) {
     rs.getRange(2, 1, rlast - 1, 2).getValues().forEach(function (r) {
       var label = String(r[0]).trim().toLowerCase(), v = r[1];
       if (!label) return;
-      if (label.indexOf('everyone serves at most') === 0) rules.defM = +v || 0;
+      if (label.indexOf(CHURCH_NAME.toLowerCase()) === 0) church.name = String(v || '').trim();
+      else if (label.indexOf(CHURCH_TIME.toLowerCase()) === 0) church.time = v instanceof Date ? Utilities.formatDate(v, tz_(), 'h:mm a') : String(v || '').trim();
+      else if (label.indexOf('everyone serves at most') === 0) rules.defM = +v || 0;
       else if (label.indexOf('pianist leads rehearsal') === 0) rules.rl.piano = v === true || String(v).toLowerCase() === 'true' || String(v).toLowerCase() === 'yes';
       else if (label.indexOf('also leads rehearsal') === 0) rules.rl.first = String(v || '').trim();
       else ROLES.forEach(function (role) { if (label === (role.team + ', most a month').toLowerCase() && +v) rules.roleLim[role.id] = +v; });
@@ -237,12 +239,14 @@ function readAll_() {
     (outs[k] = outs[k] || []).push(n);
     if (String(r[2]).trim()) why[k + '|' + n] = String(r[2]).trim();
   });
-  return { team: team, limits: limits, away: away, rules: rules, sched: sched, pins: pins, outs: outs, outWhy: why };
+  return { church: church, team: team, limits: limits, away: away, rules: rules, sched: sched, pins: pins, outs: outs, outWhy: why };
 }
 
 function loadFor_(me) {
   var d = readAll_();
   d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access };
+  // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
+  if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
     // Users see the whole line-up for this month only (the month of the coming Sunday);
     // other months show only their own turns.
@@ -279,8 +283,16 @@ function save_(me, ops) {
         if (!isFull_(me.access)) { rejected++; return; }
         if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
         else { writeRules_(op); log.push('Updated the rules'); }
+      } else if (op.t === 'church' || op.t === 'claudeKey') {
+        if (me.access !== 'super') { rejected++; return; }
+        if (op.t === 'church') { writeChurch_(op); log.push('Church name / service time: ' + (op.name || 'BHBCapp') + ' · ' + (op.time || '9:00 AM')); }
+        else {
+          var pr = PropertiesService.getScriptProperties(), kv = String(op.key || '').trim();
+          if (kv) pr.setProperty('claudeKey', kv); else pr.deleteProperty('claudeKey');
+          log.push(kv ? 'Set the Claude key for meeting summaries' : 'Removed the Claude key');
+        }
       } else if (op.t === 'meeting') {
-        if (me.access === 'user') { rejected++; return; }
+        if (!isFull_(me.access)) { rejected++; return; }
         sheet_(T_MEET).appendRow([op.date ? dateOf_(op.date) : new Date(), op.title || 'Team meeting', (op.kp || []).join('\n'), (op.dec || []).join('\n'),
           (op.acts || []).map(function (a) { return a.join(' · '); }).join('\n'), me.name]);
         log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
@@ -356,6 +368,20 @@ function writeTeam_(op) {
   if (last > 1) sh.getRange(2, 1, last - 1, 15).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, 15).setValues(rows);
   styleTeam_(sh, Math.max(rows.length + 20, 60));
+}
+
+// Church name and service time live on the Rules tab, under the limits. Only a Super User changes them from the app.
+var CHURCH_NAME = 'Church name shown in the app', CHURCH_TIME = 'Sunday service time';
+
+function writeChurch_(op) {
+  var sh = sheet_(T_RULES), last = Math.max(sh.getLastRow(), 1);
+  var labels = sh.getRange(1, 1, last, 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
+  [[CHURCH_NAME, String(op.name || '').trim()], [CHURCH_TIME, String(op.time || '').trim()]].forEach(function (p) {
+    var i = labels.indexOf(p[0].toLowerCase()), row;
+    if (i >= 0) row = i + 1;
+    else { row = Math.max(16, labels.length + 1); while (labels.length < row) labels.push(''); labels[row - 1] = p[0].toLowerCase(); sh.getRange(row, 1).setValue(p[0]); }
+    sh.getRange(row, 2).setNumberFormat('@').setValue(p[1]);
+  });
 }
 
 function writeRules_(op) {
@@ -487,7 +513,7 @@ function setupSheet() {
     ['Access · who can log in. Role: Admin or User. Admin access: Super User, Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
     ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
     ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
-    ['Rules · limits for everyone, who leads rehearsal, and pairs who are never on the same Sunday.'],
+    ['Rules · limits for everyone, who leads rehearsal, pairs who are never on the same Sunday, and the church name and service time shown in the app.'],
     ['Change log · every change, newest first. Meetings · summaries saved from the app.'], [''],
     ['Colours on the Schedule: red = open slot or someone in two roles · amber = said they can\'t make it · grey text = past Sundays.'], [''],
     ['Tip: don\'t rename the tabs or the header row. Add people and Sundays freely.']]);
@@ -539,6 +565,7 @@ function setupSheet() {
   var ru = ss.insertSheet(T_RULES, 5);
   ru.getRange(1, 1, 1, 5).setValues([['Setting', 'Value', '', 'Never on the same Sunday: person', 'and person']]);
   writeRules_({ defM: 0, rl: { piano: true, first: '' }, roleLim: {}, rulesTxt: '' });
+  writeChurch_({ name: '', time: '9:00 AM' });
   header_(ru, 5); ru.getRange('C1').setBackground(null);
   ru.getRange('B3').insertCheckboxes();
   ru.getRange('B3').setValue(true);

@@ -114,7 +114,10 @@ async function push(){if(!ON()||!base||pushing||readOnly)return;const now=clone(
   if(j.rejected){toast('Some changes aren’t allowed for your account, so they were undone.');pull(false)}
   else if(diffOps(base,clone(stateObj())).length)pushSoon()}
  catch(e){pushing=false;syncStat('Not saved to the spreadsheet yet. Trying again…','warn');clearTimeout(pushT);pushT=setTimeout(push,10000)}}
-function applyData(d){team={};ROLES.forEach(r=>team[r.id]=((d.team||{})[r.id]||[]).slice());limits=d.limits||{};setAway(d.away||{});
+// church name and service time come from the spreadsheet (Rules tab) for everyone
+let church=null;
+function applyChurch(c){if(!c)return;church={name:c.name||'',time:c.time||''};settings.name=church.name;settings.time=church.time||'9:00 AM';store(KEYS.settings,settings);applyName()}
+function applyData(d){applyChurch(d.church);team={};ROLES.forEach(r=>team[r.id]=((d.team||{})[r.id]||[]).slice());limits=d.limits||{};setAway(d.away||{});
  const ru=d.rules||{};setRules(ru.rulesTxt||'');defM=+ru.defM||0;roleLim=ru.roleLim||{};rl=Object.assign({piano:true,first:''},ru.rl||{});
  sched=d.sched||{};pins=d.pins||{};outs=d.outs||{};outWhy=d.outWhy||{};sample=false;dirty=false;
  // the year shown: the year of the first scheduled Sunday from today; with nothing scheduled, this year (next year in December)
@@ -126,7 +129,10 @@ function applyData(d){team={};ROLES.forEach(r=>team[r.id]=((d.team||{})[r.id]||[
  month=DATES[cur].getMonth()}
 async function pull(first){if(!ON()||!BHBC.me)return;
  try{const d=await BHBC.call('load');if(!d.ok)throw new Error(d.error||'Could not load.');
-  BHBC.setMe(d.me);readOnly=false;myVer=d.ver;applyData(d);base=clone(stateObj());syncStat('');applyAccess();
+  // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
+  const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
+  if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
+  BHBC.setMe(d.me);readOnly=false;myVer=d.ver;window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
  catch(e){if(!BHBC.me)return;readOnly=true;applyAccess();all();
@@ -570,7 +576,15 @@ $('s-gsheet').onclick=()=>{closeMenus();if(!settings.gid){toast('Add your Google
  busy(menuBtn(),'Saving to Google…',async()=>{const url=await createGoogleSheet(baseName(),sheetTabs(),tp);const t=$('toast');showSheetLink(t,url,'Your schedule is in Google Sheets.');t.classList.add('on');t.style.pointerEvents='auto';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.classList.remove('on');t.style.pointerEvents=''},9000)})};
 $('s-copy').onclick=async()=>{closeMenus();const rows=yearRows();toast(await copyText(rows.map(r=>r.join('\t')).join('\n'))?'Copied '+(rows.length-1)+' Sundays. Click cell A1 in a sheet and paste.':'Your browser blocked copying.')};
 function sheetNote(){$('s-gsheet-note').textContent=settings.gid?'Creates it in your Google Drive':'Set up in Settings first'}
-document.addEventListener('settingschange',()=>{sheetNote();all()});sheetNote();
+document.addEventListener('settingschange',()=>{sheetNote();all();if(ON()&&!readOnly&&access()==='super')sendSuper(true)});
+// a Super User's church name, service time and Claude key go to the spreadsheet's script
+async function sendSuper(fromSettings){const ops=[],k=fromSettings?$('setKey').value.trim():(window.BHBC_CLAUDE_KEY||'');
+ if(!church||settings.name!==church.name||(settings.time||'')!==(church.time||'9:00 AM'))ops.push({t:'church',name:settings.name,time:settings.time});
+ if(k!==(window.BHBC_CLAUDE_KEY||''))ops.push({t:'claudeKey',key:k});
+ if(!ops.length)return;
+ try{const j=await BHBC.call('save',{ops});if(!j.ok||j.rejected)throw new Error(j.error||'Not allowed.');
+  church={name:settings.name,time:settings.time};window.BHBC_CLAUDE_KEY=k;myVer=j.ver||myVer;toast('Saved to the spreadsheet for everyone.')}
+ catch(e){toast('Could not save to the spreadsheet: '+e.message)}}sheetNote();
 
 // team file (Excel)
 function teamTabs(){const max=Math.max(0,...ROLES.map(r=>team[r.id].length));
@@ -667,7 +681,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&(v==='team'||v==='meetings')),()=>ON()&&a==='user'?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings'),()=>ON()&&a==='user'?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

@@ -27,6 +27,8 @@ const settings = Object.assign({ name: '', time: '9:00 AM', gid: '', folder: DEF
 const folderId = v => { v = (v || '').trim(); const m = v.match(/folders\/([\w-]{10,})/) || v.match(/[?&]id=([\w-]{10,})/); return m ? m[1] : (/^[\w-]{10,}$/.test(v) ? v : ''); };
 const serviceTime = () => settings.time || '9:00 AM';
 function getApiKey() {
+  // with the spreadsheet, the key comes from the script, and only for Full Access and Super User
+  if (window.BHBC && BHBC.online) return window.BHBC_CLAUDE_KEY || '';
   try { return sessionStorage.getItem(KEYS.apiKey) || localStorage.getItem(KEYS.apiKey) || ''; } catch (e) { return ''; }
 }
 function setApiKey(key, keep) {
@@ -350,9 +352,9 @@ $('setSave').onclick = () => {
   settings.name = $('setName').value.trim(); settings.theme = $('setTheme').value; applyTheme(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
-  if (api && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
+  if (api && api !== apiWas && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
   settings.api = api === (window.BHBC_API || '') ? '' : api;
-  store(KEYS.settings, settings); setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
+  store(KEYS.settings, settings); if (!(window.BHBC && BHBC.online)) setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
   if (api !== apiWas) { toast('Connecting…'); setTimeout(() => location.reload(), 400); return; }
   applyName(); preloadGoogle();
   document.dispatchEvent(new CustomEvent('settingschange'));
