@@ -46,7 +46,7 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 
 ## Everyday use
 
-- **Passwords**: the first time someone logs in, they make their own password. To reset one, open the **Access** tab, show the hidden column E (**Password**), and clear that person's cell. They make a new one at their next log-in.
+- **Passwords**: open the **Access** tab and show the hidden column E (**Password**). Either type a password in a person's cell (it works at once, and the app scrambles it after their first log-in), or leave it empty so they make their own the first time. To reset one, type a new one or clear the cell. Setting or clearing a password here also ends a 10-minute lock-out. Tip: format column E as plain text so passwords like 0123 keep their leading zero.
 - **Adding someone**: add a row on the **Team** tab (tick their roles) and on the **Access** tab (Role and Admin access).
 - **Editing in the sheet**: names you type on the **Schedule** tab count as "set by hand", so rebuilding in the app keeps them. The app picks up sheet edits within a minute, or when someone reopens it.
 - **Backups**: a JSON copy of everything goes into the Backups folder every night.

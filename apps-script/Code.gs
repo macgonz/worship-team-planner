@@ -99,6 +99,19 @@ function accessRows_() {
   }).filter(function (a) { return a.name; });
 }
 
+// Stored passwords look like v1$salt$hash. Anything else was typed into the sheet by hand.
+function isHashed_(stored) { return /^v1\$[^$]+\$[^$]+$/.test(stored); }
+
+function pwOk_(stored, pw) {
+  if (isHashed_(stored)) { var p = stored.split('$'); return hash_(p[1], pw) === p[2]; }
+  return String(stored).trim() !== '' && String(stored).trim() === String(pw).trim();
+}
+
+function setPw_(row, pw) {
+  var salt = Utilities.getUuid();
+  sheet_(T_ACCESS).getRange(row, 5).setValue('v1$' + salt + '$' + hash_(salt, String(pw)));
+}
+
 function hash_(salt, pw) {
   var v = salt + '|' + pw;
   for (var i = 0; i < 300; i++) {
@@ -117,14 +130,14 @@ function login_(req) {
     // first log-in: the person makes their password
     if (!req.create) return { ok: false, needNew: true, name: a.name };
     if (pw.length < 4) return { ok: false, needNew: true, error: 'Use at least 4 characters.' };
-    var salt = Utilities.getUuid();
-    sheet_(T_ACCESS).getRange(a.row, 5).setValue('v1$' + salt + '$' + hash_(salt, pw));
+    setPw_(a.row, pw);
   } else {
-    var p = a.hash.split('$');
-    if (p.length !== 3 || hash_(p[1], pw) !== p[2]) {
+    if (!pwOk_(a.hash, pw)) {
       cache.put(fk, String(fails + 1), 600);
       return { ok: false, error: 'Wrong password.' };
     }
+    // a password typed straight into the sheet is scrambled once it has worked
+    if (!isHashed_(a.hash)) setPw_(a.row, pw);
   }
   cache.remove(fk);
   sheet_(T_ACCESS).getRange(a.row, 4).setValue(new Date());
@@ -150,11 +163,9 @@ function endSession_(token) {
 }
 
 function changePassword_(me, req) {
-  var p = me.hash.split('$');
-  if (p.length === 3 && hash_(p[1], String(req.old || '')) !== p[2]) return { ok: false, error: 'Your current password is wrong.' };
+  if (me.hash && !pwOk_(me.hash, String(req.old || ''))) return { ok: false, error: 'Your current password is wrong.' };
   if (String(req.password || '').length < 4) return { ok: false, error: 'Use at least 4 characters.' };
-  var salt = Utilities.getUuid();
-  sheet_(T_ACCESS).getRange(me.row, 5).setValue('v1$' + salt + '$' + hash_(salt, String(req.password)));
+  setPw_(me.row, req.password);
   return { ok: true };
 }
 
@@ -403,6 +414,14 @@ function onSheetEdit(e) {
         cell.setValue(tags.join(','));
       }
     }
+    if (name === T_ACCESS && e.range.getLastColumn() >= 5) {
+      // a password set or cleared in the sheet also ends any lock-out for that person
+      var cache = CacheService.getScriptCache();
+      for (var ar = Math.max(2, e.range.getRow()); ar <= e.range.getLastRow(); ar++) {
+        var nm = String(sh.getRange(ar, 1).getValue()).trim().toLowerCase();
+        if (nm) cache.remove('fail_' + nm);
+      }
+    }
     if (name !== T_LOG && name.charAt(0) !== '_') {
       bump_();
       var who = (Session.getActiveUser().getEmail() || 'Someone') + ' (in the sheet)';
@@ -461,7 +480,7 @@ function setupSheet() {
     ['BHBCapp · how this spreadsheet works'], [''],
     ['This spreadsheet is the data for the BHBCapp app. The app reads and saves here, and you can edit it here too.'], [''],
     ['Team · one row per person. Tick the roles they can do. Max a month / Max a year limit their turns. Away dates: e.g. Mar 7, Apr 11-25, Jul'],
-    ['Access · who can log in. Role: Admin or User. Admin access: Full Access, Worship Team, Sunday School Teachers or Usher. To reset a password, ask Mark (the hidden Password column is cleared).'],
+    ['Access · who can log in. Role: Admin or User. Admin access: Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
     ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
     ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
     ['Rules · limits for everyone, who leads rehearsal, and pairs who are never on the same Sunday.'],
@@ -481,14 +500,15 @@ function setupSheet() {
 
   // Access
   var ac = ss.insertSheet(T_ACCESS, 2);
-  ac.getRange(1, 1, 1, 5).setValues([['Name', 'Role', 'Admin access', 'Last log-in', 'Password (scrambled)']]);
+  ac.getRange(1, 1, 1, 5).setValues([['Name', 'Role', 'Admin access', 'Last log-in', 'Password']]);
+  ac.getRange('E2:E500').setNumberFormat('@');
   if (access.length) ac.getRange(2, 1, access.length, 5).setValues(access);
   header_(ac, 5);
   ac.getRange('B2:B500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Admin', 'User'], true).build());
   ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
   ac.getRange('D2:D500').setNumberFormat('mmm d, yyyy h:mm am/pm');
   ac.setColumnWidths(1, 4, 170); ac.hideColumns(5);
-  ac.getRange('E1:E500').protect().setDescription('Passwords (scrambled). Clear a cell to let that person make a new password.').setWarningOnly(true);
+  ac.getRange('E1:E500').protect().setDescription('Passwords. Type one to set it (it is scrambled after the first log-in), or clear a cell so the person makes their own.').setWarningOnly(true);
 
   // _lists: who can do each role, for the Schedule dropdowns
   var li = ss.insertSheet(T_LISTS);
