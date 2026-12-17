@@ -52,13 +52,14 @@ const isOut=(k,p)=>(outs[k]||[]).includes(p);
 // With a spreadsheet connected, people log in. Full Access changes everything; the other admins change only their own rows;
 // Users see their own Sundays, and the whole line-up for the month of the coming Sunday.
 const EDITS={wt:[...WT,'rehearsal'],ss:['kids','juniors'],us:['ushers'],user:[]};
-const ACCESS_LABEL={full:'Full Access',wt:'Worship Team admin',ss:'Sunday School Teachers admin',us:'Usher admin',user:'Member'};
+const ACCESS_LABEL={super:'Super User',full:'Full Access',wt:'Worship Team admin',ss:'Sunday School Teachers admin',us:'Usher admin',user:'Member'};
 let readOnly=false,outWhy={};
 const ON=()=>!!(window.BHBC&&BHBC.online);
 const access=()=>ON()?((BHBC.me&&BHBC.me.access)||'user'):'full';
-const isFull=()=>!readOnly&&access()==='full';
+const fullish=a=>a==='full'||a==='super';
+const isFull=()=>!readOnly&&fullish(access());
 const isAdmin=()=>access()!=='user';
-const canEdit=rid=>!readOnly&&(access()==='full'||(EDITS[access()]||[]).includes(rid));
+const canEdit=rid=>!readOnly&&(fullish(access())||(EDITS[access()]||[]).includes(rid));
 const canEditAny=()=>ROLES.some(r=>canEdit(r.id));
 const myName=()=>ON()&&BHBC.me?BHBC.me.name:'';
 const limitedView=()=>ON()&&access()==='user';
@@ -660,12 +661,12 @@ $('wdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{const
 $('pdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{await BHBC.saveToDrive('lineups',safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('Saved the PDF in the Line-ups folder.')});
 
 // ---------- what this person sees ----------
-function needOk(n){return n.split(/\s+/).every(w=>w==='full'?(!ON()||access()==='full'):w==='admin'?isAdmin():w==='online'?ON():w==='local'?!ON():true)}
+function needOk(n){return n.split(/\s+/).every(w=>w==='super'?(!ON()||access()==='super'):w==='full'?(!ON()||fullish(access())):w==='admin'?isAdmin():w==='online'?ON():w==='local'?!ON():true)}
 function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
- if(ON()&&BHBC.me)$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';
+ if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
  setViews(v=>!ON()?v!=='me':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&(v==='team'||v==='meetings')),()=>ON()&&a==='user'?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}

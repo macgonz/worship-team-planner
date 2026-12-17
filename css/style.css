@@ -664,3 +664,6 @@ body.locked{overflow:hidden}
 .menav{display:flex;align-items:center;gap:12px;margin:14px 0 4px}.menav b{font-size:18px}
 .seeall{margin:8px 0 0}
 .tabs a[hidden]{display:none!important}
+
+.meout-foot{margin:28px 0 8px;padding-top:16px;border-top:1px solid var(--line,rgba(127,127,127,.25));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.meout-foot .sub{margin:0}

@@ -35,7 +35,10 @@ var ROLES = [
 ];
 var WT = ['lead', 'guitar', 'bass', 'piano', 'cajon', 'singers', 'rehearsal'];
 // What each kind of admin may change on the line-up.
-var EDIT = { full: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
+// Super User can do everything Full Access can, and also sees every setting in the app.
+function isFull_(a) { return a === 'full' || a === 'super'; }
+
+var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists';
@@ -83,6 +86,7 @@ function handle_(req) {
 function accessOf_(role, access) {
   role = String(role || '').trim().toLowerCase();
   access = String(access || '').trim().toLowerCase();
+  if (role.indexOf('super') === 0 || access.indexOf('super') === 0) return 'super';
   if (role !== 'admin') return 'user';
   if (access.indexOf('full') === 0) return 'full';
   if (access.indexOf('worship') === 0) return 'wt';
@@ -267,12 +271,12 @@ function save_(me, ops) {
     var log = [], rejected = 0, cells = [], outOps = [];
     ops.forEach(function (op) {
       if (op.t === 'cell') {
-        var ok = me.access === 'full' || (EDIT[me.access] || []).indexOf(op.r) >= 0;
+        var ok = isFull_(me.access) || (EDIT[me.access] || []).indexOf(op.r) >= 0;
         if (ok) cells.push(op); else rejected++;
       } else if (op.t === 'out') {
         if (me.access === 'user' && op.name !== me.name) rejected++; else outOps.push(op);
       } else if (op.t === 'team' || op.t === 'rules') {
-        if (me.access !== 'full') { rejected++; return; }
+        if (!isFull_(me.access)) { rejected++; return; }
         if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
         else { writeRules_(op); log.push('Updated the rules'); }
       } else if (op.t === 'meeting') {
@@ -383,7 +387,7 @@ function subfolder_(kind) {
 function saveFile_(me, req) {
   var kind = req.folder;
   if (me.access === 'user') return { ok: false, error: 'Only admins can save files to the shared folder.' };
-  if (kind === 'backups' && me.access !== 'full') return { ok: false, error: 'Only Full Access admins can save backups.' };
+  if (kind === 'backups' && !isFull_(me.access)) return { ok: false, error: 'Only Full Access admins can save backups.' };
   var name = String(req.name || 'file').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
   var blob = Utilities.newBlob(Utilities.base64Decode(req.data || ''), req.mime || 'application/octet-stream', name);
   var f = subfolder_(kind).createFile(blob);
@@ -480,7 +484,7 @@ function setupSheet() {
     ['BHBCapp · how this spreadsheet works'], [''],
     ['This spreadsheet is the data for the BHBCapp app. The app reads and saves here, and you can edit it here too.'], [''],
     ['Team · one row per person. Tick the roles they can do. Max a month / Max a year limit their turns. Away dates: e.g. Mar 7, Apr 11-25, Jul'],
-    ['Access · who can log in. Role: Admin or User. Admin access: Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
+    ['Access · who can log in. Role: Admin or User. Admin access: Super User, Full Access, Worship Team, Sunday School Teachers or Usher. To set or reset a password, type it in the hidden Password column (or clear the cell so the person makes their own). The app scrambles it after the first log-in.'],
     ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
     ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
     ['Rules · limits for everyone, who leads rehearsal, and pairs who are never on the same Sunday.'],
@@ -505,7 +509,7 @@ function setupSheet() {
   if (access.length) ac.getRange(2, 1, access.length, 5).setValues(access);
   header_(ac, 5);
   ac.getRange('B2:B500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Admin', 'User'], true).build());
-  ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
+  ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Super User', 'Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
   ac.getRange('D2:D500').setNumberFormat('mmm d, yyyy h:mm am/pm');
   ac.setColumnWidths(1, 4, 170); ac.hideColumns(5);
   ac.getRange('E1:E500').protect().setDescription('Passwords. Type one to set it (it is scrambled after the first log-in), or clear a cell so the person makes their own.').setWarningOnly(true);

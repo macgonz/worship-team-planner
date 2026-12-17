@@ -54,12 +54,15 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 
 ## Who can do what
 
-| | Sunday and Month | My Sundays | Can't make it | Change line-ups | Team and Rules | Meetings |
-|---|---|---|---|---|---|---|
-| **Full Access** | All year | ✓ | ✓ | Everything | Change | ✓ |
-| **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | ✓ |
-| **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | ✓ |
-| **Usher admin** | All year | ✓ | ✓ | Ushers | View | ✓ |
-| **User** | This month only | ✓ | For themselves | – | – | – |
+| | Sunday and Month | My Sundays | Can't make it | Change line-ups | Team and Rules | Meetings | Settings |
+|---|---|---|---|---|---|---|---|
+| **Super User** | All year | ✓ | ✓ | Everything | Change | ✓ | All |
+| **Full Access** | All year | ✓ | ✓ | Everything | Change | ✓ | Theme, password |
+| **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | ✓ | Theme, password |
+| **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | ✓ | Theme, password |
+| **Usher admin** | All year | ✓ | ✓ | Ushers | View | ✓ | Theme, password |
+| **User** | This month only | ✓ | For themselves | – | – | – | Theme, password |
+
+Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time, spreadsheet connection and Claude key in Settings. Everyone logs out from the bottom of the **Me** tab.
 
 An Admin with no Admin access set is treated as a User.
