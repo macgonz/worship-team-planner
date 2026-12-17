@@ -13,6 +13,11 @@
 
 // The Drive folder that holds the app's files. Subfolders are made inside it.
 var ROOT_FOLDER_ID = '1BsQ5yyFwyy6Z0LVPSYQ1vdKiBCvzf6sB';
+// The BHBC Worship Team spreadsheet. Used when the script isn't opened from inside the sheet.
+var SHEET_ID = '17N2hulnu-mWfvqjB-poVqqaiLfTbnRDj8HCWGgygiIg';
+function ss_() { return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID); }
+// A pop-up when run from the sheet; otherwise the message goes to the Execution log.
+function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
 var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups' };
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
@@ -155,7 +160,7 @@ function changePassword_(me, req) {
 
 /* ===================== reading ===================== */
 
-function tz_() { return SpreadsheetApp.getActive().getSpreadsheetTimeZone(); }
+function tz_() { return ss_().getSpreadsheetTimeZone(); }
 function key_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-M-d'); }
 function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function ver_() { return +(PropertiesService.getScriptProperties().getProperty('ver') || 1); }
@@ -410,22 +415,22 @@ function onSheetEdit(e) {
 /* ===================== one-time setup ===================== */
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('BHBCapp')
+  try { SpreadsheetApp.getUi().createMenu('BHBCapp')
     .addItem('Set up the sheet (first time)', 'setupSheet')
     .addItem('Back up now', 'dailyBackup')
-    .addToUi();
+    .addToUi(); } catch (e) { /* not opened from the sheet */ }
 }
 
 function sheet_(name) {
-  var sh = SpreadsheetApp.getActive().getSheetByName(name);
+  var sh = ss_().getSheetByName(name);
   if (!sh) throw new Error('The "' + name + '" tab is missing. Run BHBCapp > Set up the sheet.');
   return sh;
 }
 
 function setupSheet() {
-  var ss = SpreadsheetApp.getActive();
+  var ss = ss_();
   if (ss.getSheetByName(T_ACCESS) && ss.getSheetByName(T_SCHED)) {
-    SpreadsheetApp.getUi().alert('The sheet is already set up. Nothing was changed.');
+    say_('The sheet is already set up. Nothing was changed.');
     return;
   }
   ss.setSpreadsheetTimeZone('Asia/Bangkok');
@@ -532,7 +537,7 @@ function setupSheet() {
   subfolder_('meetings'); subfolder_('lineups'); subfolder_('backups');
   PropertiesService.getScriptProperties().setProperty('ver', '1');
   ss.setActiveSheet(st);
-  SpreadsheetApp.getUi().alert('Done. The new tabs are ready, and your old tabs are kept as "Old Team" and "Old Data".\n\nNext: Deploy > New deployment > Web app.');
+  say_('Done. The new tabs are ready, and your old tabs are kept as "Old Team" and "Old Data".\n\nNext: Deploy > New deployment > Web app.');
 }
 
 /* ===================== styling ===================== */
@@ -563,7 +568,7 @@ function styleSchedule_(sh) {
   // dropdowns: only people who can do that role (other names are allowed, with a warning)
   slots.forEach(function (s, i) {
     var col = ROLES.map(function (r) { return r.id; }).indexOf(s.r);
-    var src = SpreadsheetApp.getActive().getSheetByName(T_LISTS).getRange(2, col + 1, 200, 1);
+    var src = ss_().getSheetByName(T_LISTS).getRange(2, col + 1, 200, 1);
     sh.getRange(2, i + 2, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(src, true).setAllowInvalid(true).build());
   });
   sh.hideColumns(width);
