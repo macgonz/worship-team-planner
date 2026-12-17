@@ -55,6 +55,7 @@ function doGet() {
 }
 
 function doPost(e) {
+  MEMO_ = {};
   var out;
   try {
     var req = JSON.parse(e.postData.contents || '{}');
@@ -66,7 +67,7 @@ function doPost(e) {
 }
 
 function handle_(req) {
-  if (req.action === 'login' || req.action === 'load') ensureTabsCol_();
+  if (req.action === 'login') ensureTabsCol_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
@@ -81,6 +82,60 @@ function handle_(req) {
     case 'file': return saveFile_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
+}
+
+/* ===================== speed: a ready-made copy of the data ===================== */
+// Reading everything from the sheet takes about 100 calls (4 to 5 seconds). The copy below is built once and kept
+// in the script cache under the version number, which every save and every edit in the sheet raises, so a change
+// shows at once. It is also rebuilt at least every 10 minutes. What each person may see is still worked out per request.
+var MEMO_ = {}; // things looked up once per request
+var BASE_SECS = 600;
+// big values are kept in 90 KB pieces (the cache takes at most 100 KB a value)
+function cacheGet_(key) {
+  try {
+    var c = CacheService.getScriptCache(), n = +c.get(key);
+    if (!n) return null;
+    var keys = []; for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+    var parts = c.getAll(keys), s = '';
+    for (var j = 0; j < n; j++) { if (parts[keys[j]] == null) return null; s += parts[keys[j]]; }
+    return JSON.parse(s);
+  } catch (e) { return null; }
+}
+function cachePut_(key, obj, secs) {
+  var s = JSON.stringify(obj), size = 90000, n = Math.max(1, Math.ceil(s.length / size)), vals = {};
+  if (n > 40) return; // too big to keep: read the sheet next time
+  for (var i = 0; i < n; i++) vals[key + '_' + i] = s.substr(i * size, size);
+  vals[key] = String(n);
+  try { CacheService.getScriptCache().putAll(vals, secs); } catch (e) { /* cache full: read the sheet next time */ }
+}
+/* While the app's data is being rebuilt, each tab is read once (one call for the whole tab) and the readers
+   below take their rows from that copy. At any other time they read the sheet as before. */
+function grid_(sh) {
+  for (var i = 0; i < MEMO_.grid.length; i++) if (MEMO_.grid[i].sh === sh) return MEMO_.grid[i].v;
+  var v = sh.getDataRange().getValues(); MEMO_.grid.push({ sh: sh, v: v }); return v;
+}
+function lastRow_(sh) { return MEMO_.grid ? grid_(sh).length : sh.getLastRow(); }
+function vals_(sh, r, c, n, w) {
+  if (!MEMO_.grid) return sh.getRange(r, c, n, w).getValues();
+  return grid_(sh).slice(r - 1, r - 1 + n).map(function (row) { var o = []; for (var i = 0; i < w; i++) { var v = row[c - 1 + i]; o.push(v == null ? '' : v); } return o; });
+}
+// true when the tab has no header yet (the caller then writes one, so the copy is dropped)
+function blank_(sh) {
+  if (!MEMO_.grid) return sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim();
+  var a1 = grid_(sh)[0][0], b = !String(a1 == null ? '' : a1).trim();
+  if (b) MEMO_.grid = MEMO_.grid.filter(function (g) { return g.sh !== sh; });
+  return b;
+}
+function base_() {
+  var v = ver_(), key = 'base_' + v, b = cacheGet_(key);
+  if (b) return b;
+  pmSeed_();
+  MEMO_.grid = [];
+  b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(),
+    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_() };
+  MEMO_.grid = null;
+  cachePut_(key, b, BASE_SECS);
+  return JSON.parse(JSON.stringify(b)); // the same shape as a copy from the cache
 }
 
 /* ===================== log-in ===================== */
@@ -99,8 +154,8 @@ function accessOf_(role, access) {
 
 /* Columns are found by their header, so columns can be moved or added in the sheet. */
 function heads_(sh) {
-  var w = Math.max(sh.getLastColumn(), 1), m = { _w: w };
-  sh.getRange(1, 1, 1, w).getValues()[0].forEach(function (h, i) { var k = String(h).trim().toLowerCase(); if (k && !m[k]) m[k] = i + 1; });
+  var w = Math.max(MEMO_.grid ? grid_(sh)[0].length : sh.getLastColumn(), 1), m = { _w: w };
+  vals_(sh, 1, 1, 1, w)[0].forEach(function (h, i) { var k = String(h).trim().toLowerCase(); if (k && !m[k]) m[k] = i + 1; });
   return m;
 }
 // the first header that matches one of the names (a name ending in * matches the start of a header)
@@ -126,7 +181,18 @@ function teamCols_() {
 }
 var normUser_ = function (u) { return String(u || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
 
-function accessRows_() {
+// The Access tab, kept in the script cache under the current version (an edit in the sheet raises it).
+// Anything that writes to a row (passwords, last log-in) reads the tab fresh, so a moved row is never written wrong.
+function accessRows_(fresh) {
+  if (!fresh && MEMO_.acc) return MEMO_.acc;
+  var key = 'acc_' + ver_(), hit = fresh ? null : cacheGet_(key);
+  if (hit) return (MEMO_.acc = hit);
+  var rows = accessRead_();
+  cachePut_(key, rows, 600);
+  return (MEMO_.acc = rows);
+}
+function accReset_() { delete MEMO_.acc; try { CacheService.getScriptCache().remove('acc_' + ver_()); } catch (e) { /* no cache */ } }
+function accessRead_() {
   var sh = sheet_(T_ACCESS), last = sh.getLastRow(), c = accessCols_();
   if (last < 2) return [];
   var get = function (r, i) { return i ? r[i - 1] : ''; };
@@ -151,6 +217,7 @@ function setPw_(row, pw) {
   var c = accessCols_();
   if (!c.pw) throw new Error('The Access tab has no Password column.');
   sheet_(T_ACCESS).getRange(row, c.pw).setValue('v1$' + salt + '$' + hash_(salt, String(pw)));
+  accReset_();
 }
 
 function hash_(salt, pw) {
@@ -165,7 +232,7 @@ function login_(req) {
   var user = normUser_(req.user != null ? req.user : req.name), pw = String(req.password || '');
   var WRONG = 'User name or password is wrong.';
   if (!user) return { ok: false, error: 'Type your user name.' };
-  var found = accessRows_().filter(function (x) { return x.user === user; });
+  var found = accessRows_(true).filter(function (x) { return x.user === user; });
   if (found.length > 1) return { ok: false, error: 'That user name is on the Access tab more than once. Ask Mark to fix it.' };
   var a = found[0];
   if (!a) return { ok: false, error: WRONG };
@@ -211,6 +278,9 @@ function endSession_(token) {
 }
 
 function changePassword_(me, req) {
+  var a = accessRows_(true).filter(function (x) { return x.user === me.user; })[0];
+  if (!a) return { ok: false, error: 'Please log in again.' };
+  me.row = a.row; me.hash = a.hash;
   if (me.hash && !pwOk_(me.hash, String(req.old || ''))) return { ok: false, error: 'Your current password is wrong.' };
   if (String(req.password || '').length < 4) return { ok: false, error: 'Use at least 4 characters.' };
   setPw_(me.row, req.password);
@@ -219,11 +289,11 @@ function changePassword_(me, req) {
 
 /* ===================== reading ===================== */
 
-function tz_() { return ss_().getSpreadsheetTimeZone(); }
+function tz_() { return MEMO_.tz || (MEMO_.tz = ss_().getSpreadsheetTimeZone()); }
 function key_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-M-d'); }
 function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-function ver_() { return +(PropertiesService.getScriptProperties().getProperty('ver') || 1); }
-function bump_() { var v = ver_() + 1; PropertiesService.getScriptProperties().setProperty('ver', String(v)); return v; }
+function ver_() { return MEMO_.ver || (MEMO_.ver = +(PropertiesService.getScriptProperties().getProperty('ver') || 1)); }
+function bump_() { delete MEMO_.ver; var v = ver_() + 1; PropertiesService.getScriptProperties().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
 
 function slotIds_() {
   var ids = [];
@@ -234,9 +304,9 @@ function slotIds_() {
 function readAll_() {
   var team = {}, limits = {}, away = {};
   ROLES.forEach(function (r) { team[r.id] = []; });
-  var ts = sheet_(T_TEAM), tl = ts.getLastRow(), tc = teamCols_();
+  var ts = sheet_(T_TEAM), tl = lastRow_(ts), tc = teamCols_();
   var at = function (r, i) { return i ? r[i - 1] : ''; };
-  if (tl > 1 && tc.name) ts.getRange(2, 1, tl - 1, tc.w).getValues().forEach(function (r) {
+  if (tl > 1 && tc.name) vals_(ts, 2, 1, tl - 1, tc.w).forEach(function (r) {
     var name = String(at(r, tc.name)).trim(); if (!name) return;
     ROLES.forEach(function (role) { if (at(r, tc.roles[role.id]) === true) team[role.id].push(name); });
     var m = +at(r, tc.maxM) || 0, y = +at(r, tc.maxY) || 0;
@@ -245,9 +315,9 @@ function readAll_() {
   });
 
   var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } }, church = { name: '', time: '' };
-  var rs = sheet_(T_RULES), rlast = rs.getLastRow();
+  var rs = sheet_(T_RULES), rlast = lastRow_(rs);
   if (rlast > 1) {
-    rs.getRange(2, 1, rlast - 1, 2).getValues().forEach(function (r) {
+    vals_(rs, 2, 1, rlast - 1, 2).forEach(function (r) {
       var label = String(r[0]).trim().toLowerCase(), v = r[1];
       if (!label) return;
       if (label.indexOf(CHURCH_NAME.toLowerCase()) === 0) church.name = String(v || '').trim();
@@ -257,14 +327,14 @@ function readAll_() {
       else if (label.indexOf('also leads rehearsal') === 0) rules.rl.first = String(v || '').trim();
       else ROLES.forEach(function (role) { if (label === (role.team + ', most a month').toLowerCase() && +v) rules.roleLim[role.id] = +v; });
     });
-    rules.rulesTxt = rs.getRange(2, 4, rlast - 1, 2).getValues()
+    rules.rulesTxt = vals_(rs, 2, 4, rlast - 1, 2)
       .filter(function (r) { return String(r[0]).trim() && String(r[1]).trim(); })
       .map(function (r) { return String(r[0]).trim() + ' and ' + String(r[1]).trim(); }).join('\n');
   }
 
   var sched = {}, pins = {}, slots = slotIds_();
-  var ss = sheet_(T_SCHED), sl = ss.getLastRow();
-  if (sl > 1) ss.getRange(2, 1, sl - 1, slots.length + 3).getValues().forEach(function (r) {
+  var ss = sheet_(T_SCHED), sl = lastRow_(ss);
+  if (sl > 1) vals_(ss, 2, 1, sl - 1, slots.length + 3).forEach(function (r) {
     if (!(r[0] instanceof Date)) return;
     var k = key_(r[0]), day = {};
     ROLES.forEach(function (role) { day[role.id] = []; });
@@ -277,8 +347,8 @@ function readAll_() {
   });
 
   var outs = {}, why = {};
-  var os = sheet_(T_OUT), ol = os.getLastRow();
-  if (ol > 1) os.getRange(2, 1, ol - 1, 3).getValues().forEach(function (r) {
+  var os = sheet_(T_OUT), ol = lastRow_(os);
+  if (ol > 1) vals_(os, 2, 1, ol - 1, 3).forEach(function (r) {
     if (!(r[0] instanceof Date) || !String(r[1]).trim()) return;
     var k = key_(r[0]), n = String(r[1]).trim();
     (outs[k] = outs[k] || []).push(n);
@@ -288,12 +358,12 @@ function readAll_() {
 }
 
 function loadFor_(me) {
-  var d = readAll_();
-  d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access, tabs: me.tabs };
-  d.pm = pmFor_(me);
-  if (canFin_(me)) d.fin = finRead_();
-  d.surveys = surveysFor_(me);
-  d.cal = calFor_(me);
+  var b = base_(), d = b.all;
+  d.ok = true; d.ver = b.ver; d.me = { name: me.name, access: me.access, tabs: me.tabs };
+  d.pm = pmFor_(me, b);
+  if (canFin_(me)) d.fin = b.fin;
+  d.surveys = surveysFor_(me, b);
+  d.cal = calFor_(me, b);
   // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
   if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
@@ -494,6 +564,7 @@ function saveFile_(me, req) {
 
 // Daily backup of everything into Backups (set up by setupSheet).
 function dailyBackup() {
+  try { ensureTriggers_(); } catch (e) { /* the backup still runs */ }
   var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
   d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_();
   d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
@@ -567,6 +638,7 @@ function ensureTabsCol_() {
   sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList(['Schedules', 'Survey', 'Finance', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
     .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance (separate with commas).').build());
+  accReset_();
 }
 
 /* ===================== Wednesday prayer meeting ===================== */
@@ -577,7 +649,7 @@ function canPM_(me) { return me.access === 'super' || (me.tabs || []).indexOf('s
 function pmSheet_() {
   var ss = ss_(), sh = ss.getSheetByName(T_PMS);
   if (!sh) sh = ss.insertSheet(T_PMS);
-  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) pmHeader_(sh, PM_DEFAULT_N);
+  if (blank_(sh)) pmHeader_(sh, PM_DEFAULT_N);
   return sh;
 }
 function pmHeader_(sh, n) {
@@ -598,8 +670,8 @@ function pmCols_(sh) {
   return c;
 }
 function pmRead_() {
-  var sh = pmSheet_(), c = pmCols_(sh), last = sh.getLastRow(), days = {};
-  if (last >= 2 && c.date) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) {
+  var sh = pmSheet_(), c = pmCols_(sh), last = lastRow_(sh), days = {};
+  if (last >= 2 && c.date) vals_(sh, 2, 1, last - 1, c.w).forEach(function (r) {
     var d = r[c.date - 1]; if (!(d instanceof Date)) return;
     var g = function (i) { return i ? String(r[i - 1] == null ? '' : r[i - 1]).trim() : ''; };
     days[key_(d)] = { note: g(c.note), speaker: g(c.speaker), focus: g(c.focus), song: g(c.song), leaders: c.leaders.map(g) };
@@ -612,8 +684,8 @@ var PM_ALIAS = { 'chacha': 'Chacha', 'cha cha': 'Chacha', 'emmie': 'Emme', 'neng
   'anthony': 'Mark Anthony', 'nay tita': 'Tita', 'mel': 'Melcris', 'mec': 'Melcah' };
 function pmLists_() {
   var sh = ss_().getSheetByName(T_PM), out = { focus: [], song: [], leaders: [], speaker: [] };
-  if (!sh || sh.getLastRow() < 2) return out;
-  var m = heads_(sh), v = sh.getRange(2, 1, sh.getLastRow() - 1, m._w).getValues();
+  if (!sh || lastRow_(sh) < 2) return out;
+  var m = heads_(sh), v = vals_(sh, 2, 1, lastRow_(sh) - 1, m._w);
   var cols = { focus: col_(m, ['prayer focus', 'focus']), song: col_(m, ['song leader*']), leaders: col_(m, ['prayer leader*']), speaker: col_(m, ['pm speaker*', 'speaker*']) };
   Object.keys(cols).forEach(function (k) {
     if (!cols[k]) return;
@@ -625,10 +697,10 @@ function pmLists_() {
   });
   return out;
 }
-function pmFor_(me) {
-  pmSeed_();
-  var pm = pmRead_();
-  if (canPM_(me)) { pm.edit = true; pm.lists = pmLists_(); return pm; }
+function pmFor_(me, b) {
+  if (!b) pmSeed_();
+  var pm = b ? b.pm : pmRead_();
+  if (canPM_(me)) { pm.edit = true; pm.lists = b ? b.pmLists : pmLists_(); return pm; }
   // everyone else: only the meetings they have a part in, with only their own name
   var mine = {};
   Object.keys(pm.days).forEach(function (k) {
@@ -713,7 +785,7 @@ function canFin_(me) { return me.access === 'super' || (me.tabs || []).indexOf('
 function finSheet_() {
   var ss = ss_(), sh = ss.getSheetByName(T_FIN);
   if (!sh) sh = ss.insertSheet(T_FIN);
-  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) {
+  if (blank_(sh)) {
     sh.getRange(1, 1, 1, FIN_HEAD.length).setValues([FIN_HEAD]); header_(sh, FIN_HEAD.length);
     sh.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy'); sh.getRange('E2:E').setNumberFormat('#,##0.00');
     sh.getRange('G2:G').setNumberFormat('mmm d, yyyy h:mm am/pm');
@@ -738,8 +810,8 @@ function finCols_(sh) {
     amt: col_(m, ['amount*']), by: col_(m, ['added by']), on: col_(m, ['changed on']), id: col_(m, ['id']) };
 }
 function finRead_() {
-  var sh = finSheet_(), c = finCols_(sh), last = sh.getLastRow(), rows = [];
-  if (last >= 2) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r, i) {
+  var sh = finSheet_(), c = finCols_(sh), last = lastRow_(sh), rows = [];
+  if (last >= 2) vals_(sh, 2, 1, last - 1, c.w).forEach(function (r, i) {
     var d = r[c.date - 1]; if (!(d instanceof Date) && String(d).trim()) d = new Date(d);
     if (!(d instanceof Date) || isNaN(d)) return;
     var g = function (x) { return x ? r[x - 1] : ''; }, amt = Number(String(g(c.amt)).replace(/[^0-9.\-]/g, '')) || 0;
@@ -747,7 +819,7 @@ function finRead_() {
     rows.push({ id: String(g(c.id) || ('row' + (i + 2))), k: key_(d), type: type, cat: String(g(c.cat)).trim(), desc: String(g(c.desc)).trim(), amt: Math.abs(amt) });
   });
   var cs = finCatSheet_(), cats = { income: [], expense: [] };
-  if (cs.getLastRow() >= 2) cs.getRange(2, 1, cs.getLastRow() - 1, 2).getValues().forEach(function (r) {
+  if (lastRow_(cs) >= 2) vals_(cs, 2, 1, lastRow_(cs) - 1, 2).forEach(function (r) {
     if (String(r[0]).trim()) cats.income.push(String(r[0]).trim());
     if (String(r[1]).trim()) cats.expense.push(String(r[1]).trim());
   });
@@ -805,7 +877,7 @@ function canSurvey_(me) { return me.access === 'super' || (me.tabs || []).indexO
 function survSheet_(name, head, hide) {
   var ss = ss_(), sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
-  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) {
+  if (blank_(sh)) {
     sh.getRange(1, 1, 1, head.length).setValues([head]); header_(sh, head.length);
     sh.setColumnWidth(1, 240); hide.forEach(function (c) { sh.hideColumns(c); });
   }
@@ -814,15 +886,19 @@ function survSheet_(name, head, hide) {
 var defSheet_ = function () { return survSheet_(T_SURVDEF, SURV_DEF_HEAD, [8, 9]); };
 var ansSheet_ = function () { var sh = survSheet_(T_SURV, SURV_HEAD, [6, 7, 8]); return sh; };
 function survKey_(id, user) {
-  var pr = PropertiesService.getScriptProperties(), salt = pr.getProperty('surveySalt');
-  if (!salt) { salt = Utilities.getUuid(); pr.setProperty('surveySalt', salt); }
+  var salt = MEMO_.salt;
+  if (!salt) {
+    var pr = PropertiesService.getScriptProperties(); salt = pr.getProperty('surveySalt');
+    if (!salt) { salt = Utilities.getUuid(); pr.setProperty('surveySalt', salt); }
+    MEMO_.salt = salt;
+  }
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + id + '|' + user, Utilities.Charset.UTF_8)).slice(0, 24);
 }
 function survDefs_() {
-  var sh = defSheet_(), m = heads_(sh), last = sh.getLastRow(), out = [];
+  var sh = defSheet_(), m = heads_(sh), last = lastRow_(sh), out = [];
   var c = { title: col_(m, ['survey']), desc: col_(m, ['description']), status: col_(m, ['status']), anon: col_(m, ['anonymous']), closes: col_(m, ['closes on']),
     by: col_(m, ['made by']), on: col_(m, ['made on']), qs: col_(m, ['questions*']), id: col_(m, ['id']) };
-  if (last >= 2) sh.getRange(2, 1, last - 1, m._w).getValues().forEach(function (r, i) {
+  if (last >= 2) vals_(sh, 2, 1, last - 1, m._w).forEach(function (r, i) {
     var g = function (x) { return x ? r[x - 1] : ''; }, id = String(g(c.id)).trim(); if (!id) return;
     var qs = []; try { qs = JSON.parse(String(g(c.qs)) || '[]'); } catch (e) { qs = []; }
     var cl = g(c.closes);
@@ -832,16 +908,16 @@ function survDefs_() {
   return { list: out, cols: c, sh: sh };
 }
 function survAnswers_() {
-  var sh = ansSheet_(), last = sh.getLastRow(), rows = [];
-  if (last >= 2) sh.getRange(2, 1, last - 1, SURV_HEAD.length).getValues().forEach(function (r) {
+  var sh = ansSheet_(), last = lastRow_(sh), rows = [];
+  if (last >= 2) vals_(sh, 2, 1, last - 1, SURV_HEAD.length).forEach(function (r) {
     rows.push({ on: r[1] instanceof Date ? r[1].toISOString() : String(r[1]), name: String(r[2]), q: String(r[3]), a: String(r[4]), sid: String(r[5]), rid: String(r[6]), key: String(r[7]) });
   });
   return rows;
 }
 // open = not closed, and the close date (if any) not passed
 function survOpen_(s) { if (!s.open) return false; if (!s.closes) return true; var t = new Date(); t.setHours(0, 0, 0, 0); return dateOf_(s.closes) >= t; }
-function surveysFor_(me) {
-  var defs = survDefs_().list, ans = survAnswers_(), done = {};
+function surveysFor_(me, b) {
+  var defs = b ? b.survDefs : survDefs_().list, ans = b ? b.survAns : survAnswers_(), done = {};
   ans.forEach(function (a) { done[a.sid + '|' + a.key] = 1; });
   var mine = function (s) { return !!done[s.id + '|' + survKey_(s.id, me.user)]; };
   var out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(function (s) {
@@ -941,8 +1017,8 @@ function calCols_(sh) {
     until: col_(m, ['repeat until']), by: col_(m, ['added by']), id: col_(m, ['id']) };
 }
 function calRead_() {
-  var sh = calSheet_(), c = calCols_(sh), last = sh.getLastRow(), out = [];
-  if (last >= 2 && c.date) sh.getRange(2, 1, last - 1, c.m._w).getValues().forEach(function (r, i) {
+  var sh = calSheet_(), c = calCols_(sh), last = lastRow_(sh), out = [];
+  if (last >= 2 && c.date) vals_(sh, 2, 1, last - 1, c.m._w).forEach(function (r, i) {
     var g = function (x) { return x ? r[x - 1] : ''; }, d = g(c.date);
     if (!(d instanceof Date) && /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(d))) d = dateOf_(d);
     if (!(d instanceof Date) || !String(g(c.t)).trim()) return;
@@ -954,9 +1030,9 @@ function calRead_() {
   return out;
 }
 function linksRead_() {
-  var sh = linkSheet_(), m = heads_(sh), last = sh.getLastRow(), out = [];
+  var sh = linkSheet_(), m = heads_(sh), last = lastRow_(sh), out = [];
   var cn = col_(m, ['name']), cl = col_(m, ['link', 'url']), cb = col_(m, ['added by']), ci = col_(m, ['id']);
-  if (last >= 2 && cl) sh.getRange(2, 1, last - 1, m._w).getValues().forEach(function (r, i) {
+  if (last >= 2 && cl) vals_(sh, 2, 1, last - 1, m._w).forEach(function (r, i) {
     var url = String(r[cl - 1] || '').trim(); if (!url) return;
     out.push({ row: i + 2, id: String(ci ? r[ci - 1] : '').trim() || 'L' + (i + 2), name: String(cn ? r[cn - 1] : '').trim() || 'Calendar', url: url, by: cb ? String(r[cb - 1]) : '' });
   });
@@ -986,15 +1062,23 @@ function feed_(L, fresh) {
   }
   return out;
 }
-function calFor_(me) {
-  var can = isFull_(me.access), pm = pmRead_().days, links = linksRead_();
+function calFor_(me, b) {
+  var can = isFull_(me.access), pm = b ? b.pm.days : pmRead_().days, links = b ? b.links : linksRead_();
+  // linked calendars come from their own cache, all in one call; the timer below keeps them fresh
+  var keys = links.map(function (L) { return linkKey_(icsUrl_(L.url)); }), hits = {};
+  if (keys.length) try { hits = CacheService.getScriptCache().getAll(keys); } catch (e) { hits = {}; }
   return {
     can: can,
-    events: calRead_().map(function (e) { delete e.row; return e; }),
+    events: b ? b.cal : calRead_().map(function (e) { delete e.row; return e; }),
     pm: Object.keys(pm).map(function (k) { return { k: k, note: pm[k].note }; }),
-    feeds: links.map(function (L) { var f = feed_(L, false), o = { id: L.id, name: L.name, ev: f.ev, err: f.err || '' }; if (can) { o.url = L.url; o.by = L.by; } return o; })
+    feeds: links.map(function (L, i) {
+      var f = null; try { f = hits[keys[i]] ? JSON.parse(hits[keys[i]]) : null; } catch (e) { f = null; }
+      if (!f) f = feed_(L, false);
+      var o = { id: L.id, name: L.name, ev: f.ev, err: f.err || '' }; if (can) { o.url = L.url; o.by = L.by; } return o; })
   };
 }
+// every 30 minutes (a timer made by finishSetup): fetch each linked calendar again, so no one waits for it
+function refreshFeeds() { linksRead_().forEach(function (L) { feed_(L, true); }); }
 
 /* ---------- reading iCal (.ics) ---------- */
 function icsText_(s) { return String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim(); }
@@ -1149,7 +1233,26 @@ function writeCal_(me, op, info) {
   return [];
 }
 // Run this once from the editor (select it, then ▶ Run) so Google asks you to allow reading calendar links.
-function allowCalendarLinks() { UrlFetchApp.fetch('https://calendar.google.com', { muteHttpExceptions: true }); }
+function allowCalendarLinks() { finishSetup(); }
+// Run once from the Apps Script editor after pasting a new Code.gs: allows calendar links and adds the timers.
+function finishSetup() {
+  UrlFetchApp.fetch('https://calendar.google.com', { muteHttpExceptions: true });
+  ensureTriggers_();
+  say_('Done. Calendar links are allowed, and the timers that keep the app fast are on.');
+}
+// the timers the app needs; adds any that are missing and leaves the rest alone
+function ensureTriggers_() {
+  var ss = ss_(), have = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = true; });
+  if (!have.onSheetEdit) ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(ss).onEdit().create();
+  if (!have.onSheetChange) ScriptApp.newTrigger('onSheetChange').forSpreadsheet(ss).onChange().create();
+  if (!have.dailyBackup) ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(2).create();
+  if (!have.refreshFeeds) ScriptApp.newTrigger('refreshFeeds').timeBased().everyMinutes(30).create();
+}
+// rows or tabs added, removed or moved in the sheet are not "edits": they also tell the app something changed
+function onSheetChange(e) {
+  try { if (!e || e.changeType !== 'EDIT') bump_(); } catch (err) { /* never block a change */ }
+}
 function fmtHm_(hm) { var p = hm.split(':').map(Number), h = p[0] % 12 || 12; return h + ':' + (p[1] < 10 ? '0' : '') + p[1] + (p[0] < 12 ? ' AM' : ' PM'); }
 
 /* ===================== one-time setup ===================== */
@@ -1162,7 +1265,9 @@ function onOpen() {
 }
 
 function sheet_(name) {
-  var sh = ss_().getSheetByName(name);
+  var memo = MEMO_.sheets = MEMO_.sheets || {};
+  if (memo[name]) return memo[name];
+  var sh = memo[name] = ss_().getSheetByName(name);
   if (!sh) throw new Error('The "' + name + '" tab is missing. Run BHBCapp > Set up the sheet.');
   return sh;
 }
@@ -1274,8 +1379,7 @@ function setupSheet() {
 
   // triggers: edits in the sheet, daily backup
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(ss).onEdit().create();
-  ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(2).create();
+  ensureTriggers_();
   subfolder_('meetings'); subfolder_('lineups'); subfolder_('backups');
   PropertiesService.getScriptProperties().setProperty('ver', '1');
   ss.setActiveSheet(st);

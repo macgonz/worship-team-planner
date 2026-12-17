@@ -171,6 +171,8 @@ vendor/             bundled libraries, so the site works without other CDNs
 
 The app's font is Figtree (SIL Open Font License), in `vendor/fonts/`, so it also works offline. Outfit (used only in exported pictures and PDFs) and Noto Music load from Google Fonts.
 
+The app's files are kept on each phone by `sw.js`: every open uses the kept copy straight away and fetches the newest files in the background. A release changes `CACHE` in `sw.js`, so phones install it and reload once.
+
 ## Changing the roles
 
 The roles and how many people each needs are at the top of `js/schedule.js`:

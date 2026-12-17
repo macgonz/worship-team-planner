@@ -54,6 +54,17 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 - **Backups**: a JSON copy of everything goes into the Backups folder every night.
 - **When the script is updated**: paste the new Code.gs, save, then **Deploy → Manage deployments → ✎ (Edit) → Version: New version → Deploy**. The URL stays the same.
 
+## Keeping the app fast
+
+The script keeps a copy of the app's data in Google's cache, so opening the app doesn't read the sheet each time. Any change (in the app, or typed into the sheet, including adding or deleting rows) makes the next opening read the sheet again, once, and keep a fresh copy.
+
+Run **finishSetup** once after pasting a new Code.gs: in the Apps Script editor, pick **finishSetup** in the function list at the top, press **▶ Run**, and allow it if asked (**Review permissions** → your account → **Advanced** → **Go to BHBCapp** → **Allow**). It allows calendar links and turns on four timers (see **Triggers**, the clock icon on the left):
+- **onSheetEdit** and **onSheetChange**: tell the app when someone edits the sheet, or adds or deletes rows;
+- **dailyBackup**: the nightly backup;
+- **refreshFeeds**: re-reads linked calendars every 30 minutes.
+
+Running it again is safe: it only adds timers that are missing. To see how long requests take, open **Executions** (the list icon on the left).
+
 ## Who can do what
 
 | | Sunday and Month | My Sundays | Can't make it | Change line-ups | Team and Rules | Meetings | Settings |
@@ -92,8 +103,8 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 
 - Everyone sees the Calendar in the app: every Sunday (service time from Settings), the dates on the **Prayer Meeting Schedule** tab, church events, and linked calendars. Full Access admins and the Super User change it.
 - **Calendar** tab: one row per church event: Date, End date (for events over several days), Start time, End time (empty for all-day events), Event, Place, Notes, Repeats (*Weekly*, *Every 2 weeks*, *Monthly*, *Monthly (same weekday)* or *Yearly*), Repeat until, Added by, and a hidden ID. You can type rows by hand too (Date and Event are enough).
-- **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script reads each link about once an hour. Linked events are not copied into the sheet; importing an .ics file in the app copies its events for the next 12 months onto the Calendar tab.
-- Reading links needs the script's permission to "connect to an external service". To allow it once: in the Apps Script editor, pick **allowCalendarLinks** in the function list at the top, press **▶ Run**, and allow it (**Review permissions** → your account → **Advanced** → **Go to BHBCapp** → **Allow**). Then deploy the new version. Until then, linked calendars show an error and everything else works.
+- **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script re-reads each link every 30 minutes in the background, so opening the app never waits for a linked calendar. Linked events are not copied into the sheet; importing an .ics file in the app copies its events for the next 12 months onto the Calendar tab.
+- Reading links needs the script's permission to "connect to an external service". Running **finishSetup** once allows it (see *Keeping the app fast* below). Until then, linked calendars show an error and everything else works.
 
 ## Finance (the Finance tab)
 
