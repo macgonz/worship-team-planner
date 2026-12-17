@@ -20,6 +20,23 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div class="login" id="login" hidden>
+  <form class="lgbox" id="lgForm" autocomplete="on">
+    <img src="img/logo-mark.png" alt="" width="84" height="84">
+    <p class="kicker">Beacon of Hope Baptist Church</p>
+    <h1>BHBCapp</h1>
+    <p class="sub">Log in to see your Sundays.</p>
+    <label for="lgName">Your name</label>
+    <select id="lgName" autocomplete="username"><option value="">Loading names…</option></select>
+    <label for="lgPw">Password</label>
+    <input id="lgPw" type="password" autocomplete="current-password">
+    <div id="lgNew" hidden><label for="lgPw2">Type the password again</label><input id="lgPw2" type="password" autocomplete="new-password"></div>
+    <button class="pri" id="lgGo" type="submit">Log in</button>
+    <p class="lgmsg" id="lgMsg" role="alert"></p>
+    <button type="button" id="lgRetry" hidden>Try again</button>
+    <p class="hint">First time? Choose your name and you’ll make your own password. Forgot it? Ask Mark to reset it.</p>
+  </form>
+</div>
 <header class="band app">
   <svg class="beams" aria-hidden="true" viewBox="0 0 1200 200" preserveAspectRatio="xMinYMin slice"><path d="M60 46 1200 -120 1200 70Z"/><path d="M60 46 1200 150 1200 330Z" opacity=".6"/></svg>
   <div class="wrap">
@@ -34,6 +51,7 @@
       </div>
     </div>
     <nav class="tabs" aria-label="Main">
+      <a href="#me" id="t-me" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Me</span></a>
       <a href="#sunday" id="t-sunday"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Sunday</span></a>
       <a href="#month" id="t-month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span>Month</span></a>
       <a href="#team" id="t-team"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>Team</span></a>
@@ -44,6 +62,15 @@
 
 <main class="band">
 <div class="wrap">
+<p class="syncstat" id="syncStat" role="status" hidden></p>
+
+<section id="p-me" class="view" hidden>
+  <div class="vhead"><div><h2 id="meHi">My Sundays</h2><p class="sub" id="meSub"></p></div></div>
+  <div class="seg" role="group" aria-label="View">
+    <button id="meWeek" aria-pressed="true">This week</button><button id="meMonth" aria-pressed="false">This month</button>
+  </div>
+  <div id="meBody"></div>
+</section>
 
 <section id="p-sunday" class="view" hidden>
   <div class="banner" id="sampleBanner" hidden>
@@ -66,18 +93,18 @@
   <div class="acts">
     <button class="dark" id="shareSun"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share to group chat</button>
     <button id="wsum">Week preview</button>
-    <button id="dsave"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save to Drive</button>
+    <button id="dsave" data-need="full"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save to Drive</button>
     <details class="menu" id="sunMore"><summary>More</summary>
       <div class="list">
-        <button id="auto">Refill this Sunday<small>Fills open slots with whoever served least. Changes you made by hand stay.</small></button>
-        <button id="clear">Clear this Sunday<small>Empties every slot. You can undo.</small></button>
-        <button id="dopen">Open latest from Drive<small>Loads the newest save from your Drive folder</small></button>
+        <button id="auto" data-need="full">Refill this Sunday<small>Fills open slots with whoever served least. Changes you made by hand stay.</small></button>
+        <button id="clear" data-need="full">Clear this Sunday<small>Empties every slot. You can undo.</small></button>
+        <button id="dopen" data-need="local">Open latest from Drive<small>Loads the newest save from your Drive folder</small></button>
       </div>
     </details>
   </div>
   <p class="sub dmsg" id="dmsg" role="status"></p>
   <div class="outrow" id="outrow" hidden></div>
-  <p class="hint tapnote">Tap a name to replace someone.</p>
+  <p class="hint tapnote" id="tapnote">Tap a name to replace someone.</p>
   <div id="lineup"></div>
 </section>
 
@@ -87,12 +114,12 @@
     <div class="mnav"><button class="arr2" id="mPrev" aria-label="Previous month">‹</button><select id="monthSel" aria-label="Month"></select><button class="arr2" id="mNext" aria-label="Next month">›</button></div>
   </div>
   <div class="seg" role="group" aria-label="View">
-    <button id="segDays" aria-pressed="true">Sundays</button><button id="segWho" aria-pressed="false">Who serves</button>
+    <button id="segDays" aria-pressed="true">Sundays</button><button id="segWho" aria-pressed="false" data-need="admin">Who serves</button>
   </div>
   <div class="acts">
     <button class="dark" id="msum">Share month</button>
-    <button id="rebuildMonth">Rebuild month</button>
-    <details class="menu" id="smenu"><summary>Whole year</summary>
+    <button id="rebuildMonth" data-need="full">Rebuild month</button>
+    <details class="menu" id="smenu" data-need="full"><summary>Whole year</summary>
       <div class="list">
         <button id="buildYear">Build a whole year<small>Makes every Sunday of a year at once</small></button>
         <button id="s-pdf">PDF of the year<small>One month per page, ready to print</small></button>
@@ -112,8 +139,8 @@
 
 <section id="p-team" class="view" hidden>
   <div class="vhead">
-    <div><h2>Team <span class="count" id="tCount"></span></h2><p class="sub">Tap a person to change their roles, limits, away dates, and who they’re kept apart from.</p></div>
-    <button class="pri" id="addPeople">+ Add people</button>
+    <div><h2>Team <span class="count" id="tCount"></span></h2><p class="sub" id="tSub">Tap a person to change their roles, limits, away dates, and who they’re kept apart from.</p></div>
+    <button class="pri" id="addPeople" data-need="full">+ Add people</button>
   </div>
   <input type="search" id="tSearch" class="search" placeholder="Search names" aria-label="Search names">
   <div class="chips" id="tFilter" role="group" aria-label="Show a role"></div>
@@ -134,8 +161,8 @@
     <p class="hint">On a Sunday this person serves on the Worship Team, they lead rehearsal. Every other Sunday, the pianist does. If neither applies, someone from the Rehearsal leader list is picked. Picking a rehearsal leader by hand on the Sunday tab always wins.</p>
   </div>
 
-  <h3 class="sech">Team file</h3>
-  <div class="card pad">
+  <h3 class="sech" data-need="full">Team file</h3>
+  <div class="card pad" data-need="full">
     <p class="sub">The team, limits, away dates and keep-apart rules in one Excel file. Use it as a backup, to edit names in Excel, or to move your team to another device.</p>
     <div class="btns" style="margin-top:12px">
       <button id="tx-out">Export team to Excel</button>
@@ -144,7 +171,8 @@
       <button id="emptyTeam" class="ghostwarn">Start with an empty team</button>
     </div>
   </div>
-  <p class="note">Your team and schedule are saved in this browser. Use Save to Drive on the Sunday tab to keep a copy and open it on another device.</p>
+  <p class="note" data-need="local">Your team and schedule are saved in this browser. Use Save to Drive on the Sunday tab to keep a copy and open it on another device.</p>
+  <p class="note" data-need="online" id="teamNote">The team comes from the Team tab of the spreadsheet. Changes here are saved there too.</p>
 </section>
 
 <section id="p-meetings" hidden>
@@ -222,6 +250,9 @@
         <div class="xo"><svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><rect x="9" y="3" width="20" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="10" width="20" height="27" rx="3" fill="var(--card)" stroke="currentColor" stroke-width="2"/></svg>
           <div><b>Paste into a Sheet</b><span>Copies the action items. Click a cell in your Sheet and paste.</span></div>
           <button id="m-copy">Copy rows</button></div>
+        <div class="xo" data-need="online"><svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M3 30 11 16h12l8 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 16 17 6l6 10M3 30h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <div><b>Church Drive folder</b><span>Saves the PDF into the Meetings folder, and the summary into the spreadsheet.</span></div>
+          <button class="pri" id="m-drive">Save to Drive</button></div>
       </div>
       <p class="hint status" id="xmsg" role="status"></p>
     </div>
@@ -246,6 +277,7 @@
     </div>
     <div class="sfoot">
       <button id="pcopy">Copy for group chat</button>
+      <button id="pdrive" data-need="admin online">Save PDF to Drive</button>
       <button class="dark" id="ppdf">Save as PDF</button>
       <button id="pxlsx">Excel / Sheets file</button>
       <button class="pri" id="pclose">Close</button>
@@ -262,6 +294,7 @@
     <div class="sfoot">
       <button id="wcopy">Copy for group chat</button>
       <button id="wprint">Print</button>
+      <button id="wdrive" data-need="admin online">Save to Drive</button>
       <button id="wjpg">Save as JPG</button>
       <button class="dark" id="wpdf">Save as A4 PDF</button>
       <button class="pri" id="wclose">Close</button>
@@ -335,7 +368,23 @@
       </div>
     </div>
 
-    <div class="fset">
+    <div class="fset" data-need="online">
+      <h3>Your account</h3>
+      <p class="sub" id="setWho"></p>
+      <div class="frow"><div><label for="setPwOld">Current password</label><input id="setPwOld" type="password" autocomplete="current-password"></div>
+        <div><label for="setPwNew">New password</label><input id="setPwNew" type="password" autocomplete="new-password"></div></div>
+      <div class="btns"><button id="setPwGo">Change password</button><button class="ghostwarn" id="logout">Log out</button></div>
+      <p class="hint" id="setPwMsg" role="status"></p>
+    </div>
+
+    <div class="fset" data-need="full">
+      <h3>Spreadsheet connection</h3>
+      <p class="hint">The address of the BHBCapp web app from Apps Script (Deploy, Manage deployments). With an address, everyone logs in and the spreadsheet is the data. Leave it empty to use the app on its own, saved in this browser.</p>
+      <label for="setApi">Web app address</label>
+      <input id="setApi" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+
+    <div class="fset" data-need="admin">
       <h3>Meeting summaries by Claude</h3>
       <p class="hint">Paste a Claude API key from console.anthropic.com to get full summaries. Without one, the page makes a quick summary on its own. Each summary is a small paid API call on your account.</p>
       <label for="setKey">Claude API key</label>
@@ -344,7 +393,7 @@
       <p class="hint">Only use this on your own device. Anyone who uses this browser could use the key. If you don't tick the box, the key is forgotten when you close the tab.</p>
     </div>
 
-    <div class="fset">
+    <div class="fset" data-need="local">
       <h3>Google Sheets and Drive</h3>
       <p class="hint">To save straight into Google Sheets or Google Drive, paste the OAuth client ID you made in Google Cloud. The README explains the setup. Without it, use the Excel / Sheets file or Copy.</p>
       <label for="setGid">Google OAuth client ID</label>
@@ -354,7 +403,7 @@
       <p class="hint">Save to Google Drive puts a file here, and Open latest loads the newest file from here. Paste the folder's link from your browser.</p>
     </div>
 
-    <div class="fset">
+    <div class="fset" data-need="local">
       <h3>Backup</h3>
       <p class="hint">Download everything (team, limits, schedule, meetings, settings except the API key) to move it to another device, or restore a backup.</p>
       <div class="btns"><button id="backup">Download backup</button><label class="check" style="margin:0"><span style="display:none">Restore</span></label><button id="restoreBtn">Restore from backup</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
@@ -364,9 +413,22 @@
     <div class="sfoot"><button class="pri" id="setSave">Save settings</button><button id="setClose">Close</button></div>
   </div>
 </div>
+<div class="modal bs" id="omodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="oTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <p class="eyebrow" id="oEye"></p>
+    <h2 id="oTitle">Can’t make it?</h2>
+    <p class="sub">The admins will see this and find someone to cover. You stay on the line-up until they do.</p>
+    <label for="oWhy">Reason (optional)</label>
+    <input id="oWhy" autocomplete="off" placeholder="e.g. Out of town">
+    <div class="sfoot"><button id="oCancel">Cancel</button><button class="dark" id="oOk">I can’t make it</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="js/config.js"></script>
 <script src="js/common.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/meeting.js"></script>
 </body>

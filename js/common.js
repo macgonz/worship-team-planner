@@ -22,7 +22,7 @@ function toast(msg) { toastFill(msg); toastTimer = setTimeout(hideToast, 3000); 
 
 /* ---------- settings ---------- */
 const DEFAULT_FOLDER = '1_5UpnJeK9CEfjavur4L5IN2aGLwna8pK';
-const settings = Object.assign({ name: '', time: '9:00 AM', gid: '', folder: DEFAULT_FOLDER }, load(KEYS.settings) || {});
+const settings = Object.assign({ name: '', time: '9:00 AM', gid: '', folder: DEFAULT_FOLDER, api: '' }, load(KEYS.settings) || {});
 /* accepts a Drive folder link or a bare folder ID */
 const folderId = v => { v = (v || '').trim(); const m = v.match(/folders\/([\w-]{10,})/) || v.match(/[?&]id=([\w-]{10,})/); return m ? m[1] : (/^[\w-]{10,}$/.test(v) ? v : ''); };
 const serviceTime = () => settings.time || '9:00 AM';
@@ -311,10 +311,13 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-const VIEWS = ['sunday', 'month', 'team', 'meetings'];
+const VIEWS = ['me', 'sunday', 'month', 'team', 'meetings'];
+// which tabs this person may open (set by the schedule code once we know who is logged in)
+let viewOk = () => true, homeView = () => 'sunday';
+function setViews(ok, home) { viewOk = ok; homeView = home; VIEWS.forEach(id => { $('t-' + id).hidden = !ok(id); }); route(); }
 function route() {
   let h = location.hash.slice(1).split('?')[0];
-  if (h === 'schedule' || !VIEWS.includes(h)) h = 'sunday';
+  if (h === 'schedule' || !VIEWS.includes(h) || !viewOk(h)) h = homeView();
   if (document.body.dataset.view && document.body.dataset.view !== h) scrollTo(0, 0);
   VIEWS.forEach(id => {
     $('p-' + id).hidden = id !== h;
@@ -336,6 +339,7 @@ document.addEventListener('click', e => { if (e.target.classList && e.target.cla
 /* ---------- settings dialog ---------- */
 function fillSettings() {
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
+  $('setApi').value = settings.api || window.BHBC_API || '';
   $('setKey').value = getApiKey();
   let kept = false; try { kept = !!localStorage.getItem(KEYS.apiKey); } catch (e) { kept = false; }
   $('setKeyKeep').checked = kept; $('setMsg').textContent = '';
@@ -345,7 +349,11 @@ $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
   settings.name = $('setName').value.trim(); settings.theme = $('setTheme').value; applyTheme(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
+  const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
+  if (api && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
+  settings.api = api === (window.BHBC_API || '') ? '' : api;
   store(KEYS.settings, settings); setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
+  if (api !== apiWas) { toast('Connecting…'); setTimeout(() => location.reload(), 400); return; }
   applyName(); preloadGoogle();
   document.dispatchEvent(new CustomEvent('settingschange'));
   closeModal('settings'); toast('Settings saved.');

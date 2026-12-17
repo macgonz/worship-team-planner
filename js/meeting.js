@@ -319,6 +319,15 @@ Only include what the transcript supports; never add facts. Write in the same la
   }
   const need = () => { if (!anyChecked()) { $('xmsg').textContent = 'Tick at least one thing to include.'; return false; } return true; };
   $('m-pdf').onclick = e => need() && busy(e.currentTarget, 'Making PDF…', async () => { saveFile(fileBase() + '.pdf', await meetingPdf()); $('xmsg').textContent = 'PDF downloaded.'; }, $('xmsg'));
+  // shared Drive folder (through the spreadsheet's web app): the PDF goes to Meetings, the summary to the Meetings tab
+  $('m-drive').onclick = e => need() && busy(e.currentTarget, 'Saving to Drive…', async () => {
+    const f = await BHBC.saveToDrive('meetings', fileBase() + '.pdf', await meetingPdf());
+    const s = readSummary();
+    const j = await BHBC.call('save', { ops: [{ t: 'meeting', date: cur.date, title: titleOf(cur), kp: s.kp, dec: s.dec, acts: s.acts }] });
+    if (!j.ok) throw new Error(j.error || 'The PDF was saved, but the summary could not be added to the spreadsheet.');
+    const x = $('xmsg'); x.textContent = 'Saved “' + f.name + '” in the Meetings folder, and the summary in the spreadsheet. ';
+    const a = document.createElement('a'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open the PDF'; x.appendChild(a);
+  }, $('xmsg'));
   $('m-xlsx').onclick = e => need() && busy(e.currentTarget, 'Making file…', async () => { saveFile(fileBase() + '.xlsx', await makeWorkbook(meetingTabs())); $('xmsg').textContent = 'Downloaded. In Google Sheets: File, Import, Upload.'; }, $('xmsg'));
   $('m-gsheet').onclick = e => {
     if (!need()) return;

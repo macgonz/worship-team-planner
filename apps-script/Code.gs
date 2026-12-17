@@ -1,0 +1,582 @@
+/**
+ * BHBCapp data source.
+ *
+ * This script lives inside the "BHBC Worship Team" spreadsheet. It is the only thing
+ * that reads or writes the sheet for the app: it checks log-ins, sends each person the
+ * data they may see, saves changes (checking what each person may change), and saves
+ * files into the BHBCapp Drive folder.
+ *
+ * Setup (once): Extensions > Apps Script, paste this file, run setupSheet, then
+ * Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
+ * The README in the apps-script folder walks through it.
+ */
+
+// The Drive folder that holds the app's files. Subfolders are made inside it.
+var ROOT_FOLDER_ID = '1BsQ5yyFwyy6Z0LVPSYQ1vdKiBCvzf6sB';
+var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups' };
+
+// Roles, in the order of the Schedule columns. n = slots per Sunday.
+var ROLES = [
+  { id: 'lead', team: 'Worship leader', one: 'Worship leader', n: 1 },
+  { id: 'guitar', team: 'Guitar', one: 'Guitar', n: 2 },
+  { id: 'bass', team: 'Bass', one: 'Bass', n: 1 },
+  { id: 'piano', team: 'Piano', one: 'Piano', n: 1 },
+  { id: 'cajon', team: 'Cajon', one: 'Cajon', n: 1 },
+  { id: 'singers', team: 'Singer', one: 'Singer', n: 3 },
+  { id: 'rehearsal', team: 'Rehearsal leader', one: 'Rehearsal leader', n: 1 },
+  { id: 'kids', team: 'Kids teacher', one: 'Kids teacher', n: 1 },
+  { id: 'juniors', team: 'Juniors teacher', one: 'Juniors teacher', n: 1 },
+  { id: 'ushers', team: 'Usher', one: 'Usher', n: 2 }
+];
+var WT = ['lead', 'guitar', 'bass', 'piano', 'cajon', 'singers', 'rehearsal'];
+// What each kind of admin may change on the line-up.
+var EDIT = { full: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
+
+var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
+  T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists';
+
+var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
+var SESSION_DAYS = 60;
+
+/* ===================== web app ===================== */
+
+function doGet() {
+  return ContentService.createTextOutput('BHBCapp data source is running.');
+}
+
+function doPost(e) {
+  var out;
+  try {
+    var req = JSON.parse(e.postData.contents || '{}');
+    out = handle_(req);
+  } catch (err) {
+    out = { ok: false, error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function handle_(req) {
+  switch (req.action) {
+    case 'ver': return { ok: true, ver: ver_() };
+    case 'names': return { ok: true, names: accessRows_().map(function (a) { return a.name; }) };
+    case 'login': return login_(req);
+    case 'logout': endSession_(req.token); return { ok: true };
+  }
+  var me = session_(req.token);
+  if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
+  switch (req.action) {
+    case 'load': return loadFor_(me);
+    case 'save': return save_(me, req.ops || []);
+    case 'password': return changePassword_(me, req);
+    case 'file': return saveFile_(me, req);
+  }
+  return { ok: false, error: 'Unknown action.' };
+}
+
+/* ===================== log-in ===================== */
+
+function accessOf_(role, access) {
+  role = String(role || '').trim().toLowerCase();
+  access = String(access || '').trim().toLowerCase();
+  if (role !== 'admin') return 'user';
+  if (access.indexOf('full') === 0) return 'full';
+  if (access.indexOf('worship') === 0) return 'wt';
+  if (access.indexOf('sunday') === 0 || access.indexOf('teach') === 0) return 'ss';
+  if (access.indexOf('usher') === 0) return 'us';
+  return 'user';
+}
+
+function accessRows_() {
+  var sh = sheet_(T_ACCESS), last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 5).getValues().map(function (r, i) {
+    return { row: i + 2, name: String(r[0]).trim(), access: accessOf_(r[1], r[2]), hash: String(r[4] || '') };
+  }).filter(function (a) { return a.name; });
+}
+
+function hash_(salt, pw) {
+  var v = salt + '|' + pw;
+  for (var i = 0; i < 300; i++) {
+    v = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v, Utilities.Charset.UTF_8));
+  }
+  return v;
+}
+
+function login_(req) {
+  var name = String(req.name || '').trim(), pw = String(req.password || '');
+  var a = accessRows_().filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
+  if (!a) return { ok: false, error: 'Name not found. Ask Mark to add you on the Access tab.' };
+  var cache = CacheService.getScriptCache(), fk = 'fail_' + a.name.toLowerCase(), fails = +(cache.get(fk) || 0);
+  if (fails >= 5) return { ok: false, error: 'Too many wrong passwords. Try again in 10 minutes.' };
+  if (!a.hash) {
+    // first log-in: the person makes their password
+    if (!req.create) return { ok: false, needNew: true, name: a.name };
+    if (pw.length < 4) return { ok: false, needNew: true, error: 'Use at least 4 characters.' };
+    var salt = Utilities.getUuid();
+    sheet_(T_ACCESS).getRange(a.row, 5).setValue('v1$' + salt + '$' + hash_(salt, pw));
+  } else {
+    var p = a.hash.split('$');
+    if (p.length !== 3 || hash_(p[1], pw) !== p[2]) {
+      cache.put(fk, String(fails + 1), 600);
+      return { ok: false, error: 'Wrong password.' };
+    }
+  }
+  cache.remove(fk);
+  sheet_(T_ACCESS).getRange(a.row, 4).setValue(new Date());
+  var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
+  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ name: a.name, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  return { ok: true, token: token, name: a.name, access: a.access };
+}
+
+function session_(token) {
+  if (!token) return null;
+  var props = PropertiesService.getScriptProperties(), raw = props.getProperty('s_' + token);
+  if (!raw) return null;
+  var s = JSON.parse(raw);
+  if (s.exp < Date.now()) { props.deleteProperty('s_' + token); return null; }
+  // access is read fresh each time, so a change on the Access tab applies at once
+  var a = accessRows_().filter(function (x) { return x.name === s.name; })[0];
+  if (!a) return null;
+  return { name: a.name, access: a.access, row: a.row, hash: a.hash };
+}
+
+function endSession_(token) {
+  if (token) PropertiesService.getScriptProperties().deleteProperty('s_' + token);
+}
+
+function changePassword_(me, req) {
+  var p = me.hash.split('$');
+  if (p.length === 3 && hash_(p[1], String(req.old || '')) !== p[2]) return { ok: false, error: 'Your current password is wrong.' };
+  if (String(req.password || '').length < 4) return { ok: false, error: 'Use at least 4 characters.' };
+  var salt = Utilities.getUuid();
+  sheet_(T_ACCESS).getRange(me.row, 5).setValue('v1$' + salt + '$' + hash_(salt, String(req.password)));
+  return { ok: true };
+}
+
+/* ===================== reading ===================== */
+
+function tz_() { return SpreadsheetApp.getActive().getSpreadsheetTimeZone(); }
+function key_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-M-d'); }
+function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function ver_() { return +(PropertiesService.getScriptProperties().getProperty('ver') || 1); }
+function bump_() { var v = ver_() + 1; PropertiesService.getScriptProperties().setProperty('ver', String(v)); return v; }
+
+function slotIds_() {
+  var ids = [];
+  ROLES.forEach(function (r) { for (var j = 0; j < r.n; j++) ids.push({ r: r.id, j: j, tag: r.n > 1 ? r.id + (j + 1) : r.id }); });
+  return ids;
+}
+
+function readAll_() {
+  var team = {}, limits = {}, away = {};
+  ROLES.forEach(function (r) { team[r.id] = []; });
+  var ts = sheet_(T_TEAM), tl = ts.getLastRow();
+  if (tl > 1) ts.getRange(2, 1, tl - 1, 15).getValues().forEach(function (r) {
+    var name = String(r[0]).trim(); if (!name) return;
+    ROLES.forEach(function (role, i) { if (r[1 + i] === true) team[role.id].push(name); });
+    var m = +r[11] || 0, y = +r[12] || 0;
+    if (m || y) limits[name] = { m: m || '', y: y || '' };
+    if (String(r[13]).trim()) away[name] = String(r[13]).trim();
+  });
+
+  var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } };
+  var rs = sheet_(T_RULES), rlast = rs.getLastRow();
+  if (rlast > 1) {
+    rs.getRange(2, 1, rlast - 1, 2).getValues().forEach(function (r) {
+      var label = String(r[0]).trim().toLowerCase(), v = r[1];
+      if (!label) return;
+      if (label.indexOf('everyone serves at most') === 0) rules.defM = +v || 0;
+      else if (label.indexOf('pianist leads rehearsal') === 0) rules.rl.piano = v === true || String(v).toLowerCase() === 'true' || String(v).toLowerCase() === 'yes';
+      else if (label.indexOf('also leads rehearsal') === 0) rules.rl.first = String(v || '').trim();
+      else ROLES.forEach(function (role) { if (label === (role.team + ', most a month').toLowerCase() && +v) rules.roleLim[role.id] = +v; });
+    });
+    rules.rulesTxt = rs.getRange(2, 4, rlast - 1, 2).getValues()
+      .filter(function (r) { return String(r[0]).trim() && String(r[1]).trim(); })
+      .map(function (r) { return String(r[0]).trim() + ' and ' + String(r[1]).trim(); }).join('\n');
+  }
+
+  var sched = {}, pins = {}, slots = slotIds_();
+  var ss = sheet_(T_SCHED), sl = ss.getLastRow();
+  if (sl > 1) ss.getRange(2, 1, sl - 1, slots.length + 3).getValues().forEach(function (r) {
+    if (!(r[0] instanceof Date)) return;
+    var k = key_(r[0]), day = {};
+    ROLES.forEach(function (role) { day[role.id] = []; });
+    slots.forEach(function (s, i) { day[s.r][s.j] = String(r[1 + i] || '').trim(); });
+    sched[k] = day;
+    String(r[slots.length + 2] || '').split(',').forEach(function (t) {
+      t = t.trim(); var s = slots.filter(function (x) { return x.tag === t; })[0];
+      if (s) pins[k + '|' + s.r + '|' + s.j] = true;
+    });
+  });
+
+  var outs = {}, why = {};
+  var os = sheet_(T_OUT), ol = os.getLastRow();
+  if (ol > 1) os.getRange(2, 1, ol - 1, 3).getValues().forEach(function (r) {
+    if (!(r[0] instanceof Date) || !String(r[1]).trim()) return;
+    var k = key_(r[0]), n = String(r[1]).trim();
+    (outs[k] = outs[k] || []).push(n);
+    if (String(r[2]).trim()) why[k + '|' + n] = String(r[2]).trim();
+  });
+  return { team: team, limits: limits, away: away, rules: rules, sched: sched, pins: pins, outs: outs, outWhy: why };
+}
+
+function loadFor_(me) {
+  var d = readAll_();
+  d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access };
+  if (me.access === 'user') {
+    // Users see the whole line-up for this month only (the month of the coming Sunday);
+    // other months show only their own turns.
+    var now = new Date(); now.setHours(0, 0, 0, 0);
+    var next = Object.keys(d.sched).map(dateOf_).filter(function (x) { return x >= now; }).sort(function (a, b) { return a - b; })[0] || now;
+    var y = next.getFullYear(), m = next.getMonth();
+    Object.keys(d.sched).forEach(function (k) {
+      var dt = dateOf_(k);
+      if (dt.getFullYear() === y && dt.getMonth() === m) return;
+      var day = d.sched[k];
+      Object.keys(day).forEach(function (r) { day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
+    });
+    Object.keys(d.outs).forEach(function (k) { d.outs[k] = d.outs[k].filter(function (p) { return p === me.name; }); if (!d.outs[k].length) delete d.outs[k]; });
+    d.pins = {}; d.limits = {}; d.away = {}; d.rules.rulesTxt = '';
+    Object.keys(d.outWhy).forEach(function (k) { if (k.split('|')[1] !== me.name) delete d.outWhy[k]; });
+  }
+  return d;
+}
+
+/* ===================== saving ===================== */
+
+function save_(me, ops) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var log = [], rejected = 0, cells = [], outOps = [];
+    ops.forEach(function (op) {
+      if (op.t === 'cell') {
+        var ok = me.access === 'full' || (EDIT[me.access] || []).indexOf(op.r) >= 0;
+        if (ok) cells.push(op); else rejected++;
+      } else if (op.t === 'out') {
+        if (me.access === 'user' && op.name !== me.name) rejected++; else outOps.push(op);
+      } else if (op.t === 'team' || op.t === 'rules') {
+        if (me.access !== 'full') { rejected++; return; }
+        if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
+        else { writeRules_(op); log.push('Updated the rules'); }
+      } else if (op.t === 'meeting') {
+        if (me.access === 'user') { rejected++; return; }
+        sheet_(T_MEET).appendRow([op.date ? dateOf_(op.date) : new Date(), op.title || 'Team meeting', (op.kp || []).join('\n'), (op.dec || []).join('\n'),
+          (op.acts || []).map(function (a) { return a.join(' · '); }).join('\n'), me.name]);
+        log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
+      } else rejected++;
+    });
+    if (cells.length) log = log.concat(writeCells_(cells));
+    outOps.forEach(function (op) { log.push(writeOut_(me, op)); });
+    if (log.length) {
+      var ls = sheet_(T_LOG), now = new Date();
+      var lines = log.length > 12 ? log.slice(0, 10).concat(['…and ' + (log.length - 10) + ' more changes']) : log;
+      ls.insertRowsAfter(1, lines.length);
+      ls.getRange(2, 1, lines.length, 3).setValues(lines.map(function (t) { return [now, me.name, t]; }));
+    }
+    var v = log.length ? bump_() : ver_();
+    return { ok: true, ver: v, rejected: rejected };
+  } finally { lock.releaseLock(); }
+}
+
+function writeCells_(cells) {
+  var sh = sheet_(T_SCHED), slots = slotIds_(), width = slots.length + 3, last = sh.getLastRow();
+  var data = last > 1 ? sh.getRange(2, 1, last - 1, width).getValues() : [];
+  var rowOf = {}, log = [], added = false;
+  data.forEach(function (r, i) { if (r[0] instanceof Date) rowOf[key_(r[0])] = i; });
+  cells.forEach(function (op) {
+    var i = rowOf[op.k];
+    if (i == null) { var nr = [dateOf_(op.k)]; for (var c = 1; c < width; c++) nr.push(''); data.push(nr); i = rowOf[op.k] = data.length - 1; added = true; }
+    var col = 0; slots.forEach(function (s, n) { if (s.r === op.r && s.j === op.j) col = n + 1; });
+    if (!col) return;
+    var was = String(data[i][col] || ''), now = String(op.p || '');
+    data[i][col] = now;
+    var tags = String(data[i][width - 1] || '').split(',').map(function (t) { return t.trim(); }).filter(String), tag = slots[col - 1].tag;
+    tags = tags.filter(function (t) { return t !== tag; }); if (op.hand) tags.push(tag);
+    data[i][width - 1] = tags.join(',');
+    if (was !== now) log.push(Utilities.formatDate(dateOf_(op.k), tz_(), 'EEE MMM d') + ' · ' + label_(op.r, op.j) + ': ' + (was || 'open') + ' → ' + (now || 'open'));
+  });
+  if (added) data.sort(function (a, b) { return a[0] - b[0]; });
+  data.forEach(function (r, i) { r[width - 2] = '=IF(COUNTBLANK(B' + (i + 2) + ':O' + (i + 2) + ')=0,"✓ All set",COUNTBLANK(B' + (i + 2) + ':O' + (i + 2) + ')&" open")'; });
+  if (data.length) sh.getRange(2, 1, data.length, width).setValues(data);
+  if (added) styleSchedule_(sh);
+  return log;
+}
+
+function label_(r, j) {
+  var role = ROLES.filter(function (x) { return x.id === r; })[0];
+  return role ? role.one + (role.n > 1 ? ' ' + (j + 1) : '') : r;
+}
+
+function writeOut_(me, op) {
+  var sh = sheet_(T_OUT), last = sh.getLastRow(), d = dateOf_(op.k), when = Utilities.formatDate(d, tz_(), 'EEE MMM d');
+  var rows = last > 1 ? sh.getRange(2, 1, last - 1, 2).getValues() : [];
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (rows[i][0] instanceof Date && key_(rows[i][0]) === op.k && String(rows[i][1]).trim() === op.name) sh.deleteRow(i + 2);
+  }
+  if (op.on) {
+    sh.appendRow([d, op.name, op.why || '', new Date(), me.name]);
+    return op.name + " can't make it on " + when;
+  }
+  return op.name + ' can make it after all on ' + when;
+}
+
+function writeTeam_(op) {
+  var sh = sheet_(T_TEAM), last = sh.getLastRow();
+  var old = last > 1 ? sh.getRange(2, 1, last - 1, 15).getValues() : [], notes = {}, order = [];
+  old.forEach(function (r) { var n = String(r[0]).trim(); if (n) { notes[n] = r[14]; order.push(n); } });
+  var names = {};
+  ROLES.forEach(function (r) { (op.team[r.id] || []).forEach(function (n) { names[n] = 1; }); });
+  Object.keys(op.limits || {}).concat(Object.keys(op.away || {})).forEach(function (n) { if (names[n] === undefined && order.indexOf(n) >= 0) names[n] = 1; });
+  var list = order.filter(function (n) { return names[n]; }).concat(Object.keys(names).filter(function (n) { return order.indexOf(n) < 0; }).sort());
+  var rows = list.map(function (n) {
+    var l = (op.limits || {})[n] || {};
+    return [n].concat(ROLES.map(function (r) { return (op.team[r.id] || []).indexOf(n) >= 0; }), [l.m || '', l.y || '', (op.away || {})[n] || '', notes[n] || '']);
+  });
+  if (last > 1) sh.getRange(2, 1, last - 1, 15).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, 15).setValues(rows);
+  styleTeam_(sh, Math.max(rows.length + 20, 60));
+}
+
+function writeRules_(op) {
+  var sh = sheet_(T_RULES);
+  var vals = [['Everyone serves at most (Sundays a month, 0 = no limit)', +op.defM || 0],
+    ['Pianist leads rehearsal', !!(op.rl && op.rl.piano)],
+    ['Also leads rehearsal on any Sunday they serve', (op.rl && op.rl.first) || '']];
+  ROLES.forEach(function (r) { vals.push([r.team + ', most a month', (op.roleLim || {})[r.id] || '']); });
+  sh.getRange(2, 1, vals.length, 2).setValues(vals);
+  var pairs = [];
+  String(op.rulesTxt || '').split('\n').forEach(function (line) {
+    var g = line.split(/\s*(?:,|;|&|\+|\/|\s+and\s+)\s*/i).map(function (x) { return x.trim(); }).filter(String);
+    for (var a = 0; a < g.length; a++) for (var b = a + 1; b < g.length; b++) pairs.push([g[a], g[b]]);
+  });
+  var last = Math.max(sh.getLastRow(), 2);
+  sh.getRange(2, 4, last, 2).clearContent();
+  if (pairs.length) sh.getRange(2, 4, pairs.length, 2).setValues(pairs);
+}
+
+/* ===================== files in Drive ===================== */
+
+function subfolder_(kind) {
+  var root = DriveApp.getFolderById(ROOT_FOLDER_ID), name = SUBFOLDERS[kind];
+  if (!name) throw new Error('Unknown folder.');
+  var it = root.getFoldersByName(name);
+  return it.hasNext() ? it.next() : root.createFolder(name);
+}
+
+function saveFile_(me, req) {
+  var kind = req.folder;
+  if (me.access === 'user') return { ok: false, error: 'Only admins can save files to the shared folder.' };
+  if (kind === 'backups' && me.access !== 'full') return { ok: false, error: 'Only Full Access admins can save backups.' };
+  var name = String(req.name || 'file').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+  var blob = Utilities.newBlob(Utilities.base64Decode(req.data || ''), req.mime || 'application/octet-stream', name);
+  var f = subfolder_(kind).createFile(blob);
+  return { ok: true, url: f.getUrl(), name: f.getName() };
+}
+
+// Daily backup of everything into Backups (set up by setupSheet).
+function dailyBackup() {
+  var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
+  subfolder_('backups').createFile('BHBCapp backup ' + stamp + '.json', JSON.stringify(d), 'application/json');
+}
+
+/* ===================== edits made in the sheet ===================== */
+
+// Installable trigger: marks Schedule slots typed in the sheet as "set by hand",
+// and tells the app something changed.
+function onSheetEdit(e) {
+  try {
+    var sh = e.range.getSheet(), name = sh.getName();
+    if (name === T_SCHED && e.range.getRow() > 1) {
+      var slots = slotIds_(), width = slots.length + 3;
+      for (var r = e.range.getRow(); r <= e.range.getLastRow(); r++) {
+        var cell = sh.getRange(r, width), tags = String(cell.getValue() || '').split(',').map(function (t) { return t.trim(); }).filter(String);
+        for (var c = Math.max(2, e.range.getColumn()); c <= Math.min(slots.length + 1, e.range.getLastColumn()); c++) {
+          var tag = slots[c - 2].tag; if (tags.indexOf(tag) < 0) tags.push(tag);
+        }
+        cell.setValue(tags.join(','));
+      }
+    }
+    if (name !== T_LOG && name.charAt(0) !== '_') {
+      bump_();
+      var who = (Session.getActiveUser().getEmail() || 'Someone') + ' (in the sheet)';
+      sheet_(T_LOG).insertRowsAfter(1, 1);
+      sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), who, 'Edited ' + name + ' ' + e.range.getA1Notation()]]);
+    }
+  } catch (err) { /* never block an edit */ }
+}
+
+/* ===================== one-time setup ===================== */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('BHBCapp')
+    .addItem('Set up the sheet (first time)', 'setupSheet')
+    .addItem('Back up now', 'dailyBackup')
+    .addToUi();
+}
+
+function sheet_(name) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sh) throw new Error('The "' + name + '" tab is missing. Run BHBCapp > Set up the sheet.');
+  return sh;
+}
+
+function setupSheet() {
+  var ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName(T_ACCESS) && ss.getSheetByName(T_SCHED)) {
+    SpreadsheetApp.getUi().alert('The sheet is already set up. Nothing was changed.');
+    return;
+  }
+  ss.setSpreadsheetTimeZone('Asia/Bangkok');
+  var oldTeam = ss.getSheetByName('Team'), oldData = ss.getSheetByName('Data');
+  if (oldTeam) oldTeam.setName('Old Team');
+  if (oldData) oldData.setName('Old Data');
+
+  // read the old tabs
+  var team = {}, order = [];
+  ROLES.forEach(function (r) { team[r.id] = []; });
+  if (oldTeam) {
+    var v = oldTeam.getDataRange().getValues(), head = v[0].map(function (h) { return String(h).trim().toLowerCase().replace(/s$/, ''); });
+    var map = { 'worship leader': 'lead', 'guitarist': 'guitar', 'bassist': 'bass', 'pianist': 'piano', 'cajonist': 'cajon', 'singer': 'singers',
+      'usher': 'ushers', 'kids teacher': 'kids', 'juniors teacher': 'juniors', 'rehearsal leader': 'rehearsal' };
+    head.forEach(function (h, c) {
+      var id = map[h]; if (!id) return;
+      for (var r = 1; r < v.length; r++) { var n = String(v[r][c]).trim(); if (n) { team[id].push(n); if (order.indexOf(n) < 0) order.push(n); } }
+    });
+  }
+  var access = [];
+  if (oldData) oldData.getDataRange().getValues().slice(1).forEach(function (r) {
+    var n = String(r[0]).trim(); if (n) access.push([n, String(r[1]).trim() || 'User', String(r[3]).trim(), '', '']);
+  });
+
+  // Start here
+  var st = ss.insertSheet(T_START, 0);
+  st.getRange('A1:A14').setValues([
+    ['BHBCapp · how this spreadsheet works'], [''],
+    ['This spreadsheet is the data for the BHBCapp app. The app reads and saves here, and you can edit it here too.'], [''],
+    ['Team · one row per person. Tick the roles they can do. Max a month / Max a year limit their turns. Away dates: e.g. Mar 7, Apr 11-25, Jul'],
+    ['Access · who can log in. Role: Admin or User. Admin access: Full Access, Worship Team, Sunday School Teachers or Usher. To reset a password, ask Mark (the hidden Password column is cleared).'],
+    ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
+    ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
+    ['Rules · limits for everyone, who leads rehearsal, and pairs who are never on the same Sunday.'],
+    ['Change log · every change, newest first. Meetings · summaries saved from the app.'], [''],
+    ['Colours on the Schedule: red = open slot or someone in two roles · amber = said they can\'t make it · grey text = past Sundays.'], [''],
+    ['Tip: don\'t rename the tabs or the header row. Add people and Sundays freely.']]);
+  st.getRange('A1').setFontSize(18).setFontWeight('bold').setFontColor(NAVY);
+  st.getRange('A3:A14').setWrap(true).setFontSize(11);
+  st.setColumnWidth(1, 820); st.setHiddenGridlines(true);
+
+  // Team
+  var tm = ss.insertSheet(T_TEAM, 1);
+  tm.getRange(1, 1, 1, 15).setValues([['Name'].concat(ROLES.map(function (r) { return r.team; }), ['Max a month', 'Max a year', 'Away dates', 'Notes'])]);
+  var rows = order.map(function (n) { return [n].concat(ROLES.map(function (r) { return team[r.id].indexOf(n) >= 0; }), ['', '', '', '']); });
+  if (rows.length) tm.getRange(2, 1, rows.length, 15).setValues(rows);
+  styleTeam_(tm, Math.max(rows.length + 20, 60));
+
+  // Access
+  var ac = ss.insertSheet(T_ACCESS, 2);
+  ac.getRange(1, 1, 1, 5).setValues([['Name', 'Role', 'Admin access', 'Last log-in', 'Password (scrambled)']]);
+  if (access.length) ac.getRange(2, 1, access.length, 5).setValues(access);
+  header_(ac, 5);
+  ac.getRange('B2:B500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Admin', 'User'], true).build());
+  ac.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Full Access', 'Worship Team', 'Sunday School Teachers', 'Usher'], true).setAllowInvalid(true).build());
+  ac.getRange('D2:D500').setNumberFormat('mmm d, yyyy h:mm am/pm');
+  ac.setColumnWidths(1, 4, 170); ac.hideColumns(5);
+  ac.getRange('E1:E500').protect().setDescription('Passwords (scrambled). Clear a cell to let that person make a new password.').setWarningOnly(true);
+
+  // _lists: who can do each role, for the Schedule dropdowns
+  var li = ss.insertSheet(T_LISTS);
+  ROLES.forEach(function (r, i) {
+    li.getRange(1, i + 1).setValue(r.team);
+    var col = String.fromCharCode(66 + i);
+    li.getRange(2, i + 1).setFormula('=IFERROR(SORT(FILTER(Team!A2:A,Team!' + col + '2:' + col + '=TRUE)),"")');
+  });
+  li.hideSheet();
+
+  // Schedule
+  var sc = ss.insertSheet(T_SCHED, 3);
+  var slots = slotIds_();
+  sc.getRange(1, 1, 1, slots.length + 3).setValues([['Sunday'].concat(slots.map(function (s) { return label_(s.r, s.j); }), ['Status', 'Set by hand'])]);
+  styleSchedule_(sc);
+
+  // Can't make it
+  var ou = ss.insertSheet(T_OUT, 4);
+  ou.getRange(1, 1, 1, 5).setValues([['Sunday', 'Name', 'Reason', 'Added on', 'Added by']]);
+  header_(ou, 5); ou.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy'); ou.getRange('D2:D').setNumberFormat('mmm d, h:mm am/pm');
+  ou.setColumnWidths(1, 5, 160); ou.setColumnWidth(3, 260);
+
+  // Rules
+  var ru = ss.insertSheet(T_RULES, 5);
+  ru.getRange(1, 1, 1, 5).setValues([['Setting', 'Value', '', 'Never on the same Sunday: person', 'and person']]);
+  writeRules_({ defM: 0, rl: { piano: true, first: '' }, roleLim: {}, rulesTxt: '' });
+  header_(ru, 5); ru.getRange('C1').setBackground(null);
+  ru.getRange('B3').insertCheckboxes();
+  ru.getRange('B3').setValue(true);
+  ru.getRange('B4').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!A2:A'), true).setAllowInvalid(true).build());
+  ru.getRange('D2:E200').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange('Team!A2:A'), true).setAllowInvalid(true).build());
+  ru.setColumnWidth(1, 380); ru.setColumnWidth(2, 160); ru.setColumnWidth(3, 30); ru.setColumnWidths(4, 2, 200);
+
+  // Change log, Meetings
+  var lg = ss.insertSheet(T_LOG, 6);
+  lg.getRange(1, 1, 1, 3).setValues([['When', 'Who', 'What changed']]); header_(lg, 3);
+  lg.getRange('A2:A').setNumberFormat('mmm d, yyyy h:mm am/pm'); lg.setColumnWidth(1, 170); lg.setColumnWidth(2, 170); lg.setColumnWidth(3, 560);
+  var mt = ss.insertSheet(T_MEET, 7);
+  mt.getRange(1, 1, 1, 6).setValues([['Date', 'Title', 'Key points', 'Decisions', 'Action items', 'Saved by']]); header_(mt, 6);
+  mt.getRange('A2:A').setNumberFormat('mmm d, yyyy'); mt.setColumnWidths(2, 4, 280); mt.getRange('C2:E').setWrap(true).setVerticalAlignment('top');
+
+  // triggers: edits in the sheet, daily backup
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(2).create();
+  subfolder_('meetings'); subfolder_('lineups'); subfolder_('backups');
+  PropertiesService.getScriptProperties().setProperty('ver', '1');
+  ss.setActiveSheet(st);
+  SpreadsheetApp.getUi().alert('Done. The new tabs are ready, and your old tabs are kept as "Old Team" and "Old Data".\n\nNext: Deploy > New deployment > Web app.');
+}
+
+/* ===================== styling ===================== */
+
+function header_(sh, cols) {
+  sh.getRange(1, 1, 1, cols).setBackground(NAVY).setFontColor('#ffffff').setFontWeight('bold').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(1, 40); sh.setFrozenRows(1);
+}
+
+function styleTeam_(sh, rows) {
+  header_(sh, 15); sh.setFrozenColumns(1);
+  sh.getRange(2, 2, rows, ROLES.length).insertCheckboxes();
+  sh.getRange(1, 2, 1, ROLES.length).setHorizontalAlignment('center');
+  sh.setColumnWidth(1, 170); sh.setColumnWidths(2, ROLES.length, 92); sh.setColumnWidths(12, 2, 90); sh.setColumnWidth(14, 200); sh.setColumnWidth(15, 220);
+  sh.getRange(2, 12, rows, 2).setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(0, 53).setAllowInvalid(false).build());
+  sh.getRange(1, 2, 1, 6).setBackground('#2b4677'); // Worship Team roles
+  sh.getRange(1, 8, 1, 1).setBackground('#2b4677');
+  var band = sh.getRange(2, 1, rows, 15);
+  sh.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=ISEVEN(ROW())').setBackground(BAND).setRanges([band]).build()]);
+}
+
+function styleSchedule_(sh) {
+  var slots = slotIds_(), width = slots.length + 3, rows = Math.max(sh.getMaxRows() - 1, 60);
+  header_(sh, width); sh.setFrozenColumns(1);
+  sh.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy').setFontWeight('bold');
+  sh.setColumnWidth(1, 150); sh.setColumnWidths(2, slots.length, 128); sh.setColumnWidth(width - 1, 90);
+  sh.getRange(1, 2, 1, 10).setBackground('#2b4677'); // Worship Team columns, rehearsal leader included
+  // dropdowns: only people who can do that role (other names are allowed, with a warning)
+  slots.forEach(function (s, i) {
+    var col = ROLES.map(function (r) { return r.id; }).indexOf(s.r);
+    var src = SpreadsheetApp.getActive().getSheetByName(T_LISTS).getRange(2, col + 1, 200, 1);
+    sh.getRange(2, i + 2, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(src, true).setAllowInvalid(true).build());
+  });
+  sh.hideColumns(width);
+  var body = sh.getRange(2, 1, rows, width - 1), names = sh.getRange(2, 2, rows, slots.length);
+  var R = SpreadsheetApp.newConditionalFormatRule;
+  sh.setConditionalFormatRules([
+    R().whenFormulaSatisfied('=AND($A2<>"",$A2<TODAY())').setFontColor('#9aa3b2').setRanges([body]).build(),
+    R().whenFormulaSatisfied('=AND($A2<>"",B2="")').setBackground(RED).setRanges([names]).build(),
+    R().whenFormulaSatisfied("=AND(B2<>\"\",COUNTIFS(INDIRECT(\"'Can''t make it'!A:A\"),$A2,INDIRECT(\"'Can''t make it'!B:B\"),B2)>0)").setBackground(AMBER).setRanges([names]).build(),
+    // someone in two roles (the rehearsal leader may also be on the Worship Team)
+    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)<>11,COUNTIF($B2:$J2,B2)+COUNTIF($L2:$O2,B2)>1)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
+    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)=11,COUNTIF($L2:$O2,B2)>0)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
+    R().whenFormulaSatisfied('=AND($A2<>"",ISODD(MONTH($A2)))').setBackground(BAND).setRanges([body]).build(),
+    R().whenTextStartsWith('✓').setFontColor('#1d7a4a').setRanges([sh.getRange(2, width - 1, rows, 1)]).build()
+  ]);
+}

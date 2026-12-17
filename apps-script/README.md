@@ -1,0 +1,65 @@
+# Connect BHBCapp to the BHBC Worship Team spreadsheet
+
+Once this is set up, everyone logs in to BHBCapp, and the spreadsheet is the one place the team, the line-ups, "can't make it" notes and meeting summaries live. You do it once, in about 10 minutes, on a computer.
+
+Your spreadsheet: **BHBC Worship Team**. Files go into your Drive folder (Meetings, Line-ups and Backups subfolders are made for you).
+
+## 1. Paste the script
+
+1. Open the **BHBC Worship Team** spreadsheet.
+2. Click **Extensions → Apps Script**. A new tab opens. Click **Untitled project** at the top and rename it **BHBCapp**.
+3. Click the gear (**Project Settings**) on the left. Under **Time zone**, choose **(GMT+07:00) Bangkok**. Tick **Show "appsscript.json" manifest file in editor**.
+4. Click **Editor** (the `< >` icon) on the left.
+5. Click **Code.gs**, select everything in it and delete it. Open [Code.gs](https://raw.githubusercontent.com/macgonz/worship-team-planner/main/apps-script/Code.gs), select everything, copy it, and paste it into the empty **Code.gs**.
+6. Click **appsscript.json**, replace everything with the contents of [appsscript.json](https://raw.githubusercontent.com/macgonz/worship-team-planner/main/apps-script/appsscript.json).
+7. Click the **Save** icon (the disk).
+
+## 2. Set up the sheet
+
+1. In the toolbar, choose **setupSheet** from the function list, then click **Run**.
+2. Google asks for permission: **Review permissions** → choose your account → **Advanced** → **Go to BHBCapp (unsafe)** → **Allow**. ("Unsafe" only means Google hasn't reviewed your own script.)
+3. Go back to the spreadsheet. You now have these tabs:
+   - **Start here**: how the sheet works.
+   - **Team**: one row per person, a checkbox for each role.
+   - **Access**: who can log in, with dropdowns.
+   - **Schedule**: one row per Sunday, a dropdown in each cell.
+   - **Can't make it**, **Rules**, **Change log**, **Meetings**.
+   - Your old tabs are kept as **Old Team** and **Old Data**. Delete them once you're happy.
+4. On the **Team** tab, tick **Rehearsal leader** for anyone who can lead rehearsal. (The pianist leads by default, set on the **Rules** tab.)
+
+## 3. Publish it as a web app
+
+1. In Apps Script, click **Deploy → New deployment**.
+2. Click the gear next to **Select type** and choose **Web app**.
+3. Description: `BHBCapp`. **Execute as: Me**. **Who has access: Anyone**.
+4. Click **Deploy**, then copy the **Web app URL** (it starts with `https://script.google.com/macros/s/` and ends with `/exec`).
+
+"Anyone" lets the app reach the script without a Google sign-in. People still need their BHBCapp password, and the script checks what each person may see and change. The spreadsheet itself stays private.
+
+## 4. Connect the app
+
+Send the web app URL to Claude, who puts it in `js/config.js`. From then on everyone who opens BHBCapp gets the log-in screen.
+
+To try it on your own phone first: in BHBCapp, open **Settings → Spreadsheet connection**, paste the URL and save. Only that phone connects.
+
+The first time you log in as Mark, the app offers to copy the line-ups saved on your phone into the spreadsheet. Choose **OK** to keep your current line-ups, or **Cancel** to build a new year from the Team tab.
+
+## Everyday use
+
+- **Passwords**: the first time someone logs in, they make their own password. To reset one, open the **Access** tab, show the hidden column E (**Password**), and clear that person's cell. They make a new one at their next log-in.
+- **Adding someone**: add a row on the **Team** tab (tick their roles) and on the **Access** tab (Role and Admin access).
+- **Editing in the sheet**: names you type on the **Schedule** tab count as "set by hand", so rebuilding in the app keeps them. The app picks up sheet edits within a minute, or when someone reopens it.
+- **Backups**: a JSON copy of everything goes into the Backups folder every night.
+- **When the script is updated**: paste the new Code.gs, save, then **Deploy → Manage deployments → ✎ (Edit) → Version: New version → Deploy**. The URL stays the same.
+
+## Who can do what
+
+| | Sunday and Month | My Sundays | Can't make it | Change line-ups | Team and Rules | Meetings |
+|---|---|---|---|---|---|---|
+| **Full Access** | All year | ✓ | ✓ | Everything | Change | ✓ |
+| **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | ✓ |
+| **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | ✓ |
+| **Usher admin** | All year | ✓ | ✓ | Ushers | View | ✓ |
+| **User** | This month only | ✓ | For themselves | – | – | – |
+
+An Admin with no Admin access set is treated as a User.
