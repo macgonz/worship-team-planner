@@ -685,3 +685,24 @@ main .wrap>.subnav{max-width:420px}
 }
 @media(min-width:761px){.moremenu{display:none!important}}
 .subnav[hidden]{display:none!important}
+
+/* ---------- Schedules: Wednesday prayer meeting ---------- */
+.pmmon{min-width:9.5em;text-align:center;font-size:17px}
+.pmn{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mute)}
+.pmn select{width:auto;min-width:4em}
+.pmday{padding:14px;margin:0 0 12px}
+.pmday.past{opacity:.65}
+.pmtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.pmwhen{display:flex;gap:8px;align-items:center;min-width:7em}
+.pmtop input[type=date]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:auto}
+.pmtop .pmnote{flex:1 1 180px;width:auto}
+.pmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pmgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.pmgrid input.open{border-style:dashed;border-color:var(--warn)}
+.pmgrid input.dup{border-color:var(--warn);background:var(--warnbg);color:var(--warn)}
+.pmwhy{margin-top:8px}
+.pmextra{margin:6px 0 0}
+.a4.land{aspect-ratio:297/210;width:min(100%,842px)}
+#pmPage canvas{display:block;width:100%;height:100%}
+@media(max-width:760px){.pmacts{grid-template-columns:1fr 1fr}.pmacts .pmn{grid-column:1/-1}}
+#pmHint{margin:4px 0 14px}

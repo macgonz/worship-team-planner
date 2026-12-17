@@ -54,7 +54,7 @@
         L('lgPw').value = ''; L('lgPw').focus(); return;
       }
       if (!j.ok) { L('lgMsg').textContent = j.error || 'Could not log in.'; L('lgPw').select(); return; }
-      session = { token: j.token, name: j.name, access: j.access };
+      session = { token: j.token, name: j.name, access: j.access, tabs: j.tabs || [] };
       store(SKEY, session); try { localStorage.setItem(LASTUSER, user); } catch (e2) { /* storage off */ }
       hideLogin();
       const w = waiters; waiters = [];
@@ -67,7 +67,7 @@
 
   function logout(expired) {
     const t = session && session.token;
-    session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache');
+    session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache'); localStorage.removeItem('bhbc-pm');
     if (t && !expired) call('logout', { token: t }).catch(() => {});
     if (expired) showLogin('Please log in again.'); else location.reload();
   }
@@ -81,7 +81,7 @@
     get online() { return !!apiUrl(); },
     get me() { return session; },
     call, ready, logout, saveToDrive, showLogin,
-    setMe(m) { if (session && m) { session.name = m.name; session.access = m.access; store(SKEY, session); } }
+    setMe(m) { if (session && m) { session.name = m.name; session.access = m.access; session.tabs = m.tabs || []; store(SKEY, session); } }
   };
 
   if (apiUrl()) {

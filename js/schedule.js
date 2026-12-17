@@ -57,6 +57,8 @@ let readOnly=false,outWhy={};
 const ON=()=>!!(window.BHBC&&BHBC.online);
 const access=()=>ON()?((BHBC.me&&BHBC.me.access)||'user'):'full';
 const fullish=a=>a==='full'||a==='super';
+// extra tabs from the Access tab (Schedules, Survey, Finance); a Super User has them all
+const hasTab=t=>ON()&&(access()==='super'||((BHBC.me&&BHBC.me.tabs)||[]).includes(t));window.hasTab=hasTab;
 const isFull=()=>!readOnly&&fullish(access());
 const isAdmin=()=>access()!=='user';
 const canEdit=rid=>!readOnly&&(fullish(access())||(EDITS[access()]||[]).includes(rid));
@@ -132,7 +134,7 @@ async function pull(first){if(!ON()||!BHBC.me)return;
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
-  BHBC.setMe(d.me);readOnly=false;myVer=d.ver;window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  BHBC.setMe(d.me);readOnly=false;myVer=d.ver;window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
  catch(e){if(!BHBC.me)return;readOnly=true;applyAccess();all();
@@ -682,7 +684,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings'),()=>ON()&&a==='user'?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules')),()=>ON()&&a==='user'?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

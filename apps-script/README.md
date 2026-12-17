@@ -68,3 +68,14 @@ The first time you log in as Mark, the app offers to copy the line-ups saved on 
 Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time, spreadsheet connection and Claude key in Settings. The church name and service time are saved on the **Rules** tab for everyone. The Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User, who are also the only ones with the Meetings tab. Everyone logs out from the bottom of the **Me** tab.
 
 An Admin with no Admin access set is treated as a User.
+
+## Extra tabs (Schedules, Survey, Finance)
+
+The **Access** tab has an **Extra tabs** column (the script adds it, after the last column, the first time it runs). Type the extra tabs a person gets, separated by commas: **Schedules**, **Survey**, **Finance**. It starts with Ivan on *Schedules, Survey* and Melcris on *Finance*. A Super User gets them all.
+
+## Wednesday prayer meeting (the Schedules tab)
+
+- **Prayer Meeting** tab: the people who can do each part, one column each: *Prayer Focus*, *Song Leader*, *Prayer Leaders*, *PM Speaker*. "Fill empty spots" in the app picks from these lists. Nicknames are read as the app's names (Emmie → Emme, Yvon → Yvonne, Cha Cha → Chacha, Anthony → Mark Anthony, Neng → Neneng, Mac → Macel, Nay Tita → Tita, Mel → Melcris, Mec → Melcah), but it's best to use each person's Display Name.
+- **Prayer Meeting Schedule** tab: one row per meeting: Date, Note (e.g. Good Friday), PM Speaker, Prayer Focus, Song Leader, Prayer Leader 1, 2, 3… The app writes it; you can edit it too. January to March 2027 were added once, from the printed schedules.
+- **NONE** means a part isn't needed that day.
+- Everyone sees their own Wednesdays on the **Me** tab. The whole schedule is only on the Schedules tab.

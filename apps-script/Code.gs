@@ -41,7 +41,8 @@ function isFull_(a) { return a === 'full' || a === 'super'; }
 var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
-  T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists';
+  T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists',
+  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -64,6 +65,7 @@ function doPost(e) {
 }
 
 function handle_(req) {
+  if (req.action === 'login' || req.action === 'load') ensureTabsCol_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
@@ -112,7 +114,8 @@ function col_(m, names) {
 function accessCols_() {
   var m = heads_(sheet_(T_ACCESS));
   return { w: m._w, user: col_(m, ['user name', 'username', 'user']), name: col_(m, ['display name', 'name']),
-    role: col_(m, ['role']), acc: col_(m, ['admin access', 'access']), last: col_(m, ['last log-in', 'last login']), pw: col_(m, ['password*']) };
+    role: col_(m, ['role']), acc: col_(m, ['admin access', 'access']), last: col_(m, ['last log-in', 'last login']), pw: col_(m, ['password*']),
+    tabs: col_(m, ['extra tabs', 'tabs']) };
 }
 function teamCols_() {
   var m = heads_(sheet_(T_TEAM)), c = { w: m._w, user: col_(m, ['user name', 'username', 'user']), name: col_(m, ['display name', 'name']),
@@ -128,7 +131,9 @@ function accessRows_() {
   var get = function (r, i) { return i ? r[i - 1] : ''; };
   return sh.getRange(2, 1, last - 1, c.w).getValues().map(function (r, i) {
     var name = String(get(r, c.name)).trim(), user = normUser_(get(r, c.user));
-    return { row: i + 2, user: user, name: name || String(get(r, c.user)).trim(), access: accessOf_(get(r, c.role), get(r, c.acc)), hash: String(get(r, c.pw) || '') };
+    var access = accessOf_(get(r, c.role), get(r, c.acc));
+    return { row: i + 2, user: user, name: name || String(get(r, c.user)).trim(), access: access, hash: String(get(r, c.pw) || ''),
+      tabs: access === 'super' ? EXTRA_TABS.slice() : tabsOf_(get(r, c.tabs)) };
   }).filter(function (a) { return a.user; });
 }
 
@@ -183,7 +188,7 @@ function login_(req) {
   if (lc) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
   PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 }));
-  return { ok: true, token: token, name: a.name, access: a.access };
+  return { ok: true, token: token, name: a.name, access: a.access, tabs: a.tabs };
 }
 
 function session_(token) {
@@ -197,7 +202,7 @@ function session_(token) {
   if (!s.user) { props.deleteProperty('s_' + token); return null; }
   var a = accessRows_().filter(function (x) { return x.user === s.user; })[0];
   if (!a) return null;
-  return { user: a.user, name: a.name, access: a.access, row: a.row, hash: a.hash };
+  return { user: a.user, name: a.name, access: a.access, row: a.row, hash: a.hash, tabs: a.tabs };
 }
 
 function endSession_(token) {
@@ -283,7 +288,8 @@ function readAll_() {
 
 function loadFor_(me) {
   var d = readAll_();
-  d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access };
+  d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access, tabs: me.tabs };
+  d.pm = pmFor_(me);
   // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
   if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
@@ -335,6 +341,9 @@ function save_(me, ops) {
         sheet_(T_MEET).appendRow([op.date ? dateOf_(op.date) : new Date(), op.title || 'Team meeting', (op.kp || []).join('\n'), (op.dec || []).join('\n'),
           (op.acts || []).map(function (a) { return a.join(' · '); }).join('\n'), me.name]);
         log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
+      } else if (op.t === 'pm') {
+        if (!canPM_(me)) { rejected++; return; }
+        log = log.concat(writePM_(op));
       } else rejected++;
     });
     if (cells.length) log = log.concat(writeCells_(cells));
@@ -510,6 +519,171 @@ function onSheetEdit(e) {
   } catch (err) { /* never block an edit */ }
 }
 
+/* ===================== extra tabs (Access tab) ===================== */
+
+// Tabs some people get on top of the usual ones, from the "Extra tabs" column of the Access tab.
+// A Super User gets all of them.
+var EXTRA_TABS = ['schedules', 'survey', 'finance'];
+function tabsOf_(v) {
+  var out = [];
+  String(v || '').toLowerCase().split(/[,;\/\n]+/).forEach(function (w) {
+    w = w.trim();
+    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : '';
+    if (t && out.indexOf(t) < 0) out.push(t);
+  });
+  return out;
+}
+// The column is added once, after the last column, with Ivan and Melcris filled in.
+function ensureTabsCol_() {
+  var c = accessCols_();
+  if (c.tabs || !c.user) return;
+  var sh = sheet_(T_ACCESS), col = c.w + 1, last = sh.getLastRow();
+  sh.getRange(1, col).setValue('Extra tabs');
+  sh.getRange(1, col).setBackground(NAVY).setFontColor('#ffffff').setFontWeight('bold').setVerticalAlignment('middle').setWrap(true);
+  sh.setColumnWidth(col, 190);
+  if (last >= 2) {
+    var names = sh.getRange(2, c.name || c.user, last - 1, 1).getValues();
+    var vals = names.map(function (r) { var n = String(r[0]).trim().toLowerCase(); return [n === 'ivan' ? 'Schedules, Survey' : n === 'melcris' ? 'Finance' : '']; });
+    sh.getRange(2, col, last - 1, 1).setValues(vals);
+  }
+  sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
+    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance (separate with commas).').build());
+}
+
+/* ===================== Wednesday prayer meeting ===================== */
+
+// "Prayer Meeting" tab: who can do each part (one column each). "Prayer Meeting Schedule": one row per meeting.
+var PM_DEFAULT_N = 3;
+function canPM_(me) { return me.access === 'super' || (me.tabs || []).indexOf('schedules') >= 0; }
+function pmSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName(T_PMS);
+  if (!sh) sh = ss.insertSheet(T_PMS);
+  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) pmHeader_(sh, PM_DEFAULT_N);
+  return sh;
+}
+function pmHeader_(sh, n) {
+  var h = ['Date', 'Note', 'PM Speaker', 'Prayer Focus', 'Song Leader'];
+  for (var i = 1; i <= n; i++) h.push('Prayer Leader ' + i);
+  var w = Math.max(sh.getLastColumn(), h.length);
+  sh.getRange(1, 1, 1, w).setValues([h.concat(Array(w - h.length).fill(''))]);
+  header_(sh, h.length);
+  sh.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy').setFontWeight('bold');
+  sh.setColumnWidth(1, 150); sh.setColumnWidth(2, 140); sh.setColumnWidths(3, h.length - 2, 140);
+  sh.setFrozenColumns(1);
+}
+function pmCols_(sh) {
+  var m = heads_(sh), c = { w: m._w, date: col_(m, ['date', 'wednesday']), note: col_(m, ['note', 'notes']), speaker: col_(m, ['pm speaker', 'speaker']),
+    focus: col_(m, ['prayer focus', 'focus']), song: col_(m, ['song leader']), leaders: [] };
+  for (var k in m) if (k !== '_w' && /^prayer leader/.test(k)) c.leaders.push(m[k]);
+  c.leaders.sort(function (a, b) { return a - b; });
+  return c;
+}
+function pmRead_() {
+  var sh = pmSheet_(), c = pmCols_(sh), last = sh.getLastRow(), days = {};
+  if (last >= 2 && c.date) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) {
+    var d = r[c.date - 1]; if (!(d instanceof Date)) return;
+    var g = function (i) { return i ? String(r[i - 1] == null ? '' : r[i - 1]).trim() : ''; };
+    days[key_(d)] = { note: g(c.note), speaker: g(c.speaker), focus: g(c.focus), song: g(c.song), leaders: c.leaders.map(g) };
+  });
+  return { days: days, n: c.leaders.length || PM_DEFAULT_N };
+}
+// the lists of who can do each part, from the Prayer Meeting tab
+// nicknames on the Prayer Meeting tab, and the Display Name they stand for
+var PM_ALIAS = { 'chacha': 'Chacha', 'cha cha': 'Chacha', 'emmie': 'Emme', 'neng': 'Neneng', 'mac': 'Macel', 'yvon': 'Yvonne',
+  'anthony': 'Mark Anthony', 'nay tita': 'Tita', 'mel': 'Melcris', 'mec': 'Melcah' };
+function pmLists_() {
+  var sh = ss_().getSheetByName(T_PM), out = { focus: [], song: [], leaders: [], speaker: [] };
+  if (!sh || sh.getLastRow() < 2) return out;
+  var m = heads_(sh), v = sh.getRange(2, 1, sh.getLastRow() - 1, m._w).getValues();
+  var cols = { focus: col_(m, ['prayer focus', 'focus']), song: col_(m, ['song leader*']), leaders: col_(m, ['prayer leader*']), speaker: col_(m, ['pm speaker*', 'speaker*']) };
+  Object.keys(cols).forEach(function (k) {
+    if (!cols[k]) return;
+    v.forEach(function (r) {
+      var n = String(r[cols[k] - 1] || '').trim().replace(/\s+/g, ' ');
+      if (n && k !== 'focus') n = PM_ALIAS[n.toLowerCase()] || n; // short names as they are in the app
+      if (n && out[k].indexOf(n) < 0) out[k].push(n);
+    });
+  });
+  return out;
+}
+function pmFor_(me) {
+  pmSeed_();
+  var pm = pmRead_();
+  if (canPM_(me)) { pm.edit = true; pm.lists = pmLists_(); return pm; }
+  // everyone else: only the meetings they have a part in, with only their own name
+  var mine = {};
+  Object.keys(pm.days).forEach(function (k) {
+    var d = pm.days[k], on = d.speaker === me.name || d.song === me.name || d.leaders.indexOf(me.name) >= 0;
+    if (!on) return;
+    var keep = function (p) { return p === me.name ? p : ''; };
+    mine[k] = { note: d.note, focus: d.focus, speaker: keep(d.speaker), song: keep(d.song), leaders: d.leaders.map(keep) };
+  });
+  return { days: mine, n: pm.n, edit: false, lists: { focus: [], song: [], leaders: [], speaker: [] } };
+}
+// op: { t:'pm', n: leaders a meeting (optional), days: [{ k, was (old date when moved), del, note, speaker, focus, song, leaders }] }
+function writePM_(op) {
+  var sh = pmSheet_(), pm = pmRead_(), log = [], n = pm.n;
+  if (op.n && +op.n >= 1 && +op.n <= 8 && +op.n !== n) { n = +op.n; log.push('Prayer meeting: ' + n + ' prayer leaders a meeting'); }
+  var clean = function (x) { return String(x == null ? '' : x).trim().slice(0, 80); };
+  (op.days || []).forEach(function (d) {
+    if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(d.k || ''))) return;
+    var lbl = Utilities.formatDate(dateOf_(d.k), tz_(), 'MMM d');
+    if (d.was && d.was !== d.k && pm.days[d.was]) {
+      if (!d.del) pm.days[d.k] = pm.days[d.was];
+      delete pm.days[d.was];
+      log.push('Prayer meeting moved from ' + Utilities.formatDate(dateOf_(d.was), tz_(), 'MMM d') + ' to ' + lbl);
+    }
+    if (d.del) { if (pm.days[d.k]) { delete pm.days[d.k]; log.push('Prayer meeting ' + lbl + ' removed'); } return; }
+    var was = pm.days[d.k], now = { note: clean(d.note), speaker: clean(d.speaker), focus: clean(d.focus), song: clean(d.song), leaders: (d.leaders || []).map(clean) };
+    if (JSON.stringify(was) === JSON.stringify(now)) return;
+    pm.days[d.k] = now;
+    log.push('Prayer meeting ' + lbl + (was ? ' updated' : ' added'));
+  });
+  if (!log.length) return log;
+  // write the whole tab again, in date order
+  var keys = Object.keys(pm.days).sort(function (a, b) { return dateOf_(a) - dateOf_(b); });
+  var c = pmCols_(sh);
+  if (c.leaders.length !== n || !c.date || !c.song) { pmHeader_(sh, n); c = pmCols_(sh); }
+  var w = c.w, last = sh.getLastRow();
+  if (last >= 2) sh.getRange(2, 1, last - 1, w).clearContent();
+  if (keys.length) {
+    var rows = keys.map(function (k) {
+      var d = pm.days[k], row = Array(w).fill('');
+      row[c.date - 1] = dateOf_(k);
+      if (c.note) row[c.note - 1] = d.note; if (c.speaker) row[c.speaker - 1] = d.speaker;
+      if (c.focus) row[c.focus - 1] = d.focus; row[c.song - 1] = d.song;
+      c.leaders.forEach(function (col, i) { row[col - 1] = d.leaders[i] || ''; });
+      return row;
+    });
+    sh.getRange(2, 1, rows.length, w).setValues(rows);
+  }
+  return log.length > 8 ? log.slice(0, 1).concat(['Prayer meeting: ' + (log.length - 1) + ' more changes']) : log;
+}
+// January to March 2027, from the printed schedules, added once when the Prayer Meeting Schedule is empty
+var PM_SEED = [
+  ['2027-1-6', '', 'Aldave Family', 'CJ', ['Chacha', 'Justine', 'Ces']],
+  ['2027-1-13', '', 'Ancheta Family', 'Lorie', ['Venus', 'Jessa', 'Hydee']],
+  ['2027-1-20', '', 'Bailes Family', 'Erica', ['Claire', 'Vhie', 'Marvin']],
+  ['2027-1-27', '', 'Bem', 'John Fred', ['Macel', 'Lisha', 'Emme']],
+  ['2027-2-3', '', 'Beth', 'Dulce', ['Mike', 'Neneng', 'Alice']],
+  ['2027-2-10', '', 'Bheb', 'Macel', ['Sila', 'Jane', 'Judith']],
+  ['2027-2-17', '', 'Bobong', 'Yvonne', ['Joycel', 'Melcris', 'Mark Anthony']],
+  ['2027-2-24', '', 'Ces', 'Ems', ['CJ', 'Melcah', 'Dev']],
+  ['2027-3-3', '', 'Porio Family', 'Ella', ['Lorie', 'Grace', 'Beth']],
+  ['2027-3-10', '', 'Ella', 'Emme', ['Bheb', 'Tita', 'John Fred']],
+  ['2027-3-17', '', 'Erica', 'Tin', ['Dulce', 'Mafe', 'Ryan']],
+  ['2027-3-26', 'Good Friday', 'NONE', 'Marvin', ['NONE', '', '']],
+  ['2027-3-31', '', 'Gonzaga Family', 'Melcris', ['Ems', 'Yvonne', 'Erica']]
+];
+function pmSeed_() {
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('pmSeeded')) return;
+  var sh = pmSheet_();
+  if (sh.getLastRow() < 2) writePM_({ days: PM_SEED.map(function (r) { return { k: r[0], note: r[1], focus: r[2], song: r[3], speaker: '', leaders: r[4] }; }) });
+  pr.setProperty('pmSeeded', '1');
+}
+
 /* ===================== one-time setup ===================== */
 
 function onOpen() {
@@ -563,7 +737,7 @@ function setupSheet() {
     ['Schedule · one row per Sunday. Each cell is a dropdown of people who can do that role. Names you type here count as "set by hand", so rebuilding in the app keeps them.'],
     ["Can't make it · filled by the app when someone says they can't make a Sunday. You can add rows too."],
     ['Rules · limits for everyone, who leads rehearsal, pairs who are never on the same Sunday, and the church name and service time shown in the app.'],
-    ['Change log · every change, newest first. Meetings · summaries saved from the app.'], [''],
+    ['Change log · every change, newest first. Meetings · summaries saved from the app. Prayer Meeting · who can do each part on Wednesdays. Prayer Meeting Schedule · one row per Wednesday meeting.'], [''],
     ['Colours on the Schedule: red = open slot or someone in two roles · amber = said they can\'t make it · grey text = past Sundays.'], [''],
     ['Tip: don\'t rename the tabs or the header row. Add people and Sundays freely.']]);
   st.getRange('A1').setFontSize(18).setFontWeight('bold').setFontColor(NAVY);
