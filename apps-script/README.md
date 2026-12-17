@@ -88,6 +88,13 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 - Answers carry the person's Display Name. For an **anonymous** survey the Name is left empty, only the day is kept (not the time), and the answer is not in the Change log.
 - Deleting a survey in the app removes its Survey Setup row; its answers stay on the Surveys tab.
 
+## Calendar (the Calendar and Calendar Links tabs)
+
+- Everyone sees the Calendar in the app: every Sunday (service time from Settings), the dates on the **Prayer Meeting Schedule** tab, church events, and linked calendars. Full Access admins and the Super User change it.
+- **Calendar** tab: one row per church event: Date, End date (for events over several days), Start time, End time (empty for all-day events), Event, Place, Notes, Repeats (*Weekly*, *Every 2 weeks*, *Monthly*, *Monthly (same weekday)* or *Yearly*), Repeat until, Added by, and a hidden ID. You can type rows by hand too (Date and Event are enough).
+- **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script reads each link about once an hour. Linked events are not copied into the sheet; importing an .ics file in the app copies its events for the next 12 months onto the Calendar tab.
+- Reading links needs the script's permission to "connect to an external service". To allow it once: in the Apps Script editor, pick **allowCalendarLinks** in the function list at the top, press **▶ Run**, and allow it (**Review permissions** → your account → **Advanced** → **Go to BHBCapp** → **Allow**). Then deploy the new version. Until then, linked calendars show an error and everything else works.
+
 ## Finance (the Finance tab)
 
 - For people with *Finance* in **Extra tabs** (Melcris), and the Super User. No one else can read or change it.

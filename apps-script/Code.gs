@@ -43,7 +43,7 @@ var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ush
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories',
-  T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup';
+  T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -293,6 +293,7 @@ function loadFor_(me) {
   d.pm = pmFor_(me);
   if (canFin_(me)) d.fin = finRead_();
   d.surveys = surveysFor_(me);
+  d.cal = calFor_(me);
   // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
   if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
@@ -320,7 +321,7 @@ function save_(me, ops) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
-    var log = [], rejected = 0, cells = [], outOps = [];
+    var log = [], rejected = 0, cells = [], outOps = [], info = {};
     ops.forEach(function (op) {
       if (op.t === 'cell') {
         var ok = isFull_(me.access) || (EDIT[me.access] || []).indexOf(op.r) >= 0;
@@ -353,6 +354,9 @@ function save_(me, ops) {
       } else if (op.t === 'fin') {
         if (!canFin_(me)) { rejected++; return; }
         log = log.concat(writeFin_(me, op));
+      } else if (op.t === 'cal' || op.t === 'callink' || op.t === 'calimport') {
+        if (!isFull_(me.access)) { rejected++; return; }
+        log = log.concat(writeCal_(me, op, info));
       } else if (op.t === 'pm') {
         if (!canPM_(me)) { rejected++; return; }
         log = log.concat(writePM_(op));
@@ -367,7 +371,7 @@ function save_(me, ops) {
       ls.getRange(2, 1, lines.length, 3).setValues(lines.map(function (t) { return [now, me.name, t]; }));
     }
     var v = log.length ? bump_() : ver_();
-    return { ok: true, ver: v, rejected: rejected };
+    return { ok: true, ver: v, rejected: rejected, info: info };
   } finally { lock.releaseLock(); }
 }
 
@@ -491,7 +495,7 @@ function saveFile_(me, req) {
 // Daily backup of everything into Backups (set up by setupSheet).
 function dailyBackup() {
   var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
-  d.prayer = pmRead_(); d.finance = finRead_();
+  d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_();
   d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
   subfolder_('backups').createFile('BHBCapp backup ' + stamp + '.json', JSON.stringify(d), 'application/json');
 }
@@ -914,6 +918,239 @@ function answer_(me, op) {
   if (s.anon) { bump_(); return 'anon'; }
   return 'Answered the survey: ' + s.title;
 }
+
+/* ===================== calendar ===================== */
+// "Calendar": church events typed in the app (or in the sheet). "Calendar Links": iCal links from
+// Google Calendar, Apple Calendar, Outlook…, read by the script and shown to everyone.
+// Everyone sees the calendar; Full Access and the Super User change it.
+var CAL_HEAD = ['Date', 'End date', 'Start time', 'End time', 'Event', 'Place', 'Notes', 'Repeats', 'Repeat until', 'Added by', 'ID'];
+var LINK_HEAD = ['Name', 'Link', 'Added by', 'ID'];
+var CAL_REP = ['Weekly', 'Every 2 weeks', 'Monthly', 'Monthly (same weekday)', 'Yearly'];
+var calSheet_ = function () { return survSheet_(T_CAL, CAL_HEAD, [11]); };
+var linkSheet_ = function () { return survSheet_(T_CALLINK, LINK_HEAD, [4]); };
+function hm_(v) { // a time cell or text ("9:00 AM", "18:30", "9am") as "HH:mm"
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'HH:mm');
+  var m = String(v || '').trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$/); if (!m) return '';
+  var h = +m[1], mi = +(m[2] || 0); if (m[3]) { if (h === 12) h = 0; if (m[3].charAt(0) === 'p') h += 12; }
+  return h > 23 || mi > 59 ? '' : (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+}
+function calCols_(sh) {
+  var m = heads_(sh);
+  return { m: m, date: col_(m, ['date', 'start date']), end: col_(m, ['end date']), s: col_(m, ['start time', 'time']), e: col_(m, ['end time']),
+    t: col_(m, ['event', 'title']), p: col_(m, ['place', 'where', 'location']), n: col_(m, ['notes']), rep: col_(m, ['repeats']),
+    until: col_(m, ['repeat until']), by: col_(m, ['added by']), id: col_(m, ['id']) };
+}
+function calRead_() {
+  var sh = calSheet_(), c = calCols_(sh), last = sh.getLastRow(), out = [];
+  if (last >= 2 && c.date) sh.getRange(2, 1, last - 1, c.m._w).getValues().forEach(function (r, i) {
+    var g = function (x) { return x ? r[x - 1] : ''; }, d = g(c.date);
+    if (!(d instanceof Date) && /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(d))) d = dateOf_(d);
+    if (!(d instanceof Date) || !String(g(c.t)).trim()) return;
+    var ed = g(c.end), un = g(c.until), rep = String(g(c.rep)).trim();
+    out.push({ row: i + 2, id: String(g(c.id)).trim(), k: key_(d), ek: ed instanceof Date && ed > d ? key_(ed) : '', s: hm_(g(c.s)), e: hm_(g(c.e)),
+      t: String(g(c.t)).trim(), p: String(g(c.p)).trim(), n: String(g(c.n)).trim(),
+      rep: CAL_REP.filter(function (x) { return x.toLowerCase() === rep.toLowerCase(); })[0] || '', until: un instanceof Date ? key_(un) : '', by: String(g(c.by)) });
+  });
+  return out;
+}
+function linksRead_() {
+  var sh = linkSheet_(), m = heads_(sh), last = sh.getLastRow(), out = [];
+  var cn = col_(m, ['name']), cl = col_(m, ['link', 'url']), cb = col_(m, ['added by']), ci = col_(m, ['id']);
+  if (last >= 2 && cl) sh.getRange(2, 1, last - 1, m._w).getValues().forEach(function (r, i) {
+    var url = String(r[cl - 1] || '').trim(); if (!url) return;
+    out.push({ row: i + 2, id: String(ci ? r[ci - 1] : '').trim() || 'L' + (i + 2), name: String(cn ? r[cn - 1] : '').trim() || 'Calendar', url: url, by: cb ? String(r[cb - 1]) : '' });
+  });
+  return out;
+}
+// webcal:// is the same as https://
+function icsUrl_(u) { u = String(u || '').trim(); return /^webcals?:\/\//i.test(u) ? 'https://' + u.replace(/^webcals?:\/\//i, '') : u; }
+function linkKey_(url) { return 'ics_' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, url, Utilities.Charset.UTF_8)).replace(/[^a-z0-9]/gi, '').slice(0, 30); }
+// the events of one link, from ~2 months back to ~13 months ahead; kept for an hour so loading stays fast
+function feed_(L, fresh) {
+  var url = icsUrl_(L.url), ck = linkKey_(url), cache = CacheService.getScriptCache();
+  if (!fresh) { var hit = cache.get(ck); if (hit) { try { return JSON.parse(hit); } catch (e) { /* fetch again */ } } }
+  var out;
+  try {
+    if (!/^https:\/\//i.test(url)) throw new Error('The link must start with https:// or webcal://');
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true }), code = res.getResponseCode(), txt = res.getContentText();
+    if (code !== 200) throw new Error(code === 404 ? 'Link not found (404). Is the calendar still shared?' : code === 401 || code === 403 ? 'This calendar is private. Use its public or secret iCal link.' : 'The calendar server answered ' + code + '.');
+    if (txt.indexOf('BEGIN:VCALENDAR') < 0) throw new Error('This link is not an iCal (.ics) calendar.');
+    var from = new Date(), to = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 62); to.setHours(0, 0, 0, 0); to.setDate(to.getDate() + 400);
+    var ev = icsParse_(txt, from, to).slice(0, 600);
+    out = { ev: ev, at: new Date().toISOString() };
+    var js = JSON.stringify(out); while (js.length > 95000 && out.ev.length) { out.ev = out.ev.slice(0, Math.floor(out.ev.length * 0.8)); js = JSON.stringify(out); }
+    cache.put(ck, js, 3600);
+  } catch (err) {
+    out = { ev: [], err: String(err && err.message || err) };
+    try { cache.put(ck, JSON.stringify(out), 600); } catch (e) { /* no cache */ }
+  }
+  return out;
+}
+function calFor_(me) {
+  var can = isFull_(me.access), pm = pmRead_().days, links = linksRead_();
+  return {
+    can: can,
+    events: calRead_().map(function (e) { delete e.row; return e; }),
+    pm: Object.keys(pm).map(function (k) { return { k: k, note: pm[k].note }; }),
+    feeds: links.map(function (L) { var f = feed_(L, false), o = { id: L.id, name: L.name, ev: f.ev, err: f.err || '' }; if (can) { o.url = L.url; o.by = L.by; } return o; })
+  };
+}
+
+/* ---------- reading iCal (.ics) ---------- */
+function icsText_(s) { return String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim(); }
+// "20270103", "20270103T090000", "20270103T020000Z" (+ TZID) → { d: Date in the script's time zone, allDay }
+function icsDate_(v, params) {
+  var m = String(v || '').trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/); if (!m) return null;
+  if (!m[4]) return { d: new Date(+m[1], +m[2] - 1, +m[3]), allDay: true };
+  var y = +m[1], mo = +m[2] - 1, da = +m[3], h = +m[4], mi = +m[5], tzid = (params.match(/TZID=([^;:]+)/i) || [])[1];
+  tzid = tzid ? tzid.replace(/^"|"$/g, '') : '';
+  if (m[7] || (tzid && tzid.indexOf('/') > 0 && tzid !== tz_())) {
+    var guess = Date.UTC(y, mo, da, h, mi), off = 0;
+    if (!m[7]) { try { var z = Utilities.formatDate(new Date(guess), tzid, 'Z'); off = (z.charAt(0) === '-' ? -1 : 1) * (+z.slice(1, 3) * 60 + +z.slice(3, 5)) * 60000; } catch (e) { off = null; } }
+    if (off !== null) { var p = Utilities.formatDate(new Date(guess - off), tz_(), 'yyyy-M-d-H-m').split('-').map(Number); return { d: new Date(p[0], p[1] - 1, p[2], p[3], p[4]), allDay: false }; }
+  }
+  return { d: new Date(y, mo, da, h, mi), allDay: false }; // wall-clock time
+}
+function icsParse_(txt, from, to) {
+  var lines = String(txt).replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n'), evs = [], cur = null, depth = 0;
+  lines.forEach(function (ln) {
+    if (/^BEGIN:VEVENT/i.test(ln)) { cur = { ex: [] }; depth = 0; return; }
+    if (!cur) return;
+    if (/^BEGIN:/i.test(ln)) { depth++; return; } // e.g. VALARM
+    if (/^END:VEVENT/i.test(ln)) { evs.push(cur); cur = null; return; }
+    if (/^END:/i.test(ln)) { depth--; return; }
+    if (depth) return;
+    var i = ln.indexOf(':'); if (i < 0) return;
+    var head = ln.slice(0, i), val = ln.slice(i + 1), name = head.split(';')[0].toUpperCase(), params = head.slice(name.length);
+    if (name === 'EXDATE') val.split(',').forEach(function (x) { var d = icsDate_(x, params); if (d) cur.ex.push(key_(d.d)); });
+    else cur[name] = { v: val, p: params };
+  });
+  var over = {}, out = [];
+  evs.forEach(function (e) { if (e['RECURRENCE-ID'] && e.UID) { var r = icsDate_(e['RECURRENCE-ID'].v, e['RECURRENCE-ID'].p); if (r) over[e.UID.v + '|' + key_(r.d)] = 1; } });
+  var hhmm = function (d) { return Utilities.formatDate(d, tz_(), 'HH:mm'); };
+  evs.forEach(function (e) {
+    if (!e.DTSTART || (e.STATUS && /CANCEL/i.test(e.STATUS.v))) return;
+    var st = icsDate_(e.DTSTART.v, e.DTSTART.p); if (!st) return;
+    var en = e.DTEND ? icsDate_(e.DTEND.v, e.DTEND.p) : null, dur;
+    if (en) dur = en.d - st.d;
+    else if (e.DURATION) { var dm = e.DURATION.v.match(/P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/) || []; dur = ((+dm[1] || 0) * 7 * 1440 + (+dm[2] || 0) * 1440 + (+dm[3] || 0) * 60 + (+dm[4] || 0)) * 60000; }
+    else dur = st.allDay ? 86400000 : 0;
+    var starts = e.RRULE && !e['RECURRENCE-ID'] ? rrule_(e.RRULE.v, st.d, from, to) : [st.d];
+    var uid = e.UID ? e.UID.v : '';
+    starts.forEach(function (s) {
+      var k = key_(s);
+      if (s < from && new Date(s.getTime() + dur) < from) return; if (s > to) return;
+      if (e.ex.indexOf(k) >= 0 || (e.RRULE && !e['RECURRENCE-ID'] && over[uid + '|' + k])) return;
+      var end = new Date(s.getTime() + dur), ek = '';
+      if (st.allDay) { var last = new Date(end); last.setDate(last.getDate() - 1); if (last > s) ek = key_(last); }
+      else if (key_(end) !== k && end - s > 0) { var le = new Date(end.getTime() - 1); if (key_(le) !== k) ek = key_(le); }
+      out.push({ t: icsText_(e.SUMMARY && e.SUMMARY.v) || '(No title)', k: k, ek: ek, s: st.allDay ? '' : hhmm(s), e: st.allDay || !dur ? '' : hhmm(end),
+        p: icsText_(e.LOCATION && e.LOCATION.v).slice(0, 200), n: icsText_(e.DESCRIPTION && e.DESCRIPTION.v).slice(0, 400), uid: uid });
+    });
+  });
+  return out.sort(function (a, b) { return dateOf_(a.k) - dateOf_(b.k) || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0); });
+}
+// the start dates of a repeating event (RRULE), between from and to
+var WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+function rrule_(rule, start, from, to) {
+  var R = {}; String(rule).split(';').forEach(function (p) { var kv = p.split('='); R[String(kv[0]).toUpperCase()] = kv[1] || ''; });
+  var freq = R.FREQ, iv = Math.max(1, +R.INTERVAL || 1), count = +R.COUNT || 0, until = R.UNTIL ? icsDate_(R.UNTIL, '') : null;
+  var stop = until ? until.d : null; if (until && until.allDay) { stop = new Date(until.d); stop.setHours(23, 59, 59); }
+  var byday = R.BYDAY ? R.BYDAY.split(',').map(function (x) { var m = x.match(/^([+-]?\d+)?([A-Z]{2})$/); return m ? { n: +(m[1] || 0), w: WD[m[2]] } : null; }).filter(Boolean) : [];
+  var bymd = R.BYMONTHDAY ? R.BYMONTHDAY.split(',').map(Number) : [], bymo = R.BYMONTH ? R.BYMONTH.split(',').map(function (x) { return +x - 1; }) : [];
+  var h = start.getHours(), mi = start.getMinutes(), out = [], n = 0, guard = 0;
+  var at = function (y, m, d) { var x = new Date(y, m, d, h, mi); return x.getMonth() === ((m % 12) + 12) % 12 ? x : null; };
+  var inMonth = function (y, m) { // the days a monthly/yearly rule picks in one month
+    var days = [], dim = new Date(y, m + 1, 0).getDate();
+    if (bymd.length) bymd.forEach(function (d) { var dd = d > 0 ? d : dim + d + 1; if (dd >= 1 && dd <= dim) days.push(dd); });
+    else if (byday.length) byday.forEach(function (b) {
+      var all = []; for (var d = 1; d <= dim; d++) if (new Date(y, m, d).getDay() === b.w) all.push(d);
+      if (!b.n) days = days.concat(all); else { var pick = b.n > 0 ? all[b.n - 1] : all[all.length + b.n]; if (pick) days.push(pick); }
+    });
+    else days.push(start.getDate());
+    return days.sort(function (a, b) { return a - b; }).map(function (d) { return at(y, m, d); }).filter(Boolean);
+  };
+  var emit = function (cands) {
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i]; if (c < start) continue;
+      if ((stop && c > stop) || (count && n >= count) || c > to) return false;
+      n++; if (c >= from || c.getTime() + 86400000 * 40 >= from.getTime()) out.push(c);
+    }
+    return true;
+  };
+  if (freq === 'DAILY') { for (var d = new Date(start); guard++ < 20000; d.setDate(d.getDate() + iv)) if (!emit([new Date(d)])) break; }
+  else if (freq === 'WEEKLY') {
+    var ws = new Date(start.getFullYear(), start.getMonth(), start.getDate() - ((start.getDay() + 6) % 7), h, mi); // Monday of the first week
+    var wds = byday.length ? byday.map(function (b) { return (b.w + 6) % 7; }).sort() : [(start.getDay() + 6) % 7];
+    for (; guard++ < 5000; ws.setDate(ws.getDate() + 7 * iv)) if (!emit(wds.map(function (o) { return new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + o, h, mi); }))) break;
+  } else if (freq === 'MONTHLY') {
+    for (var k = 0; guard++ < 2000; k += iv) { var y = start.getFullYear(), m = start.getMonth() + k; if (!emit(inMonth(new Date(y, m, 1).getFullYear(), new Date(y, m, 1).getMonth()))) break; }
+  } else if (freq === 'YEARLY') {
+    for (var yy = start.getFullYear(); guard++ < 200; yy += iv) {
+      var ms = bymo.length ? bymo : [start.getMonth()], c = [];
+      ms.forEach(function (mm) { c = c.concat(bymd.length || byday.length ? inMonth(yy, mm) : [at(yy, mm, start.getDate())].filter(Boolean)); });
+      if (!emit(c.sort(function (a, b) { return a - b; }))) break;
+    }
+  } else return [start];
+  return out;
+}
+
+/* ---------- changing the calendar ---------- */
+// op: { t:'cal', put: {id,k,ek,s,e,t,p,n,rep,until} } | { t:'cal', del: id }
+//     { t:'callink', put: {id,name,url} } | { t:'callink', del: id } | { t:'callink', refresh: true }
+//     { t:'calimport', ics: text }  → adds the file's events for the next 12 months (not ones already there)
+function writeCal_(me, op, info) {
+  var sh = calSheet_(), c = calCols_(sh), list = calRead_(), find = function (id) { return list.filter(function (e) { return e.id === id; })[0]; };
+  var rowOf = function (e, was) {
+    var row = was ? sh.getRange(was.row, 1, 1, sh.getLastColumn()).getValues()[0] : Array(Math.max(sh.getLastColumn(), CAL_HEAD.length)).fill('');
+    var set = function (col, v) { if (col) row[col - 1] = v; }, isK = function (k) { return /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(k || '')); };
+    set(c.date, dateOf_(e.k)); set(c.end, isK(e.ek) && e.ek !== e.k ? dateOf_(e.ek) : ''); set(c.s, hm_(e.s) ? fmtHm_(hm_(e.s)) : ''); set(c.e, hm_(e.e) ? fmtHm_(hm_(e.e)) : '');
+    set(c.t, String(e.t || '').trim().slice(0, 150)); set(c.p, String(e.p || '').trim().slice(0, 200)); set(c.n, String(e.n || '').trim().slice(0, 1000));
+    set(c.rep, CAL_REP.indexOf(e.rep) >= 0 ? e.rep : ''); set(c.until, CAL_REP.indexOf(e.rep) >= 0 && isK(e.until) ? dateOf_(e.until) : '');
+    if (!was) set(c.by, me.name); set(c.id, String(e.id || Utilities.getUuid()).slice(0, 60));
+    return row;
+  };
+  var fmtCells = function (r, n) { [c.date, c.end, c.until].forEach(function (x) { if (x) sh.getRange(r, x, n, 1).setNumberFormat('ddd mmm d, yyyy'); }); };
+  if (op.t === 'cal' && op.del) { var d = find(op.del); if (!d) return []; sh.deleteRow(d.row); return ['Calendar: removed ' + d.t + ' (' + Utilities.formatDate(dateOf_(d.k), tz_(), 'MMM d') + ')']; }
+  if (op.t === 'cal' && op.put) {
+    var e = op.put; if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(e.k || '')) || !String(e.t || '').trim()) return [];
+    var was = e.id ? find(e.id) : null, r = was ? was.row : sh.getLastRow() + 1, row = rowOf(e, was);
+    sh.getRange(r, 1, 1, row.length).setValues([row]); fmtCells(r, 1);
+    return ['Calendar: ' + (was ? 'changed ' : 'added ') + String(e.t).trim() + ' (' + Utilities.formatDate(dateOf_(e.k), tz_(), 'MMM d') + ')'];
+  }
+  if (op.t === 'calimport') {
+    var from = new Date(); from.setHours(0, 0, 0, 0); var to = new Date(from); to.setFullYear(to.getFullYear() + 1);
+    var have = {}; list.forEach(function (x) { have[x.t.toLowerCase() + '|' + x.k + '|' + x.s] = 1; });
+    var add = [], skip = 0;
+    icsParse_(String(op.ics || ''), from, to).forEach(function (x) {
+      var kk = x.t.toLowerCase() + '|' + x.k + '|' + x.s; if (have[kk]) { skip++; return; } have[kk] = 1;
+      if (add.length < 400) add.push(rowOf({ k: x.k, ek: x.ek, s: x.s, e: x.e, t: x.t, p: x.p, n: x.n }, null)); else skip++;
+    });
+    info.added = add.length; info.skipped = skip;
+    if (!add.length) return [];
+    var at = sh.getLastRow() + 1; sh.getRange(at, 1, add.length, add[0].length).setValues(add); fmtCells(at, add.length);
+    return ['Calendar: imported ' + add.length + ' event' + (add.length === 1 ? '' : 's') + ' from a file'];
+  }
+  if (op.t === 'callink') {
+    var ls = linkSheet_(), lm = heads_(ls), L = linksRead_(), lf = function (id) { return L.filter(function (x) { return x.id === id; })[0]; };
+    if (op.refresh) { var cache = CacheService.getScriptCache(); L.forEach(function (x) { cache.remove(linkKey_(icsUrl_(x.url))); }); return ['Calendar: refreshed the linked calendars']; }
+    if (op.del) { var x = lf(op.del); if (!x) return []; ls.deleteRow(x.row); return ['Calendar: removed the link ' + x.name]; }
+    if (op.put) {
+      var p = op.put, url = String(p.url || '').trim(); if (!/^(https|webcals?):\/\//i.test(url)) return [];
+      var w = lf(p.id), rw = w ? w.row : ls.getLastRow() + 1, vals = ls.getRange(rw, 1, 1, Math.max(ls.getLastColumn(), LINK_HEAD.length)).getValues()[0];
+      var put = function (names, v) { var cc = col_(lm, names); if (cc) vals[cc - 1] = v; };
+      put(['name'], String(p.name || '').trim().slice(0, 80) || 'Calendar'); put(['link', 'url'], url); put(['id'], String(p.id || Utilities.getUuid()).slice(0, 60));
+      if (!w) put(['added by'], me.name);
+      ls.getRange(rw, 1, 1, vals.length).setValues([vals]);
+      var f = feed_({ url: url }, true); info.feed = { n: f.ev.length, err: f.err || '' };
+      return ['Calendar: ' + (w ? 'changed' : 'linked') + ' ' + (String(p.name || '').trim() || 'a calendar')];
+    }
+  }
+  return [];
+}
+// Run this once from the editor (select it, then ▶ Run) so Google asks you to allow reading calendar links.
+function allowCalendarLinks() { UrlFetchApp.fetch('https://calendar.google.com', { muteHttpExceptions: true }); }
+function fmtHm_(hm) { var p = hm.split(':').map(Number), h = p[0] % 12 || 12; return h + ':' + (p[1] < 10 ? '0' : '') + p[1] + (p[0] < 12 ? ' AM' : ' PM'); }
 
 /* ===================== one-time setup ===================== */
 

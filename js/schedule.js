@@ -640,6 +640,8 @@ function all(){renderSunday();renderMonth();renderTeam();renderMe()}
 
 // ---------- Me: my Sundays (this week, this month) ----------
 let meView='week',meMonth=null;
+window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
+window.BHBC_SUN={time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function meCard(i){const d=DATES[i],k=key(d),me=myName(),rs=mineOn(i),out=isOut(k,me),why=outWhy[k+'|'+me],past=d<today0();
  return `<div class="card mecard${out?' out':''}${past?' past':''}"><div class="medate"><small>${fmt(d,{weekday:'short'}).toUpperCase()}</small><b>${d.getDate()}</b><small>${fmt(d,{month:'short'})}</small></div><div class="mebody">`+
@@ -684,7 +686,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey')),()=>ON()&&a==='user'?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()&&a==='user'?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

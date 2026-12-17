@@ -313,9 +313,9 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-const VIEWS = ['me', 'sunday', 'month', 'team', 'prayer', 'survey', 'finance', 'meetings'];
+const VIEWS = ['me', 'sunday', 'month', 'team', 'prayer', 'survey', 'finance', 'calendar', 'meetings'];
 // the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team.
-const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['meetings', ['meetings']]];
+const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['calendar', ['calendar']], ['meetings', ['meetings']]];
 const tabOf = v => (TABS.find(t => t[1].includes(v)) || [v])[0];
 // which pages this person may open (set by the schedule code once we know who is logged in)
 let viewOk = () => true, homeView = () => 'sunday';
@@ -360,7 +360,7 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m 
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

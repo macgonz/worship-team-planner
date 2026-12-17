@@ -1,7 +1,7 @@
 /* BHBCapp offline support: the app's own files are cached so it opens without a connection.
    Online, every open loads the newest files; the saved copies are used only when offline. */
-const CACHE = 'bhbcapp-v13';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/schedule.js', 'js/meeting.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js',
+const CACHE = 'bhbcapp-v14';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/schedule.js', 'js/meeting.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/calendar.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/xlsx.full.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

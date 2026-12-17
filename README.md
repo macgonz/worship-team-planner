@@ -40,6 +40,7 @@ BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone log
 - **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything; only they see Meetings).
 - **Schedules** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Everyone sees their own Wednesdays on the Me tab.
 - **Survey** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
+- **Calendar** is for everyone: every Sunday service, the Wednesday prayer meetings, church events and linked calendars, by month. Full Access admins and the Super User add events (one day, several days, or repeating), link calendars from Google, Apple or Outlook by their iCal link, and import .ics files. Anyone can save an event or a whole month to their phone's calendar.
 - **Finance** (income, expenses, weekly and monthly reports in Thai Baht) is for the people with *Finance* in **Extra tabs**, and the Super User.
 - Without a web app address in `js/config.js`, the app works on its own and saves in each browser, as before.
 
