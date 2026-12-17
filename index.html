@@ -54,6 +54,7 @@
       <a href="#me" id="t-me" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Me</span></a>
       <a href="#sunday" id="t-worship"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Worship</span></a>
       <a href="#prayer" id="t-schedules" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14.5h2M14 14.5h2M8 18h2"/></svg><span>Schedules</span></a>
+      <a href="#finance" id="t-finance" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg><span>Finance</span></a>
       <a href="#meetings" id="t-meetings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v4"/></svg><span>Meetings</span></a>
       <button type="button" class="tmore" id="t-more" aria-haspopup="true" aria-expanded="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>More</span></button>
     </nav>
@@ -198,6 +199,22 @@
   <datalist id="dl-pm-speaker"></datalist><datalist id="dl-pm-focus"></datalist><datalist id="dl-pm-song"></datalist><datalist id="dl-pm-leaders"></datalist>
 </section>
 
+<section id="p-finance" class="view" hidden>
+  <div class="vhead">
+    <div><h2>Finance</h2><p class="sub" id="fnSub">Income and expenses, in Thai Baht.</p></div>
+    <div class="mnav"><button class="arr2" id="fnPrev" aria-label="Previous">‹</button><b class="pmmon fnlabel" id="fnLabel"></b><button class="arr2" id="fnNext" aria-label="Next">›</button></div>
+  </div>
+  <div class="seg" role="group" aria-label="Period"><button id="fnWeek" aria-pressed="false">Week</button><button id="fnMonth" aria-pressed="true">Month</button></div>
+  <div class="stats fnstats" id="fnSum"></div>
+  <div class="acts fnacts">
+    <button class="pri" id="fnAddIn">+ Income</button>
+    <button class="dark" id="fnAddEx">+ Expense</button>
+    <button id="fnReport">Report</button>
+    <button id="fnCats">Categories</button>
+  </div>
+  <div id="fnList"></div>
+</section>
+
 <section id="p-meetings" hidden>
   <div class="bar">
     <div><h2>Team meeting recorder</h2><p class="sub">Record the meeting, check the transcript, then get a summary with action items.</p></div>
@@ -337,6 +354,49 @@
       <button id="pmJpg">Save as JPG</button>
       <button class="dark" id="pmPdf">Save as PDF</button>
       <button class="pri" id="pmClose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="modal bs" id="fnModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fnTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="fnTitle">Add expense</h2>
+    <div class="seg" role="group" aria-label="Type"><button type="button" id="fnTIn" aria-pressed="false">Income</button><button type="button" id="fnTEx" aria-pressed="true">Expense</button></div>
+    <div class="fnform">
+      <label>Date<input type="date" id="fnDate"></label>
+      <label>Amount (฿)<input type="text" id="fnAmt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      <label class="wide">Category<select id="fnCat"></select></label>
+      <label class="wide">Description<input type="text" id="fnDesc" autocomplete="off" placeholder="e.g. Mothers’ Day gifts"></label>
+    </div>
+    <p class="fieldmsg" id="fnMsg" aria-live="polite"></p>
+    <div class="sfoot"><button class="ghostwarn" id="fnDel">Delete</button><button id="fnCancel">Cancel</button><button class="dark" id="fnSave">Save</button></div>
+  </div>
+</div>
+<div class="modal bs" id="fnCatModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fnCatTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="fnCatTitle">Categories</h2>
+    <p class="sub">One per line. Entries keep their category even if you remove it here.</p>
+    <div class="fnform">
+      <label>Income<textarea id="fnCatIn" rows="8"></textarea></label>
+      <label>Expenses<textarea id="fnCatEx" rows="8"></textarea></label>
+    </div>
+    <div class="sfoot"><button id="fnCatCancel">Cancel</button><button class="dark" id="fnCatSave">Save</button></div>
+  </div>
+</div>
+<div class="modal week" id="fnRModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fnRTitle">
+    <div class="wtop">
+      <div><h2 id="fnRTitle">Report</h2><p class="sub" id="fnRSub">Slides, 16:9. The PDF, JPG and PowerPoint look exactly like this.</p></div>
+      <div class="wnav"><button id="fnRPrev" aria-label="Previous">&larr;</button><span id="fnRLabel"></span><button id="fnRNext" aria-label="Next">&rarr;</button></div>
+    </div>
+    <div class="a4wrap"><div class="fnslides" id="fnSlides"></div></div>
+    <div class="sfoot">
+      <button id="fnDrive">Save to Drive</button>
+      <button id="fnJpg">Save as JPG</button>
+      <button id="fnPptx">Save as PowerPoint</button>
+      <button class="dark" id="fnPdf">Save as PDF</button>
+      <button class="pri" id="fnRClose">Close</button>
     </div>
   </div>
 </div>
@@ -482,5 +542,6 @@
 <script src="js/schedule.js"></script>
 <script src="js/meeting.js"></script>
 <script src="js/prayer.js"></script>
+<script src="js/finance.js"></script>
 </body>
 </html>

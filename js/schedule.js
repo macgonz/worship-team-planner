@@ -684,7 +684,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  const t=[...$('dsave').childNodes].pop();if(t&&t.nodeType===3)t.textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='prayer':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules')),()=>ON()&&a==='user'?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance')),()=>ON()&&a==='user'?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

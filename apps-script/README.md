@@ -79,3 +79,11 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 - **Prayer Meeting Schedule** tab: one row per meeting: Date, Note (e.g. Good Friday), PM Speaker, Prayer Focus, Song Leader, Prayer Leader 1, 2, 3… The app writes it; you can edit it too. January to March 2027 were added once, from the printed schedules.
 - **NONE** means a part isn't needed that day.
 - Everyone sees their own Wednesdays on the **Me** tab. The whole schedule is only on the Schedules tab.
+
+## Finance (the Finance tab)
+
+- For people with *Finance* in **Extra tabs** (Melcris), and the Super User. No one else can read or change it.
+- **Finance** tab: one row per entry: Date, Type (Income or Expense), Category, Description, Amount (THB), Added by, Changed on, and a hidden ID. The app writes it; you can add rows by hand too (Date, Type and Amount are enough).
+- **Finance Categories** tab: the income and expense categories to pick from. They can also be changed in the app.
+- Reports cover a week (Sunday to Saturday) or a month: cash in by category, every expense numbered, Total Expenses, and a box with Total Cash In, Expenses and Surplus (green) or Deficit (red). Save as PDF, JPG (one per slide) or PowerPoint, or to the **Finance** folder in Drive.
+

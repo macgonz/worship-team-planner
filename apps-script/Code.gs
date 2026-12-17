@@ -18,7 +18,7 @@ var SHEET_ID = '17N2hulnu-mWfvqjB-poVqqaiLfTbnRDj8HCWGgygiIg';
 function ss_() { return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID); }
 // A pop-up when run from the sheet; otherwise the message goes to the Execution log.
 function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
-var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups' };
+var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance' };
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -42,7 +42,7 @@ var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ush
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists',
-  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule';
+  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -290,6 +290,7 @@ function loadFor_(me) {
   var d = readAll_();
   d.ok = true; d.ver = ver_(); d.me = { name: me.name, access: me.access, tabs: me.tabs };
   d.pm = pmFor_(me);
+  if (canFin_(me)) d.fin = finRead_();
   // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
   if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
   if (me.access === 'user') {
@@ -341,6 +342,9 @@ function save_(me, ops) {
         sheet_(T_MEET).appendRow([op.date ? dateOf_(op.date) : new Date(), op.title || 'Team meeting', (op.kp || []).join('\n'), (op.dec || []).join('\n'),
           (op.acts || []).map(function (a) { return a.join(' · '); }).join('\n'), me.name]);
         log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
+      } else if (op.t === 'fin') {
+        if (!canFin_(me)) { rejected++; return; }
+        log = log.concat(writeFin_(me, op));
       } else if (op.t === 'pm') {
         if (!canPM_(me)) { rejected++; return; }
         log = log.concat(writePM_(op));
@@ -467,7 +471,8 @@ function subfolder_(kind) {
 
 function saveFile_(me, req) {
   var kind = req.folder;
-  if (me.access === 'user') return { ok: false, error: 'Only admins can save files to the shared folder.' };
+  if (kind === 'finance') { if (!canFin_(me)) return { ok: false, error: 'Only Finance can save to the Finance folder.' }; }
+  else if (me.access === 'user' && !(kind === 'lineups' && canPM_(me))) return { ok: false, error: 'Only admins can save files to the shared folder.' };
   if (kind === 'backups' && !isFull_(me.access)) return { ok: false, error: 'Only Full Access admins can save backups.' };
   var name = String(req.name || 'file').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
   var blob = Utilities.newBlob(Utilities.base64Decode(req.data || ''), req.mime || 'application/octet-stream', name);
@@ -478,6 +483,7 @@ function saveFile_(me, req) {
 // Daily backup of everything into Backups (set up by setupSheet).
 function dailyBackup() {
   var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  d.prayer = pmRead_(); d.finance = finRead_();
   d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
   subfolder_('backups').createFile('BHBCapp backup ' + stamp + '.json', JSON.stringify(d), 'application/json');
 }
@@ -682,6 +688,98 @@ function pmSeed_() {
   var sh = pmSheet_();
   if (sh.getLastRow() < 2) writePM_({ days: PM_SEED.map(function (r) { return { k: r[0], note: r[1], focus: r[2], song: r[3], speaker: '', leaders: r[4] }; }) });
   pr.setProperty('pmSeeded', '1');
+}
+
+/* ===================== Finance ===================== */
+
+// "Finance" tab: one row per income or expense, in Thai Baht. "Finance Categories": the categories to pick from.
+// Only people with Finance in Extra tabs (and the Super User) can read or change them.
+var FIN_HEAD = ['Date', 'Type', 'Category', 'Description', 'Amount (THB)', 'Added by', 'Changed on', 'ID'];
+var FIN_CATS = { income: ['Tithes', 'Offerings', 'Love gifts', 'Other income'],
+  expense: ['Rent', 'Utilities', 'Honorarium', 'Food and fellowship', 'Ministry supplies', 'Transportation', 'Events', 'Gifts', 'Other expenses'] };
+function canFin_(me) { return me.access === 'super' || (me.tabs || []).indexOf('finance') >= 0; }
+function finSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName(T_FIN);
+  if (!sh) sh = ss.insertSheet(T_FIN);
+  if (sh.getLastRow() < 1 || !String(sh.getRange(1, 1).getValue()).trim()) {
+    sh.getRange(1, 1, 1, FIN_HEAD.length).setValues([FIN_HEAD]); header_(sh, FIN_HEAD.length);
+    sh.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy'); sh.getRange('E2:E').setNumberFormat('#,##0.00');
+    sh.getRange('G2:G').setNumberFormat('mmm d, yyyy h:mm am/pm');
+    sh.setColumnWidth(1, 150); sh.setColumnWidth(3, 170); sh.setColumnWidth(4, 320); sh.setColumnWidth(5, 120); sh.hideColumns(8);
+  }
+  return sh;
+}
+function finCatSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName(T_FINCAT);
+  if (!sh) {
+    sh = ss.insertSheet(T_FINCAT);
+    sh.getRange(1, 1, 1, 2).setValues([['Income categories', 'Expense categories']]); header_(sh, 2);
+    var n = Math.max(FIN_CATS.income.length, FIN_CATS.expense.length), rows = [];
+    for (var i = 0; i < n; i++) rows.push([FIN_CATS.income[i] || '', FIN_CATS.expense[i] || '']);
+    sh.getRange(2, 1, n, 2).setValues(rows); sh.setColumnWidths(1, 2, 220);
+  }
+  return sh;
+}
+function finCols_(sh) {
+  var m = heads_(sh);
+  return { w: m._w, date: col_(m, ['date']), type: col_(m, ['type']), cat: col_(m, ['category']), desc: col_(m, ['description']),
+    amt: col_(m, ['amount*']), by: col_(m, ['added by']), on: col_(m, ['changed on']), id: col_(m, ['id']) };
+}
+function finRead_() {
+  var sh = finSheet_(), c = finCols_(sh), last = sh.getLastRow(), rows = [];
+  if (last >= 2) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r, i) {
+    var d = r[c.date - 1]; if (!(d instanceof Date) && String(d).trim()) d = new Date(d);
+    if (!(d instanceof Date) || isNaN(d)) return;
+    var g = function (x) { return x ? r[x - 1] : ''; }, amt = Number(String(g(c.amt)).replace(/[^0-9.\-]/g, '')) || 0;
+    var type = /^inc|^in$|cash in/i.test(String(g(c.type)).trim()) ? 'income' : 'expense';
+    rows.push({ id: String(g(c.id) || ('row' + (i + 2))), k: key_(d), type: type, cat: String(g(c.cat)).trim(), desc: String(g(c.desc)).trim(), amt: Math.abs(amt) });
+  });
+  var cs = finCatSheet_(), cats = { income: [], expense: [] };
+  if (cs.getLastRow() >= 2) cs.getRange(2, 1, cs.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    if (String(r[0]).trim()) cats.income.push(String(r[0]).trim());
+    if (String(r[1]).trim()) cats.expense.push(String(r[1]).trim());
+  });
+  return { rows: rows, cats: cats };
+}
+// op: { t:'fin', put: [{ id, k, type, cat, desc, amt }], del: [id], cats: { income: [], expense: [] } }
+function writeFin_(me, op) {
+  var sh = finSheet_(), c = finCols_(sh), cur = finRead_(), log = [], byId = {}, money = function (n) { return '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+  cur.rows.forEach(function (r) { byId[r.id] = r; });
+  var changed = false, now = new Date(), touched = {};
+  (op.del || []).forEach(function (id) { if (byId[id]) { log.push('Finance: removed ' + byId[id].desc + ' ' + money(byId[id].amt)); delete byId[id]; changed = true; } });
+  (op.put || []).forEach(function (x) {
+    if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(x.k || '')) || !x.id) return;
+    var r = { id: String(x.id).slice(0, 60), k: x.k, type: x.type === 'income' ? 'income' : 'expense', cat: String(x.cat || '').trim().slice(0, 60),
+      desc: String(x.desc || '').trim().slice(0, 200), amt: Math.round(Math.abs(Number(x.amt) || 0) * 100) / 100 };
+    var was = byId[r.id];
+    if (was && JSON.stringify(was) === JSON.stringify(r)) return;
+    log.push('Finance: ' + (was ? 'changed ' : 'added ') + (r.type === 'income' ? 'income ' : 'expense ') + (r.desc || r.cat) + ' ' + money(r.amt));
+    byId[r.id] = r; touched[r.id] = 1; changed = true;
+  });
+  if (changed) {
+    // keep "Added by" and "Changed on" of rows that didn't change
+    var keep = {}, last = sh.getLastRow();
+    if (last >= 2 && c.id) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) { keep[String(r[c.id - 1])] = r; });
+    var rows = Object.keys(byId).map(function (id) { return byId[id]; }).sort(function (a, b) { return dateOf_(a.k) - dateOf_(b.k); }).map(function (r) {
+      var old = keep[r.id], row = Array(c.w).fill('');
+      if (old) row = old.slice();
+      row[c.date - 1] = dateOf_(r.k); row[c.type - 1] = r.type === 'income' ? 'Income' : 'Expense'; row[c.cat - 1] = r.cat;
+      row[c.desc - 1] = r.desc; row[c.amt - 1] = r.amt; row[c.id - 1] = r.id;
+      if (touched[r.id] || !old) { row[c.by - 1] = me.name; row[c.on - 1] = now; }
+      return row;
+    });
+    if (last >= 2) sh.getRange(2, 1, last - 1, c.w).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, c.w).setValues(rows);
+  }
+  if (op.cats) {
+    var cs = finCatSheet_(), inc = (op.cats.income || []).map(String).filter(String), exp = (op.cats.expense || []).map(String).filter(String);
+    var n = Math.max(inc.length, exp.length, 1), lastC = cs.getLastRow(), vals = [];
+    for (var i = 0; i < n; i++) vals.push([inc[i] || '', exp[i] || '']);
+    if (lastC >= 2) cs.getRange(2, 1, lastC - 1, 2).clearContent();
+    cs.getRange(2, 1, n, 2).setValues(vals);
+    log.push('Finance: categories updated');
+  }
+  return log.length > 8 ? log.slice(0, 1).concat(['Finance: ' + (log.length - 1) + ' more changes']) : log;
 }
 
 /* ===================== one-time setup ===================== */
