@@ -92,17 +92,14 @@
     <p><b>Your team changed.</b> Rebuild the rest of the year so the line-ups use the changes. Changes you made by hand stay.</p>
     <button class="dark" id="rebuildRest">Rebuild from today</button>
   </div>
-  <div class="hero">
-    <svg class="hbeam" aria-hidden="true" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><path d="M200 -10 -40 60 -40 -10Z"/><path d="M200 -10 440 60 440 -10Z"/></svg>
-    <div class="hnav">
-      <button class="arr" id="prevSun" aria-label="Previous Sunday">‹</button>
-      <div class="hd"><small id="hsmall"></small><h2 id="hdate"></h2></div>
-      <button class="arr" id="nextSun" aria-label="Next Sunday">›</button>
-    </div>
-    <div class="hstat" id="hstat" role="status"></div>
+  <div class="shead">
+    <button class="arr" id="prevSun" aria-label="Previous Sunday">‹</button>
+    <div class="hd"><h2 id="hdate"></h2><small id="hsmall"></small></div>
+    <button class="arr" id="nextSun" aria-label="Next Sunday">›</button>
   </div>
+  <p class="hstat" id="hstat" role="status"></p>
   <div class="acts">
-    <button class="dark" id="shareSun"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share to group chat</button>
+    <button class="dark" id="shareSun">Share line-up</button>
     <details class="menu dots" id="sunMore"><summary aria-label="More actions">⋯</summary>
       <div class="list">
         <button id="wsum">Week preview<small>A picture of this week for the group chat</small></button>

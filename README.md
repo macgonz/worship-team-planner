@@ -66,13 +66,13 @@ Your team and schedule are saved on each device separately. Use **Save to Drive*
 5. After you change the team, a banner on the Sunday tab asks you to **Rebuild from today**. Past Sundays, and names you picked yourself, don't change.
 
 **Sunday tab**
-1. Use the arrows to move between Sundays. The card at the top says how many slots are filled and whether anything needs fixing.
+1. Use the arrows to move between Sundays. The line under the date says whether every place is filled, how many are still open, and anything to check. Each person has their own row; your own name shows as **You**.
 2. **Tap a name** to replace that person. The list shows the best fit first, with why (for example "Not serving yet this month · 4 this year"). People who can't serve that day are greyed out with the reason (away, kept apart from someone, already serving, over their limit). Then:
    - your pick stays, marked ✎ as **set by hand**;
    - the person you replaced is marked **can't make it** for that Sunday (tap their name in the yellow row to undo that);
    - with **Re-balance** on, the rest of that month is redone **for that role only**, so turns stay fair. The sheet shows what else will change before you confirm. Past Sundays, this Sunday's other slots and names set by hand don't change.
    - A message appears with **Undo** for 20 seconds.
-3. **Share to group chat** opens your phone's share menu (on a computer it copies the text). The **⋯** button next to it has **Week preview** and **Back up to Drive**. **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
+3. **Share line-up** opens your phone's share menu (on a computer it copies the text). The **⋯** button next to it has **Week preview** and **Back up to Drive**. **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
 4. **More** has **Refill this Sunday**, **Clear this Sunday** (with Undo) and **Open latest from Drive**.
 
 **Month tab**

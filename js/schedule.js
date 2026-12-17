@@ -234,17 +234,20 @@ const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 // ---------- Sunday ----------
 function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(),bad=issues(d,T),f=filled(day),pr=problems(i,T);
  const ni=nextIdx(),past=d<today0();
- $('hsmall').textContent=(i===ni&&!past?'Next Sunday':past?'Past Sunday':'Sunday')+' · '+serviceTime();
- $('hdate').textContent=fmt(d,{month:'long',day:'numeric',year:'numeric'});
+ $('hsmall').textContent=(past?'Past Sunday, ':'')+serviceTime()+' service';
+ $('hdate').textContent=fmt(d,{weekday:'long',month:'long',day:'numeric'});
  const [lo,hi]=navRange();$('prevSun').disabled=i<=lo;$('nextSun').disabled=i>=hi;
- $('hstat').innerHTML=pill('g',f+' of '+slotCount()+' filled')+(pr.length?pill('w','⚠ '+plural(pr.length,'thing')+' to fix'):pill('ok','✓ All set'));
- $('lineup').innerHTML=GROUPS.map(g=>`<div class="card grp"><h3 class="sec">${g.name}</h3>`+g.ids.map(id=>{const r=RO(id),names=day[id],why=names.filter(p=>p&&bad[p]).map(p=>'⚠ '+esc(p)+' '+esc(bad[p]));
-  const open=names.some(p=>!p);
-  const ed=canEdit(id),me=myName(),showBad=isAdmin();
-  return `<div class="r1 ${showBad&&(why.length||open)?'bad':''}"><span class="ric">${svg(id)}</span><div class="rb"><div class="rl">${r.name}${r.n>1?' · '+r.n:''}</div><div class="who">`+
-   names.map((p,j)=>!ed?(p?`<span class="nm ro${showBad&&bad[p]?' isbad':''}${p===me?' mine':''}">${av(p)}<span>${esc(p)}</span></span>`:`<span class="nm open ro"><span>Open</span></span>`):p?`<button class="nm${bad[p]?' isbad':''}" data-r="${id}" data-j="${j}" aria-label="${esc(r.one)}${r.n>1?' '+(j+1):''}: ${esc(p)}${isPin(k,id,j)?', set by hand':''}. Tap to replace">${av(p)}<span>${esc(p)}</span>${isPin(k,id,j)?'<span class="pinm" title="Set by hand">✎</span>':''}</button>`
-    :`<button class="nm open" data-r="${id}" data-j="${j}" aria-label="${esc(r.one)}${r.n>1?' '+(j+1):''} is open. Tap to fill"><span>Open slot</span><b>Fill</b></button>`).join('')+
-   `</div>${showBad&&why.length?`<div class="why">${why.join('<br>')}</div>`:''}</div></div>`}).join('')+'</div>').join('');
+ const tot=slotCount(),gap=tot-f,nfix=pr.length-gap;
+ $('hstat').className='hstat '+(gap||nfix>0?'w':'ok');
+ $('hstat').textContent=(gap?plural(gap,'place')+' to fill':'All '+tot+' places are filled')+(nfix>0?', '+plural(nfix,'thing')+' to check':'');
+ const me=myName(),showBad=isAdmin(),cap=t=>t.split(' ').map((w,n)=>n&&w!=='Sunday'?w.toLowerCase():w).join(' ');
+ const chip=(id,j,p,ed)=>{const r=RO(id),lab=esc(r.one)+(r.n>1?' '+(j+1):''),mine=p&&p===me,txt=mine?'You':esc(p),cls=(showBad&&p&&bad[p]?' isbad':'')+(mine?' mine':'');
+  if(!ed)return p?`<span class="nm ro${cls}" aria-label="${lab}: ${esc(p)}">${av(p)}<span>${txt}</span></span>`:'<span class="nm open ro"><span>Open</span></span>';
+  return p?`<button class="nm${cls}" data-r="${id}" data-j="${j}" aria-label="${lab}: ${esc(p)}${isPin(k,id,j)?', set by hand':''}. Tap to replace">${av(p)}<span>${txt}</span>${isPin(k,id,j)?'<span class="pinm" title="Set by hand">✎</span>':''}</button>`
+   :`<button class="nm open" data-r="${id}" data-j="${j}" aria-label="${lab} is open. Tap to fill"><span>Open slot</span><b>Fill</b></button>`};
+ $('lineup').innerHTML=GROUPS.map(g=>`<h3 class="grph">${esc(cap(g.name))}</h3><div class="card ulist">`+g.ids.map(id=>{const r=RO(id),names=day[id],ed=canEdit(id);
+  const why=showBad?names.filter(p=>p&&bad[p]).map(p=>'⚠ '+esc(p)+' '+esc(bad[p])):[];
+  return names.map((p,j)=>`<div class="lrow${showBad&&(!p||bad[p])?' bad':''}"><span class="lrl">${j?'':esc(r.name)}</span>${chip(id,j,p,ed)}</div>`).join('')+(why.length?`<div class="lwhy">${why.join('<br>')}</div>`:'')}).join('')+'</div>').join('');
  const eds=ROLES.filter(r=>canEdit(r.id));$('tapnote').hidden=!eds.length;
  $('tapnote').textContent=eds.length===ROLES.length?'Tap a name to replace someone.':'Tap a name in '+[...new Set(eds.map(r=>GROUPS.find(g=>g.ids.includes(r.id)).name))].join(' or ')+' to replace someone.';
  const ol=outs[k]||[];
