@@ -1112,3 +1112,7 @@ html{overflow-x:clip}
 #evsPer{margin:0 0 12px}
 .evswrap{background:var(--rose);border-radius:14px;padding:clamp(10px,3vw,24px);max-height:min(62vh,900px);overflow:auto}
 .evswrap canvas{display:block;width:min(100%,480px);height:auto;margin:0 auto;box-shadow:0 6px 24px #1e325733}
+
+/* previews: smaller buttons, centred */
+#wmodal .sfoot,#pmModal .sfoot{justify-content:center;gap:8px}
+#wmodal .sfoot button,#pmModal .sfoot button{min-height:38px;font-size:14px;padding:0 14px;border-radius:999px}

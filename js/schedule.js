@@ -498,7 +498,6 @@ $('wprev').onclick=()=>{if(PV.kind==='w')goSunday(cur-1);else PV.m=Math.max(0,PV
 $('wnext').onclick=()=>{if(PV.kind==='w')goSunday(cur+1);else PV.m=Math.min(11,PV.m+1);renderPv()};
 const pvText=()=>PV.kind==='w'?weekText():dutyText(DUTIES[PV.kind],PV.m);
 $('wcopy').onclick=async()=>{toast(await copyText(pvText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
-$('wprint').onclick=()=>{document.body.classList.add('pweek');addEventListener('afterprint',()=>document.body.classList.remove('pweek'),{once:true});print()};
 const pvFile=()=>PV.kind==='w'?safeName((settings.name||'BHBC')+' line-up '+key(DATES[cur])):safeName((settings.name||'BHBC')+' '+DUTIES[PV.kind].title.toLowerCase()+' '+year+'-'+pad2(PV.m+1));
 async function pvPdf(){const cv=await drawCard(pvSpec(PV.kind,PV.m));await loadPdf();const {jsPDF}=window.jspdf;
  const w=cv.width/PV_S*1.1,h=cv.height/PV_S*1.1,doc=new jsPDF({unit:'pt',format:[w,h],orientation:w>h?'landscape':'portrait'});
@@ -834,7 +833,6 @@ $('oOk').onclick=()=>{if(cantI==null)return;const k=cantI,me=myName(),why=$('oWh
  closeModal('omodal');save();all();toast('Sent. The admins will see it and find someone to cover.')};
 
 // ---------- Drive (shared folder, through the spreadsheet) ----------
-$('wdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{const n=pvFile();await BHBC.saveToDrive('lineups',n+'.pdf',await pvPdf());await BHBC.saveToDrive('lineups',n+'.jpg',await pvJpg());toast('Saved the PDF and JPG in the Line-ups folder.')});
 $('pdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{await BHBC.saveToDrive('lineups',safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('Saved the PDF in the Line-ups folder.')});
 
 // ---------- what this person sees ----------

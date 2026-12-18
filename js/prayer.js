@@ -485,10 +485,6 @@
   $('pmCopy').onclick = async () => { toast(await copyText(text()) ? 'Copied. Paste it into your group chat.' : 'Your browser blocked copying.'); };
   $('pmJpg').onclick = e => busy(e.currentTarget, 'Making JPG…', async () => { saveFile(fileName() + '.jpg', await jpg()); toast('JPG downloaded.'); });
   $('pmPdf').onclick = e => busy(e.currentTarget, 'Making PDF…', async () => { saveFile(fileName() + '.pdf', await pdf()); toast('PDF downloaded.'); });
-  $('pmDrive').onclick = e => busy(e.currentTarget, 'Saving to Drive…', async () => {
-    const n = fileName(); await BHBC.saveToDrive('lineups', n + '.pdf', await pdf()); await BHBC.saveToDrive('lineups', n + '.jpg', await jpg());
-    toast('Saved the PDF and JPG in the Line-ups folder.');
-  });
 
   // for tests and the console
   window.BHBC_PM = { get data() { return pm; }, render, plan, slots: monthSlots, mine: who => keys().map(k => ({ k, parts: partsOf(pm.days[k], who), note: pm.days[k].note, focus: pm.days[k].focus })) };
