@@ -321,7 +321,6 @@
   const evLogoP = () => evLogo || (evLogo = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo-mark.png'; }));
   function perRange() {
     const y = pAt.getFullYear(), m = pAt.getMonth();
-    if (per === 'y') return { a: new Date(y, 0, 1), b: new Date(y, 11, 31), label: String(y) };
     if (per === 'q') { const a = new Date(y, m - m % 3, 1), b = new Date(y, m - m % 3 + 3, 0); return { a, b, label: fmt(a, { month: 'long' }) + ' – ' + fmt(b, { month: 'long', year: 'numeric' }) }; }
     const a = new Date(y, m, 1); return { a, b: new Date(y, m + 1, 0), label: fmt(a, { month: 'long', year: 'numeric' }) };
   }
@@ -408,7 +407,7 @@
   $('clSum').onclick = () => { pAt = new Date(mon); sumPreview(); openModal('evsModal', 'evsClose'); };
   $('evsClose').onclick = () => closeModal('evsModal');
   $('evsPer').addEventListener('click', e => { const x = e.target.closest('[data-per]'); if (!x) return; per = x.dataset.per; sumPreview(); });
-  const step = n => { pAt = per === 'y' ? new Date(pAt.getFullYear() + n, pAt.getMonth(), 1) : new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'q' ? 3 : 1), 1); sumPreview(); };
+  const step = n => { pAt = new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'q' ? 3 : 1), 1); sumPreview(); };
   $('evsPrev').onclick = () => step(-1); $('evsNext').onclick = () => step(1);
   $('evsJpg').onclick = e => busy(e.currentTarget, 'Making JPG…', async () => { saveFile(sumName() + '.jpg', await sumJpg()); toast('JPG downloaded.'); });
   $('evsShare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] }));

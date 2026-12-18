@@ -1102,11 +1102,13 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
  .spck{color:var(--acct);font-weight:600;font-size:17px}
 }
 
-/* calendar: swipe between months */
+/* calendar: swipe between months. The sliding grid must never make the page wider, or the fixed tab bar jumps */
+html{overflow-x:clip}
+#p-calendar{overflow-x:clip}
 .clgrid{touch-action:pan-y}
-.clfoot{display:flex;flex-direction:column;align-items:center;gap:10px}
-.clfoot #clSum{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:0 20px;min-height:44px}
-.clfoot #clSum .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.clsum{display:flex;justify-content:center;margin:14px 0 22px}
+#clSum{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:0 22px;min-height:44px}
+#clSum .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #evsPer{margin:0 0 12px}
 .evswrap{background:var(--rose);border-radius:14px;padding:clamp(10px,3vw,24px);max-height:min(62vh,900px);overflow:auto}
 .evswrap canvas{display:block;width:min(100%,480px);height:auto;margin:0 auto;box-shadow:0 6px 24px #1e325733}
