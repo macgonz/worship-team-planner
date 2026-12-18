@@ -1101,3 +1101,6 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
  .spt{flex:1;min-width:0}.spt b{display:block;font-size:16px;font-weight:600}.spt small{display:block;color:var(--mute);font-size:13px}
  .spck{color:var(--acct);font-weight:600;font-size:17px}
 }
+
+/* calendar: swipe between months */
+.clgrid{touch-action:pan-y}

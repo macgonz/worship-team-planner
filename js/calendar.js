@@ -119,7 +119,7 @@
     $('clGrid').innerHTML = h;
     // list
     const ks = Object.keys(map).sort((x, y) => dOf(x) - dOf(y));
-    $('clSub').textContent = ks.length ? 'Tap a day or an event to see more.' : 'Sundays, prayer meetings and church events.';
+    $('clSub').textContent = (matchMedia('(pointer: coarse)').matches ? 'Swipe the calendar to change month. ' : '') + (ks.length ? 'Tap a day or an event to see more.' : 'Sundays, prayer meetings and church events.');
     $('clList').innerHTML = !ks.length ? `<div class="card pad"><p class="sub">Nothing on the calendar for ${esc(fmt(mon, { month: 'long' }))}${hidden.size ? ' (some calendars are hidden above)' : ''}.</p></div>` :
       ks.map(k => {
         const d = dOf(k);
@@ -131,10 +131,33 @@
       }).join('');
     render.map = map;
   }
-  const move = n => { mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; render(); };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const move = n => {
+    mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; render();
+    const g = $('clGrid'); g.style.transform = '';
+    if (!calm() && g.animate) g.animate([{ transform: `translateX(${n * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  };
+  // swipe the month grid left for next month, right for the one before
+  (() => {
+    const g = $('clGrid'); let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, horiz = null;
+    g.addEventListener('touchstart', e => { if (e.touches.length !== 1) { on = false; return; } const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY; t0 = Date.now(); dx = 0; on = true; horiz = null; }, { passive: true });
+    g.addEventListener('touchmove', e => {
+      if (!on) return; const p = e.touches[0]; dx = p.clientX - x0; const dy = p.clientY - y0;
+      if (horiz === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) horiz = Math.abs(dx) > Math.abs(dy) * 1.2;
+      if (horiz && !calm()) { g.style.transition = 'none'; g.style.transform = `translateX(${dx * 0.5}px)`; g.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, .4)); }
+    }, { passive: true });
+    const end = () => {
+      if (!on) return; on = false; g.style.opacity = '';
+      const fast = Date.now() - t0 < 600;
+      if (horiz && (Math.abs(dx) > 70 || (fast && Math.abs(dx) > 40))) { g.dataset.swiped = '1'; setTimeout(() => { delete g.dataset.swiped; }, 350); move(dx < 0 ? 1 : -1); }
+      else { g.style.transition = 'transform .18s ease-out'; g.style.transform = ''; }
+    };
+    g.addEventListener('touchend', end); g.addEventListener('touchcancel', end);
+  })();
   $('clPrev').onclick = () => move(-1); $('clNext').onclick = () => move(1);
   $('clToday').onclick = () => { const t = today0(); mon = new Date(t.getFullYear(), t.getMonth(), 1); sel = kOf(t); render(); const h = $('cl-' + sel); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   $('clGrid').addEventListener('click', e => {
+    if ($('clGrid').dataset.swiped) return;
     const b = e.target.closest('[data-k]'); if (!b) return;
     sel = b.dataset.k; render();
     const h = $('cl-' + sel);
