@@ -88,6 +88,7 @@ function parseAwayStr(t){const out=[],bad=[];String(t||'').split(',').forEach(to
  const mo=x?MON.findIndex(n=>lc(n)===lc(x[1])):-1;if(mo<0){bad.push(s);return}const a=x[2]?+x[2]:1,b=x[3]?+x[3]:(x[2]?+x[2]:31);out.push([mo,a,b])});return {ranges:out,bad}}
 function setAway(o){away=o||{};awayMap={};for(const p in away)awayMap[lc(p)]=parseAwayStr(away[p]).ranges}
 const isAway=(p,d)=>(awayMap[lc(p)]||[]).some(([mo,a,b])=>d.getMonth()===mo&&d.getDate()>=a&&d.getDate()<=b);
+window.BHBC_AWAY=isAway;
 function sundays(y){const out=[],d=new Date(y,0,1);while(d.getDay())d.setDate(d.getDate()+1);while(d.getFullYear()===y){out.push(new Date(d));d.setDate(d.getDate()+7)}return out}
 let DATES=sundays(year);
 const today0=()=>{const t=new Date();t.setHours(0,0,0,0);return t};

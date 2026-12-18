@@ -244,18 +244,16 @@
 <section id="p-prayer" class="view" hidden>
   <div class="vhead">
     <div><h2>Wednesday prayer meeting</h2><p class="sub" id="pmSub"></p></div>
+  </div>
+  <div class="seg pmseg" role="group" aria-label="View"><button id="pmVDay" aria-pressed="true">One Wednesday</button><button id="pmVMon" aria-pressed="false">Month summary</button></div>
+  <div class="pmbar">
     <div class="mnav"><button class="arr2" id="pmPrev" aria-label="Previous month">‹</button><b class="pmmon" id="pmMon"></b><button class="arr2" id="pmNext" aria-label="Next month">›</button></div>
+    <details class="pmmore"><summary aria-label="More options">⋯</summary><div class="pmmenu"><label class="pmn">Prayer leaders a meeting <select id="pmN" aria-label="Prayer leaders a meeting"></select></label></div></details>
   </div>
-  <div class="acts pmacts">
-    <button class="dark" id="pmShare">Share month</button>
-    <button id="pmFill">Fill empty spots</button>
-    <button id="pmWeds">Add the Wednesdays</button>
-    <button id="pmAdd">Add a date</button>
-    <label class="pmn">Prayer leaders <select id="pmN" aria-label="Prayer leaders a meeting"></select></label>
-  </div>
-  <p class="hint" id="pmHint">Type a name or pick one. Type <b>NONE</b> when a part isn’t needed that day. Changes save to the spreadsheet as you go.</p>
-  <div id="pmList"></div>
-  <datalist id="dl-pm-speaker"></datalist><datalist id="dl-pm-focus"></datalist><datalist id="dl-pm-song"></datalist><datalist id="dl-pm-leaders"></datalist>
+  <div class="pmacts2"><button class="pri" id="pmAuto">Auto assign</button><button id="pmShare">Preview &amp; save</button></div>
+  <div id="pmDayV"><div class="pmstrip" id="pmStrip" role="group" aria-label="Wednesdays this month"></div><div id="pmDay"></div></div>
+  <div id="pmMonV" hidden><div class="pmsum" id="pmSum"></div><div id="pmList"></div></div>
+  <datalist id="dl-pm-focus"></datalist>
 </section>
 
 <section id="p-survey" class="view" hidden>
@@ -428,6 +426,50 @@
       <button id="wjpg">Save as JPG</button>
       <button class="dark" id="wpdf">Save as PDF</button>
       <button class="pri" id="wclose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="modal bs" id="pmPick" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ppTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="ppTitle">Pick someone</h2>
+    <p class="sub">Best picks first: who has done it least this year, then longest ago.</p>
+    <input id="ppSearch" placeholder="Search names" autocomplete="off" aria-label="Search names">
+    <div id="ppList" class="pplist"></div>
+    <div class="sfoot acts"><button id="ppClose">Cancel</button></div>
+  </div>
+</div>
+<div class="modal bs" id="pmAutoM" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="paTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div id="paSet">
+      <h2 id="paTitle">Auto assign</h2>
+      <p class="sub">Fills Wednesdays from the names on the Prayer Meeting tab. You see the result before anything is saved.</p>
+      <p class="pah">How far</p>
+      <div class="paopt" id="paRange"></div>
+      <p class="pah">What to fill</p>
+      <div class="pamode" id="paMode">
+        <button data-m="empty" aria-pressed="true"><i aria-hidden="true"></i><span><b>Only empty spots</b><small>Names already there stay.</small></span></button>
+        <button data-m="all" aria-pressed="false"><i aria-hidden="true"></i><span><b>Start over</b><small>Replaces every name. Notes stay, parts marked NONE stay, and days already past are never changed.</small></span></button>
+      </div>
+      <p class="pah">Rules it follows</p>
+      <ul class="parules">
+        <li>No one has two parts on the same Wednesday</li>
+        <li>No one serves two Wednesdays in a row, when there are enough people</li>
+        <li>Turns are shared evenly in each part</li>
+        <li>Skips anyone away on that date (away dates on the Team list)</li>
+        <li>Prayer focus goes in turn through the list</li>
+        <li>Notes are kept as they are</li>
+      </ul>
+      <div class="sfoot acts"><button id="paCancel">Cancel</button><button class="pri" id="paGo">See the result</button></div>
+    </div>
+    <div id="paRes" hidden>
+      <h2 id="paRTitle">Result</h2>
+      <p class="sub pasub">Nothing is saved until you tap Save. <button class="linkb" id="paBack">Change options</button></p>
+      <div class="pmsum" id="paSum"></div>
+      <p class="panote" id="paNote"></p>
+      <div id="paBal"></div>
+      <div class="sfoot acts"><button id="paShuffle">Shuffle again</button><button class="pri" id="paSave">Save</button></div>
     </div>
   </div>
 </div>
