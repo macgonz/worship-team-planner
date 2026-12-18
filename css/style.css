@@ -951,3 +951,25 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 .taprev b{font-weight:500}
 .taprev ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
 #p-tmonth [hidden],#p-tyear [hidden]{display:none!important}
+/* Me: My schedule, this month and next */
+.g-w{--g:#f08a3c}.g-t{--g:light-dark(#178a7b,#4fc6b4)}.g-u{--g:light-dark(#6b4fd8,#b39cff)}.g-p{--g:light-dark(#2d5bb8,#8fb2ff)}
+.msh3{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.msh3 small{font-size:13.5px;font-weight:500;color:var(--mute)}
+.mslist{padding:0;overflow:hidden;margin-bottom:6px}
+.msmon{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 6px}.msmon b{font-size:15px}.msmon small{font-size:13px;color:var(--mute)}
+.msmon:not(:first-child){border-top:1.5px solid var(--line)}
+.msnone{margin:0;padding:4px 16px 14px;color:var(--mute);font-size:14.5px}
+.msi{border-top:1.5px solid var(--line)}
+.msrow{display:flex;width:100%;align-items:center;gap:12px;border:0;border-radius:0;background:transparent;min-height:62px;padding:10px 16px;text-align:left;font-weight:400;color:inherit}
+.msrow:hover:not(:disabled){background:var(--soft)}
+.msrow:disabled{cursor:default;opacity:1}
+.msbar{align-self:stretch;width:4px;border-radius:4px;background:var(--g);flex:none}
+.msd{width:40px;flex:none;text-align:center;line-height:1.05}.msd b{display:block;font-size:21px;font-weight:600}.msd small{font-size:11.5px;color:var(--mute);font-weight:600;text-transform:uppercase}
+.msx{flex:1;min-width:0}.msx b{display:block;font-size:16px;font-weight:600;line-height:1.3}.msx small{display:block;color:var(--mute);font-size:13.5px;line-height:1.35}
+.mschip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--g);background:color-mix(in srgb,var(--g) 15%,transparent);padding:3px 10px;border-radius:999px;white-space:nowrap;flex:none}
+.mschip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g)}
+.mspill{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;flex:none}.mspill.warn{background:var(--amberbg);color:var(--amber)}
+.msi.past .msrow{opacity:.5}.msi.past .msx b::after{content:" ✓";color:var(--ok)}.msi.past.out .msx b::after{content:""}
+.msi.nx .msx small{color:light-dark(#b5541a,#f8b380);font-weight:500}
+.msi.today .msd b{color:light-dark(#b5541a,#f8b380)}
+.msa{display:none;flex-wrap:wrap;gap:8px;padding:0 16px 14px 72px}.msi.open .msa{display:flex}
+.msa button,.msa .btnlink{min-height:40px;font-size:14.5px;border-radius:999px;padding:0 16px}

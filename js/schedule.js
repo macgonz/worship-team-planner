@@ -44,6 +44,7 @@ const SAMPLE_RULES='Anna Reyes and Mark Reyes\nBen Torres and Kim Lopez';
 const SAMPLE_AWAY={'Joy Santos':'Mar 7, Apr 11-25','Ella Ramos':'Jul'};
 const slotCount=()=>WR.reduce((a,r)=>a+r.n,0);
 const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const dOfK=k=>{const [y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d)};
 const lc=s=>String(s).toLowerCase();
 let rl={piano:true,first:''},sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
 let tFilter='',tSearch='',monthView='days';
@@ -815,11 +816,19 @@ function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule
 window.BHBC_ME={get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
  sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
- cant:i=>{cantI=i;$('oEye').textContent=fmt(DATES[i],{weekday:'long',month:'long',day:'numeric'})+' · '+mineOn(i).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
+ cant:i=>BHBC_ME.cantK(key(DATES[i])),
+ // my Sundays between a and b from every schedule (any year), one entry per Sunday with my roles and their group
+ days:(a,b)=>{const me=myName();if(!me)return [];return Object.keys(sched).map(k=>[k,dOfK(k)]).filter(([,d])=>d>=a&&d<=b).sort((x,y)=>x[1]-y[1]).map(([k])=>{
+  const day=sched[k],rs=ROLES.filter(r=>(day[r.id]||[]).includes(me));const i=DATES.findIndex(d=>key(d)===k);
+  return {k,i:i<0?null:i,out:isOut(k,me),why:outWhy[k+'|'+me]||'',mates:(day.ushers||[]).filter(p=>p&&p!==me),
+   roles:rs.map(r=>({id:r.id,one:r.one,g:TEACH.includes(r.id)?'t':USH.includes(r.id)?'u':'w'}))}}).filter(x=>x.roles.length)},
+ cantK:k=>{const day=sched[k]||{},me=myName();cantI=k;$('oEye').textContent=fmt(dOfK(k),{weekday:'long',month:'long',day:'numeric'})+' · '+ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
+ // the Teaching or Ushers Month page, at the month of k when it is in the year shown
+ goDuty:(g,k)=>{const d=dOfK(k);if(d.getFullYear()===year)tMon[g]=d.getMonth();location.hash='#'+g+'month'},
  back:k=>{const me=myName();outs[k]=(outs[k]||[]).filter(p=>p!==me);if(!outs[k].length)delete outs[k];delete outWhy[k+'|'+me];save();all();toast('Thanks. You’re back on for that Sunday.')}};
 let cantI=null;
 $('oCancel').onclick=()=>closeModal('omodal');
-$('oOk').onclick=()=>{if(cantI==null)return;const k=key(DATES[cantI]),me=myName(),why=$('oWhy').value.trim();
+$('oOk').onclick=()=>{if(cantI==null)return;const k=cantI,me=myName(),why=$('oWhy').value.trim();
  if(!isOut(k,me))(outs[k]=outs[k]||[]).push(me);if(why)outWhy[k+'|'+me]=why;else delete outWhy[k+'|'+me];
  closeModal('omodal');save();all();toast('Sent. The admins will see it and find someone to cover.')};
 

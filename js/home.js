@@ -1,4 +1,4 @@
-/* Me tab, the home page: the next time I serve, surveys to answer, then everything coming up
+/* Me tab, the home page: My schedule (every time I serve this month and next: Worship, Teaching, Ushers, Prayer Meeting), surveys to answer, then everything coming up
    (Sundays, Wednesday prayer meetings, church events, linked calendars) in date order, with my part marked.
    Draws from schedule.js (BHBC_ME, BHBC_SUN), prayer.js (BHBC_PM) and calendar.js (BHBC_CAL). */
 'use strict';
@@ -12,43 +12,57 @@
   const t12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + ':' + pad2(m) + (h < 12 ? ' AM' : ' PM'); };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const canSched = () => typeof window.hasTab === 'function' && hasTab('schedules');
-  let weeks = 4, raf = 0, rows = [];
+  let weeks = 4, raf = 0, rows = [], msItems = [];
 
   const render = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
   document.addEventListener('bhbcdata', render);
   document.addEventListener('viewchange', e => { if (e.detail === 'me') render(); });
 
-  function mySundays() { return window.BHBC_ME ? BHBC_ME.sundays().filter(s => s.roles.length && dOf(s.k) >= today0()) : []; }
-  function myWednesdays() { return window.BHBC_PM ? BHBC_PM.mine(me()).filter(x => x.parts.length && dOf(x.k) >= today0()) : []; }
 
   function draw() {
     const who = me(); if (!who || !window.BHBC_ME) return;
-    const t = today0(), sun = mySundays(), wed = myWednesdays(), ro = BHBC_ME.readOnly;
+    const t = today0(), ro = BHBC_ME.readOnly;
     $('meHi').textContent = 'Hi, ' + who.trim();
-    const thisMonth = sun.filter(s => { const d = dOf(s.k); return d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear() && !s.out; }).length;
-    $('meSub').textContent = thisMonth ? 'You serve on ' + plural(thisMonth, 'more Sunday') + ' this month.'
-      : sun.length ? 'Your next Sunday is ' + fmt(dOf(sun[0].k), { month: 'long', day: 'numeric' }) + '.' : wed.length ? 'You’re not on a Sunday yet.' : 'You’re not on the schedule yet.';
-
-    // the next time I serve
-    const next = [...sun.map(s => ({ kind: 'sun', k: s.k, s })), ...wed.map(w => ({ kind: 'pm', k: w.k, w }))].sort((a, b) => dOf(a.k) - dOf(b.k) || (a.kind === 'pm') - (b.kind === 'pm'))[0];
-    if (!next) $('meNext').innerHTML = '';
-    else {
-      const d = dOf(next.k), when = next.k === kOf(t) ? 'today' : 'next';
-      let h = `<div class="card menext${next.kind === 'sun' && next.s.out ? ' out' : ''}"><div class="mnd"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }) + ', ' + fmt(d, { month: 'short' }))}</small></div><div class="mnw">`;
-      if (next.kind === 'sun') {
-        const s = next.s;
-        h += s.out ? `<p class="mnk warn">You said you can’t make it</p>` : `<p class="mnk">You’re serving ${when}</p>`;
-        h += `<p class="mnr">${s.roles.map(r => esc(r.one)).join(', ')}</p><p class="mns">Sunday service, ${esc(window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM')}${s.out && s.why ? '. You wrote: ' + esc(s.why) : ''}</p>`;
-        h += '<div class="mna">' + `<button class="dark" data-go="${s.i}">See line-up</button>` +
-          (ro ? '' : s.out ? `<button data-back="${s.k}">I can make it after all</button>` : `<button data-cant="${s.i}">Can’t make it</button>`) + '</div>';
-      } else {
-        const w = next.w;
-        h += `<p class="mnk">You’re serving ${when}</p><p class="mnr">${esc(w.parts.join(', '))}</p>` +
-          `<p class="mns">Wednesday prayer meeting${w.note ? '. ' + esc(w.note) : ''}</p>` +
-          (canSched() ? '<div class="mna"><a class="btnlink" href="#prayer">See the schedule</a></div>' : '');
-      }
-      $('meNext').innerHTML = h + '</div></div>';
-    }
+    // my schedule: this month and next, every group I serve in
+    const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear(), t.getMonth() + 2, 0);
+    const G = { w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'wtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
+    const its = [];
+    (BHBC_ME.days ? BHBC_ME.days(a, b) : []).forEach(s => {
+      [...new Set(s.roles.map(r => r.g))].forEach(g => its.push({ k: s.k, g, i: s.i, out: s.out, why: s.why, mates: s.mates,
+        what: s.roles.filter(r => r.g === g).map(r => r.one).join(', ') }));
+    });
+    (window.BHBC_PM ? BHBC_PM.mine(who) : []).filter(x => x.parts.length && inMs(x.k)).forEach(x => its.push({ k: x.k, g: 'p', what: x.parts.join(', '), note: x.note, focus: x.focus }));
+    its.sort((x, y) => dOf(x.k) - dOf(y.k) || GO.indexOf(x.g) - GO.indexOf(y.g));
+    const ahead = its.filter(o => dOf(o.k) >= t && !o.out), nextI = its.indexOf(ahead[0]);
+    const m0 = fmt(a, { month: 'long' }), m1 = fmt(new Date(t.getFullYear(), t.getMonth() + 1, 1), { month: 'long' });
+    $('meSub').textContent = ahead.length ? 'You serve ' + plural(ahead.length, 'more time') + ' in ' + m0 + ' and ' + m1 + '.' : 'You’re not on a schedule in ' + m0 + ' or ' + m1 + ' yet.';
+    const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
+    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : ''; };
+    const subOf = o => o.g === 'w' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
+      : ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean).join(' · ');
+    msItems = its;
+    let h = '<h3 class="sech mehd msh3">My schedule<small>' + esc(m0 + ' – ' + m1) + '</small></h3><div class="card mslist">';
+    [a, new Date(t.getFullYear(), t.getMonth() + 1, 1)].forEach(md => {
+      const list = its.map((o, n) => [o, n]).filter(([o]) => { const d = dOf(o.k); return d.getMonth() === md.getMonth() && d.getFullYear() === md.getFullYear(); });
+      h += `<div class="msmon"><b>${esc(fmt(md, { month: 'long', year: 'numeric' }))}</b><small>${list.length ? plural(list.length, 'time') : ''}</small></div>`;
+      if (!list.length) h += `<p class="msnone">Nothing ${md.getMonth() === t.getMonth() ? 'left this month' : 'yet'}.</p>`;
+      list.forEach(([o, n]) => {
+        const d = dOf(o.k), past = d < t, isNext = n === nextI, sn = isNext ? soon(o.k) : '';
+        const pill = o.out ? '<span class="mspill warn">Can’t make it</span>' : `<span class="mschip">${G[o.g]}</span>`;
+        let acts = '';
+        if (!past) {
+          if (o.g === 'w' && o.i != null) acts += `<button class="dark" data-go="${o.i}">See line-up</button>`;
+          if (o.g === 't' || o.g === 'u') acts += `<button class="dark" data-duty="${o.g}" data-k="${o.k}">See the month</button>`;
+          if (o.g === 'p') acts += canSched() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`;
+          if (o.g !== 'p' && !ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
+        }
+        h += `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${isNext ? ' open nx' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
+          `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="${isNext}"><i class="msbar"></i><span class="msd"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
+          `<span class="msx"><b>${esc(o.what)}</b><small>${esc((sn ? sn + ' · ' : '') + (o.out && o.why ? 'You wrote: ' + o.why : subOf(o)))}</small></span>${pill}</button>` +
+          (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
+      });
+    });
+    $('meNext').innerHTML = h + '</div>';
 
     // coming up
     const end = addDays(t, weeks * 7), inRange = k => { const d = dOf(k); return d >= t && d < end; };
@@ -86,6 +100,10 @@
 
   $('p-me').addEventListener('click', e => {
     const c = e.target.closest('[data-cant]'); if (c) { BHBC_ME.cant(+c.dataset.cant); return; }
+    const ck = e.target.closest('[data-cantk]'); if (ck) { BHBC_ME.cantK(ck.dataset.cantk); return; }
+    const du = e.target.closest('[data-duty]'); if (du) { BHBC_ME.goDuty(du.dataset.duty, du.dataset.k); return; }
+    const pk = e.target.closest('[data-pmk]'); if (pk) { const o = msItems[+pk.dataset.pmk]; if (o && window.BHBC_CAL) BHBC_CAL.open({ kind: 'pm', t: 'Wednesday prayer meeting', k0: o.k, k1: o.k, s: '', e: '', p: '', n: o.note || '', mine: [o.what] }); return; }
+    const ms = e.target.closest('.msrow'); if (ms) { const it = ms.parentElement, on = !it.classList.contains('open'); it.classList.toggle('open', on); ms.setAttribute('aria-expanded', on); return; }
     const b = e.target.closest('[data-back]'); if (b) { BHBC_ME.back(b.dataset.back); return; }
     const r = e.target.closest('.meli'); if (!r) return;
     const o = rows[+r.dataset.n]; if (!o) return;

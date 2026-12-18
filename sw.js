@@ -1,7 +1,7 @@
 /* BHBCapp offline support and fast opening: the app's own files are kept on the phone.
    Each open uses the kept copy straight away and fetches the newest in the background for next time.
    A new release changes CACHE below, so phones install it and reload once (see common.js). */
-const CACHE = 'bhbcapp-v24';
+const CACHE = 'bhbcapp-v25';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/schedule.js', 'js/meeting.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/calendar.js', 'js/home.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/fonts/figtree-latin.woff2', 'vendor/fonts/figtree-latin-ext.woff2'];
