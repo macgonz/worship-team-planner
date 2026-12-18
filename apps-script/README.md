@@ -63,6 +63,8 @@ Run **finishSetup** once after pasting a new Code.gs: in the Apps Script editor,
 - **dailyBackup**: the nightly backup;
 - **refreshFeeds**: re-reads linked calendars every 30 minutes.
 
+Each phone also keeps its own copy. When the app opens it asks the script whether anything changed since that copy (the data, a linked calendar, the date, or the person's access). If nothing did, the answer is tiny and the phone keeps its copy; otherwise it gets everything.
+
 Running it again is safe: it only adds timers that are missing. To see how long requests take, open **Executions** (the list icon on the left).
 
 ## Who can do what

@@ -171,7 +171,7 @@ vendor/             bundled libraries, so the site works without other CDNs
 
 The app's font is Figtree (SIL Open Font License), in `vendor/fonts/`, so it also works offline. Outfit (used only in exported pictures and PDFs) and Noto Music load from Google Fonts.
 
-The app's files are kept on each phone by `sw.js`: every open uses the kept copy straight away and fetches the newest files in the background. A release changes `CACHE` in `sw.js`, so phones install it and reload once.
+The app's files are kept on each phone by `sw.js`: every open uses the kept copy straight away and fetches the newest files in the background. A release changes `CACHE` in `sw.js`, so phones install it and reload once. The data works the same way: the app opens on the last copy saved on the phone, usable at once, and asks the spreadsheet only whether anything changed. Changes made in the first second or two are saved as soon as the spreadsheet answers.
 
 ## Changing the roles
 

@@ -76,7 +76,16 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   switch (req.action) {
-    case 'load': return loadFor_(me);
+    case 'load': {
+      // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
+      var st = stamp_(me);
+      if (req.have && req.have === st) {
+        var same = { ok: true, same: true, stamp: st, ver: ver_(), me: { name: me.name, access: me.access, tabs: me.tabs } };
+        if (isFull_(me.access)) same.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
+        return same;
+      }
+      var d = loadFor_(me); d.stamp = st; return d;
+    }
     case 'save': return save_(me, req.ops || []);
     case 'password': return changePassword_(me, req);
     case 'file': return saveFile_(me, req);
@@ -357,6 +366,13 @@ function readAll_() {
   return { church: church, team: team, limits: limits, away: away, rules: rules, sched: sched, pins: pins, outs: outs, outWhy: why };
 }
 
+// what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
+// surveys are open change with the date) and the person's access. The same stamp means the same load.
+function stamp_(me) {
+  // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
+  var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
+  return [ver_(), fv, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(',')].join('|');
+}
 function loadFor_(me) {
   var b = base_(), d = b.all;
   d.ok = true; d.ver = b.ver; d.me = { name: me.name, access: me.access, tabs: me.tabs };
@@ -1078,7 +1094,13 @@ function calFor_(me, b) {
   };
 }
 // every 30 minutes (a timer made by finishSetup): fetch each linked calendar again, so no one waits for it
-function refreshFeeds() { linksRead_().forEach(function (L) { feed_(L, true); }); }
+function refreshFeeds() {
+  var all = linksRead_().map(function (L) { var f = feed_(L, true); return [L.url, f.ev, f.err || '']; });
+  // when a linked calendar has changed, phones load again instead of keeping their copy
+  var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(all), Utilities.Charset.UTF_8));
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('feedHash') !== h) { pr.setProperty('feedHash', h); pr.setProperty('feedVer', String(Date.now())); }
+}
 
 /* ---------- reading iCal (.ics) ---------- */
 function icsText_(s) { return String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim(); }

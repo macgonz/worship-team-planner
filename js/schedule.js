@@ -90,13 +90,25 @@ const nextIdx=()=>{const f=futureIdx();return f.length?f[0]:0};
 
 function stateObj(){return {team,limits,away,rules:{rulesTxt,defM,roleLim,rl},sched,pins,outs,outWhy,year}}
 function save(){if(!ON()||canEdit('rehearsal'))syncRL();
- if(ON()){store(CACHE,{me:myName(),ver:myVer,data:stateObj()});pushSoon();return}
+ if(ON()){keep();pushSoon();return}
  store(KEYS.schedule,{team,rulesTxt,year,sched,limits,defM,roleLim,sample,pins,outs,away,dirty,rl})}
 
 // ---------- keeping the spreadsheet in step ----------
 // base = what the spreadsheet has, as far as we know. Each save sends only what changed since then.
 const CACHE='bhbc-cache';
-let base=null,myVer=0,pushT=0,pushing=false,pullT=0;
+let base=null,myVer=0,pushT=0,pushing=false,pullT=0,myStamp='',loading=false;
+// the copy on this phone; its stamp says which spreadsheet data it matches, and is left out while changes wait to be saved
+function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).length;store(CACHE,{me:myName(),ver:myVer,stamp:clean?myStamp:'',data:now})}
+// the stamp to send with the first load: only when this phone also has the other tabs' copies
+function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!==me.name)return '';
+ const keys=['bhbc-pm','bhbc-surv','bhbc-cal'].concat(hasTab('finance')?['bhbc-fin']:[]);
+ return keys.every(k=>{const x=load(k);return x&&x.me===me.name})?c.stamp:''}
+// changes made on the phone's copy while the load was on its way, put back on top of the newest data
+function replay(ops){ops.forEach(o=>{
+ if(o.t==='cell'){const day=sched[o.k]||(sched[o.k]=Object.fromEntries(ROLES.map(r=>[r.id,Array(r.n).fill('')])));(day[o.r]||(day[o.r]=[]))[o.j]=o.p;const pk=o.k+'|'+o.r+'|'+o.j;if(o.hand&&o.p)pins[pk]=true;else delete pins[pk]}
+ else if(o.t==='out'){const l=outs[o.k]||[];if(o.on){if(!l.includes(o.name))l.push(o.name);outs[o.k]=l;if(o.why)outWhy[o.k+'|'+o.name]=o.why}else{outs[o.k]=l.filter(p=>p!==o.name);if(!outs[o.k].length)delete outs[o.k];delete outWhy[o.k+'|'+o.name]}}
+ else if(o.t==='team'){team=o.team;limits=o.limits;setAway(o.away)}
+ else if(o.t==='rules'){setRules(o.rulesTxt||'');defM=+o.defM||0;roleLim=o.roleLim||{};rl=Object.assign({piano:true,first:''},o.rl||{})}})}
 const clone=o=>JSON.parse(JSON.stringify(o));
 function syncStat(t,cls){const el=$('syncStat');el.textContent=t||'';el.hidden=!t;el.className='syncstat'+(cls?' '+cls:'')}
 function diffOps(a,b){const ops=[],keys=new Set([...Object.keys(a.sched),...Object.keys(b.sched)]);
@@ -109,10 +121,12 @@ function diffOps(a,b){const ops=[],keys=new Set([...Object.keys(a.sched),...Obje
  if(JSON.stringify(a.rules)!==JSON.stringify(b.rules))ops.push(Object.assign({t:'rules'},b.rules));
  return ops.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?!readOnly&&(isAdmin()||o.name===myName()):isFull())}
 function pushSoon(){clearTimeout(pushT);pushT=setTimeout(push,300)}
-async function push(){if(!ON()||!base||pushing||readOnly)return;const now=clone(stateObj()),ops=diffOps(base,now);if(!ops.length)return;
+async function push(){if(!ON()||!base||pushing||readOnly||loading)return;const now=clone(stateObj()),ops=diffOps(base,now);if(!ops.length)return;
  pushing=true;syncStat('Saving to the spreadsheet…');
  try{const j=await BHBC.call('save',{ops});if(!j.ok)throw new Error(j.error||'Not saved.');
-  base=now;myVer=j.ver;pushing=false;syncStat('');store(CACHE,{me:myName(),ver:myVer,data:stateObj()});
+  // the stamp stays good only if this save was the only change since (version one up)
+  myStamp=myStamp&&myStamp.split('|')[0]===String(myVer)&&j.ver===myVer+1?[j.ver].concat(myStamp.split('|').slice(1)).join('|'):'';
+  base=now;myVer=j.ver;pushing=false;syncStat('');keep();
   if(j.rejected){toast('Some changes aren’t allowed for your account, so they were undone.');pull(false)}
   else if(diffOps(base,clone(stateObj())).length)pushSoon()}
  catch(e){pushing=false;syncStat('Not saved to the spreadsheet yet. Trying again…','warn');clearTimeout(pushT);pushT=setTimeout(push,10000)}}
@@ -130,14 +144,20 @@ function applyData(d){applyChurch(d.church);team={};ROLES.forEach(r=>team[r.id]=
  if(limitedView()){const u=userIdx();if(u.length&&!u.includes(cur))cur=u.find(i=>DATES[i]>=today0())??u[0]}
  month=DATES[cur].getMonth()}
 async function pull(first){if(!ON()||!BHBC.me)return;
- try{const d=await BHBC.call('load');if(!d.ok)throw new Error(d.error||'Could not load.');
+ loading=true;
+ try{const have=first?haveStamp():'',d=await BHBC.call('load',have?{have}:{});if(!d.ok)throw new Error(d.error||'Could not load.');
+  if(d.same){ // nothing changed since this phone's copy: keep using it
+   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp;window.BHBC_CLAUDE_KEY=d.claudeKey||'';if(!base)base=clone(stateObj());
+   syncStat('');applyAccess();save();all();return}
+  const mine=base?diffOps(base,clone(stateObj())):[];
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
-  BHBC.setMe(d.me);readOnly=false;myVer=d.ver;window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
- catch(e){if(!BHBC.me)return;readOnly=true;applyAccess();all();
+ catch(e){loading=false;if(!BHBC.me)return;readOnly=true;applyAccess();all();
   syncStat(navigator.onLine===false?'You’re offline. Showing the last copy; changes are off until you’re back online.':'Can’t reach the spreadsheet. Showing the last copy; changes are off for now.','warn');
   clearTimeout(pullT);pullT=setTimeout(()=>pull(first),30000)}}
 // the spreadsheet has no line-ups yet: copy this device's, or build the year from the Team tab
@@ -151,7 +171,7 @@ function firstFill(){const old=load(KEYS.schedule);
   cur=nextIdx();month=DATES[cur].getMonth();save();toast('Copying this device’s line-ups into the spreadsheet…')}
  else if(people().length){generate(false);cur=nextIdx();month=DATES[cur].getMonth();toast('Built '+year+' from the spreadsheet’s Team tab and saved it there.')}
  else save()}
-async function check(){if(!ON()||!BHBC.me||pushing||document.querySelector('.modal:not([hidden])'))return;
+async function check(){if(!ON()||!BHBC.me||pushing||loading||document.querySelector('.modal:not([hidden])'))return;
  if(readOnly){pull(false);return}
  try{const j=await BHBC.call('ver');if(j.ok&&j.ver!==myVer&&!pushing)pull(false)}catch(e){}}
 
@@ -676,11 +696,13 @@ $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('se
 if(ON()){
  // start from the last copy on this device (read-only), then load the spreadsheet once logged in
  const c=load(CACHE),me=BHBC.me;readOnly=true;year=today0().getMonth()===11?today0().getFullYear()+1:today0().getFullYear();DATES=sundays(year);ROLES.forEach(r=>team[r.id]=[]);
- if(c&&c.data&&me&&c.me===me.name){applyData(c.data);myVer=c.ver||0}
+ if(c&&c.data&&me&&c.me===me.name){applyData(c.data);myVer=c.ver||0;myStamp=c.stamp||'';
+  // usable at once: changes made now are saved once the spreadsheet has answered
+  base=clone(stateObj());readOnly=false}
  cur=nextIdx();month=DATES[cur].getMonth();
  window.teamPeople=()=>people();applyAccess();all();route();
- if(me)syncStat('Loading the latest from the spreadsheet…');
- BHBC.ready().then(()=>{applyAccess();syncStat('Loading the latest from the spreadsheet…');pull(true)});
+ if(me&&!base)syncStat('Loading the latest from the spreadsheet…');
+ BHBC.ready().then(()=>{applyAccess();if(!base)syncStat('Loading the latest from the spreadsheet…');pull(true)});
  setInterval(()=>{if(!document.hidden)check()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
  addEventListener('online',()=>check());
 }else{
