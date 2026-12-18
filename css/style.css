@@ -946,7 +946,9 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 .mslist{padding:0;overflow:hidden;margin-bottom:6px}
 .msmon{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 6px}.msmon b{font-size:15px}.msmon small{font-size:13px;color:var(--mute)}
 .msmon:not(:first-child){border-top:1.5px solid var(--line)}
-.msnone{margin:0;padding:4px 16px 14px;color:var(--mute);font-size:14.5px}
+.msnone{margin:0;padding:4px 16px 14px;color:var(--mute);font-size:14.5px}.msnone.first{padding:16px}
+.msmore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;border:0;border-top:1.5px solid var(--line);border-radius:0;background:transparent;color:light-dark(#b5541a,#f8b380);font-weight:600;font-size:15px}.msmore:hover{background:var(--soft)}
+.mslist>.msi:first-child{border-top:0}
 .msi{border-top:1.5px solid var(--line)}
 .msrow{display:flex;width:100%;align-items:center;gap:12px;border:0;border-radius:0;background:transparent;min-height:62px;padding:10px 16px;text-align:left;font-weight:400;color:inherit}
 .msrow:hover:not(:disabled){background:var(--soft)}
