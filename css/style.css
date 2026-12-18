@@ -1071,12 +1071,21 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 @media(max-width:420px){.pmd{min-height:66px}.pmd b{font-size:20px}}
 
 /* ---------- Phones: section menu above the tab bar ---------- */
+@media(min-width:761px){.secbar.only{display:none}}
 .sectitle,.secpop,.secshade{display:none}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:760px){
  #secPills{display:none}
- .sectitle:not([hidden]){display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;min-height:36px;color:var(--ink);font:inherit;font-size:15px;margin:0 0 6px}
- .sectitle b{font-weight:600}.sectitle svg{color:var(--mute)}
+ .secbar{position:sticky;top:0;z-index:12;max-width:none;margin:0 calc(50% - 50vw) 12px;padding:4px 16px;background:var(--bg);display:flex;flex-direction:column;align-items:stretch;transition:box-shadow .15s}
+ .secbar.stuck{box-shadow:0 8px 18px #0000002e}
+ body[data-view=survey] .secbar,body[data-view=meetings] .secbar{position:static;box-shadow:none}
+ .sectitle:not([hidden]){display:flex;align-items:center;justify-content:center;width:100%;min-height:30px;margin:0 0 4px;padding:0;border:0;border-radius:9px;background:#f89a54;color:#14213d;font:inherit;font-size:16px;cursor:pointer}
+ .sectitle.one{cursor:default}
+ .sectitle b{font-weight:600}
+ .secbar .sectitle:last-child{margin:0}
+ .secbar .subnav{margin:0;max-width:none;width:100%;padding:2px;border-radius:11px}
+ .secbar .subnav button{min-height:30px;font-size:14.5px;border-radius:8px}
+ #p-prayer .vhead h2,#p-finance .vhead h2{display:none}
  .secshade:not([hidden]){display:block;position:fixed;inset:0;z-index:14;background:#0008}
  .secpop:not([hidden]){display:block;position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 20px));z-index:17;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:8px;box-shadow:0 12px 40px #0006}
  .secpop::after{content:"";position:absolute;bottom:-9px;left:calc(var(--px,50%) - 8px);width:16px;height:16px;background:var(--card);border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);transform:rotate(45deg)}

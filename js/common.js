@@ -367,7 +367,9 @@ function openSecPop(tab) {
   e.preventDefault(); e.stopPropagation();
   if (!$('secPop').hidden && $('t-' + tab).hasAttribute('aria-expanded')) closeSecPop(); else { closeSecPop(); openSecPop(tab); }
 }));
-$('secTitle').addEventListener('click', e => { e.stopPropagation(); openSecPop(tabOf(document.body.dataset.view)); });
+$('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t); });
+// a soft shadow under the title bar once it sticks to the top
+addEventListener('scroll', () => $('secBar').classList.toggle('stuck', scrollY > 40), { passive: true });
 $('secShade').addEventListener('click', closeSecPop);
 $('secPop').addEventListener('click', e => { if (e.target.closest('a')) closeSecPop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSecPop(); });
@@ -376,9 +378,12 @@ addEventListener('resize', closeSecPop);
 function secBar(h) {
   const t = TABS.find(x => x[0] === tabOf(h)), secs = t ? t[1].filter(s => s[0] && firstOk(s[1])) : [], sec = secOf(h);
   const pages = sec ? sec[1].filter(x => viewOk(x[0])) : [];
-  $('secBar').hidden = secs.length < 2 && pages.length < 2;
+  const titled = !!(sec && sec[0]);
+  $('secBar').hidden = !titled && secs.length < 2 && pages.length < 2;
+  $('secBar').classList.toggle('only', secs.length < 2 && pages.length < 2); // just the title: phones only
   $('secPills').hidden = secs.length < 2;
-  $('secTitle').hidden = secs.length < 2; if (sec) $('secTitle').innerHTML = `<b>${esc(sec[0])}</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="vh">, change section</span>`;
+  $('secTitle').hidden = !titled; $('secTitle').classList.toggle('one', secs.length < 2);
+  if (sec) $('secTitle').innerHTML = `<b>${esc(sec[0])}</b>${secs.length > 1 ? '<span class="vh">, change section</span>' : ''}`;
   $('secPills').innerHTML = secs.map(s => `<button type="button" data-to="${firstOk(s[1])}" aria-pressed="${s === sec}">${esc(s[0])}</button>`).join('');
   $('subNav').hidden = pages.length < 2;
   $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');
@@ -412,7 +417,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.9';
+const APP_VERSION = '3.10';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
