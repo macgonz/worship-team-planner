@@ -36,6 +36,7 @@ var ROLES = [
 var WT = ['lead', 'guitar', 'bass', 'piano', 'cajon', 'singers', 'rehearsal'];
 // What each kind of admin may change on the line-up.
 // Super User can do everything Full Access can, and also sees every setting in the app.
+var TEACH = ['kids', 'juniors']; // the Teaching tab's roles
 function isFull_(a) { return a === 'full' || a === 'super'; }
 
 var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
@@ -388,11 +389,13 @@ function loadFor_(me) {
     var now = new Date(); now.setHours(0, 0, 0, 0);
     var next = Object.keys(d.sched).map(dateOf_).filter(function (x) { return x >= now; }).sort(function (a, b) { return a - b; })[0] || now;
     var y = next.getFullYear(), m = next.getMonth();
+    // teachers see the whole teaching schedule (the Teaching tab's Month and Year views)
+    var teaches = TEACH.some(function (r) { return (d.team[r] || []).indexOf(me.name) >= 0; });
     Object.keys(d.sched).forEach(function (k) {
       var dt = dateOf_(k);
       if (dt.getFullYear() === y && dt.getMonth() === m) return;
       var day = d.sched[k];
-      Object.keys(day).forEach(function (r) { day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
+      Object.keys(day).forEach(function (r) { if (teaches && TEACH.indexOf(r) >= 0) return; day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
     });
     Object.keys(d.outs).forEach(function (k) { d.outs[k] = d.outs[k].filter(function (p) { return p === me.name; }); if (!d.outs[k].length) delete d.outs[k]; });
     d.pins = {}; d.limits = {}; d.away = {}; d.rules.rulesTxt = '';

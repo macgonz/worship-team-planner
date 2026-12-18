@@ -60,6 +60,7 @@
       <a href="#me" id="t-me" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Me</span></a>
       <a href="#sunday" id="t-worship"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Worship</span></a>
       <a href="#calendar" id="t-calendar" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg><span>Calendar</span></a>
+      <a href="#tmonth" id="t-teaching" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6M9 11h4"/></svg><span>Teaching</span></a>
       <a href="#prayer" id="t-schedules" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14.5h2M14 14.5h2M8 18h2"/></svg><span>Schedules</span></a>
       <a href="#survey" id="t-survey" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v3H9zM8.5 12l2 2 4-4M8.5 17.5h7"/></svg><span>Survey</span></a>
       <a href="#finance" id="t-finance" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg><span>Finance</span></a>
@@ -75,6 +76,10 @@
 <p class="syncstat" id="syncStat" role="status" hidden></p>
 <div class="seg subnav" id="worshipNav" role="group" aria-label="Worship" hidden>
   <button type="button" data-to="sunday">Sunday</button><button type="button" data-to="month">Month</button><button type="button" data-to="team" id="wnTeam">Team</button>
+</div>
+
+<div class="seg subnav" id="teachNav" role="group" aria-label="Teaching" hidden>
+  <button type="button" data-to="tmonth">Month</button><button type="button" data-to="tyear">Year</button>
 </div>
 
 <section id="p-me" class="view" hidden>
@@ -147,6 +152,33 @@
     <div class="card pad"><h3>This month</h3><p class="sub">Sundays served in this month.</p><div class="loads" id="mLoads"></div></div>
     <div class="card pad"><h3>Whole year</h3><p class="sub">Even bars mean a fair year.</p><div class="loads" id="loads"></div></div>
   </div>
+</section>
+
+<!-- Teaching: the Sunday school teachers' line-up, by month and by year -->
+<section id="p-tmonth" class="view" hidden>
+  <div class="shead">
+    <button class="arr" id="tmPrev" aria-label="Previous month">‹</button>
+    <div class="hd"><h2 id="tmHead"></h2><small>Sunday school teachers</small></div>
+    <button class="arr" id="tmNext" aria-label="Next month">›</button>
+  </div>
+  <p class="hstat" id="tmStat" role="status"></p>
+  <div class="acts">
+    <button class="pri" id="tmAuto" hidden>Auto assign…</button>
+    <button class="dark" id="tmShare">Share month</button>
+  </div>
+  <p class="hint tapnote" id="tmNote" hidden>Tap a name to change it.</p>
+  <div id="tmDays" class="card ulist tdays"></div>
+</section>
+<section id="p-tyear" class="view" hidden>
+  <div class="shead"><div class="hd" style="margin:auto"><h2 id="tyHead"></h2><small>Sunday school teachers</small></div></div>
+  <p class="hstat" id="tyStat" role="status"></p>
+  <div class="acts">
+    <button class="pri" id="tyAuto" hidden>Auto assign…</button>
+    <button class="dark" id="tyShare">Share year</button>
+  </div>
+  <div class="tygrid" id="tyGrid"></div>
+  <h3 class="grph">Turns this year</h3>
+  <div class="card ulist" id="tyTurns"></div>
 </section>
 
 <section id="p-team" class="view" hidden>
@@ -579,6 +611,19 @@
     <div class="frow"><div><label for="year">Year</label><select id="year"></select></div></div>
     <label class="tog"><input type="checkbox" id="keepHand" checked><span><b>Keep changes I made by hand</b><small>Names you picked yourself, and who can’t make it, stay as they are.</small></span></label>
     <div class="sfoot"><button id="yCancel">Cancel</button><button class="pri" id="gen">Build the year</button></div>
+  </div>
+</div>
+<div class="modal bs" id="tamodal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="taTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="taTitle">Auto assign teachers</h2>
+    <p class="sub">Fills each coming Sunday with the teacher who has taught least and can make it. Anyone away or who can’t make it is skipped. Past Sundays stay as they are.</p>
+    <div class="seg taseg" role="group" aria-label="Fill"><button type="button" id="taMonth" aria-pressed="true"></button><button type="button" id="taYear" aria-pressed="false"></button></div>
+    <label class="tog"><input type="checkbox" id="taKeep" checked><span><b>Keep names set by hand</b><small>Teachers you picked yourself stay.</small></span></label>
+    <label class="tog"><input type="checkbox" id="taRedo"><span><b>Redo Sundays that are already filled</b><small>Off: only open places are filled.</small></span></label>
+    <div class="frow"><div><label for="taMax">Each teacher at most</label><select id="taMax"></select></div></div>
+    <div class="taprev" id="taPrev" role="status"></div>
+    <div class="sfoot"><button id="taCancel">Cancel</button><button class="dark" id="taGo">Assign</button></div>
   </div>
 </div>
 <div class="modal settings" id="settings" hidden>

@@ -75,6 +75,8 @@ Running it again is safe: it only adds timers that are missing. To see how long 
 | **Full Access** | All year | ✓ | ✓ | Everything | Change | ✓ | Theme, password |
 | **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | – | Theme, password |
 | **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | – | Theme, password |
+
+The kids and juniors teachers are on the app's **Teaching** tab. Everyone who teaches sees the whole year there; only Sunday School Teachers admins, Full Access and the Super User change it.
 | **Usher admin** | All year | ✓ | ✓ | Ushers | View | – | Theme, password |
 | **User** | This month only | ✓ | For themselves | – | – | – | Theme, password |
 

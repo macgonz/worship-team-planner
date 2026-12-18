@@ -26,7 +26,9 @@ const ROLES=[
  {id:'kids',name:'Kids teachers',one:'Kids teacher',tag:'Kids',verb:'teaches the kids',n:1},
  {id:'juniors',name:'Juniors teachers',one:'Juniors teacher',tag:'Juniors',verb:'teaches the juniors',n:1},
  {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2}];
-const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']},{name:'Sunday School Teachers',ids:['kids','juniors']},{name:'Ushers',ids:['ushers']}];
+// The Worship tab shows the worship team and ushers; the Sunday school teachers have their own Teaching tab.
+const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']},{name:'Ushers',ids:['ushers']}];
+const TEACH=['kids','juniors'],WR=ROLES.filter(r=>!TEACH.includes(r.id)),TR=ROLES.filter(r=>TEACH.includes(r.id)),WIDS=WR.map(r=>r.id);
 // The rehearsal leader may also hold one Worship Team role on the same Sunday. Every other role is one per person per Sunday.
 const WT=['lead','guitar','bass','piano','cajon','singers'];
 const okPair=(a,b)=>(a==='rehearsal'&&WT.includes(b))||(b==='rehearsal'&&WT.includes(a));
@@ -39,7 +41,7 @@ const SAMPLE={lead:['Mark Reyes','Joy Santos','Daniel Cruz'],guitar:['Paolo Lim'
  kids:['Liza Ramos','Carmen Dela Cruz','Rey Santos','Kim Lopez'],juniors:['Nina Villa','Paul Mendoza','Ana Torres'],rehearsal:['Daniel Cruz','Grace Uy','Hannah Go']};
 const SAMPLE_RULES='Anna Reyes and Mark Reyes\nBen Torres and Kim Lopez';
 const SAMPLE_AWAY={'Joy Santos':'Mar 7, Apr 11-25','Ella Ramos':'Jul'};
-const slotCount=()=>ROLES.reduce((a,r)=>a+r.n,0);
+const slotCount=()=>WR.reduce((a,r)=>a+r.n,0);
 const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
 const lc=s=>String(s).toLowerCase();
 let rl={piano:true,first:''},sample=false,roleLim={},limits={},defM=0,team={},rulesTxt='',year=2027,sched={},cur=0,month=0,rules=[],apart={},dirty=false,pins={},outs={},away={},awayMap={};
@@ -200,12 +202,14 @@ function pickFor(r,i,T,used,prev){const d=DATES[i],k=key(d);
  c.sort((a,b)=>score(r,i,T,a,prev)-score(r,i,T,b,prev));return c[0]||''}
 // fill one Sunday. only = a role id to fill just that role; slots set by hand are kept.
 // pinCounted: T already includes the kept slots
+// only = a role id, or a list of role ids (the other roles stay as they are)
 function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k]?JSON.parse(JSON.stringify(sched[k])):{},day={},used=new Map();
- const roles=only?[RO(only)]:[...ROLES].sort((a,b)=>(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
- if(only)ROLES.forEach(r=>{if(r.id!==only)(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
+ const ids=only?(Array.isArray(only)?only:[only]):null,inIds=id=>!ids||ids.includes(id);
+ const roles=ROLES.filter(r=>inIds(r.id)).sort((a,b)=>(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
+ if(ids)ROLES.forEach(r=>{if(!inIds(r.id))(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
  roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;const was=used.has(p);useAdd(used,p,r.id);if(!pinCounted)addT(T,r.id,p,i,was)}}});
- roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){let p='';if(r.id==='rehearsal'){const v={};ROLES.forEach(x=>v[x.id]=only&&x.id!==only?(old[x.id]||[]):(day[x.id]||[]));p=prefRL(v)}p=p||pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
- const out={};ROLES.forEach(r=>out[r.id]=only&&r.id!==only?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out}
+ roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){let p='';if(r.id==='rehearsal'){const v={};ROLES.forEach(x=>v[x.id]=!inIds(x.id)?(old[x.id]||[]):(day[x.id]||[]));p=prefRL(v)}p=p||pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
+ const out={};ROLES.forEach(r=>out[r.id]=!inIds(r.id)?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out}
 const dayStr=d=>fmt(d,{month:'short',day:'numeric'});
 // after a change by hand: redo one role for the rest of that month (past Sundays and slots set by hand stay)
 function resolveMonth(rid,m,keep){
@@ -221,12 +225,17 @@ function resolveMonth(rid,m,keep){
   if(gone.length||came.length)changes.push(dayStr(DATES[i])+': '+(gone.join(', ')||'open')+' → '+(came.join(', ')||'open'))});
  return changes}
 // rebuild a set of Sundays, keeping slots set by hand
-function rebuild(idx){idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);ROLES.forEach(r=>{day[r.id]=day[r.id].map((p,j)=>isPin(k,r.id,j)?p:'')})});
- const T=tallies();idx.forEach(i=>fillDay(i,T,null,null,true))}
-function generate(keepHand){DATES=sundays(year);const old=sched;sched={};
+function rebuild(idx,ids){ids=ids||WIDS;idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);ids.forEach(r=>{day[r]=day[r].map((p,j)=>isPin(k,r,j)?p:'')})});
+ const T=tallies();idx.forEach(i=>fillDay(i,T,ids,null,true))}
+// ids: build only these roles; the others keep what they have (the Worship tab builds the worship roles only)
+function generate(keepHand,ids){DATES=sundays(year);const old=sched;sched={};
+ if(ids)DATES.forEach(d=>{const k=key(d);if(!old[k])return;const day=ensure(k);ROLES.forEach(r=>{if(!ids.includes(r.id)&&old[k][r.id])day[r.id]=old[k][r.id].slice()})});
  if(keepHand){for(const x in pins){const [k,r,j]=x.split('|');if(old[k]&&old[k][r]&&old[k][r][+j]){const day=ensure(k);day[r][+j]=old[k][r][+j]}else delete pins[x]}}
+ else if(ids){for(const x in pins)if(ids.includes(x.split('|')[1]))delete pins[x]}
  else{pins={};outs={}}
- const T={tot:{},byRole:{},wk:{},mon:{},rmon:{}};DATES.forEach((_,i)=>fillDay(i,T));dirty=false;save()}
+ if(ids){const T=tallies();DATES.forEach((_,i)=>fillDay(i,T,ids,null,true))}
+ else{const T={tot:{},byRole:{},wk:{},mon:{},rmon:{}};DATES.forEach((_,i)=>fillDay(i,T))}
+ dirty=false;save()}
 function ensure(k){if(!sched[k])sched[k]={};const day=sched[k];ROLES.forEach(r=>{if(!Array.isArray(day[r.id]))day[r.id]=[];while(day[r.id].length<r.n)day[r.id].push('');if(day[r.id].length>r.n)day[r.id].length=r.n});return day}
 
 // problems on one Sunday: name -> reason
@@ -237,12 +246,13 @@ function issues(d,T){T=T||tallies();const k=key(d),day=ensure(k),seen={},bad={};
   if(roleLim[r]&&(T.rmon[rmonKey(r,p,d)]||0)>roleLim[r])bad[p]='is over the '+RO(r).one.toLowerCase()+' limit of '+roleLim[r]+' a month';
   if(seen[p]&&seen[p]!==r&&!okPair(seen[p],r))bad[p]=r==='rehearsal'||seen[p]==='rehearsal'?'can lead rehearsal only alongside a Worship Team role':'is in two roles';seen[p]=seen[p]||r;if(isAway(p,d))bad[p]='is away that day';if(isOut(k,p))bad[p]='said they can’t make it'}
  const on=new Set(Object.values(day).flat().filter(Boolean));on.forEach(p=>{const q=clashWith(p,on);if(q&&!bad[p])bad[p]='is on with '+q+', but they’re kept apart'});return bad}
-function problems(i,T){const d=DATES[i],day=ensure(key(d)),bad=issues(d,T),out=[];
- ROLES.forEach(r=>day[r.id].forEach((p,j)=>{if(!p)out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
- Object.entries(bad).forEach(([p,w])=>{let r0,j0;ROLES.forEach(r=>day[r.id].forEach((x,j)=>{if(x===p&&r0==null){r0=r.id;j0=j}}));out.push({i,r:r0,j:j0,text:p+' '+w})});return out}
+// what to fix on one Sunday, in the given roles (the worship roles unless said)
+function problems(i,T,rs){rs=rs||WR;const d=DATES[i],day=ensure(key(d)),bad=issues(d,T),out=[];
+ rs.forEach(r=>day[r.id].forEach((p,j)=>{if(!p)out.push({i,r:r.id,j,text:r.one+(r.n>1?' '+(j+1):'')+' is open'})}));
+ Object.entries(bad).forEach(([p,w])=>{let r0,j0;rs.forEach(r=>day[r.id].forEach((x,j)=>{if(x===p&&r0==null){r0=r.id;j0=j}}));if(r0!=null)out.push({i,r:r0,j:j0,text:p+' '+w})});return out}
 const people=()=>[...new Set(ROLES.flatMap(r=>team[r.id]))];
 const rolesOf=p=>ROLES.filter(r=>team[r.id].includes(p));
-const filled=day=>ROLES.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
+const filled=day=>WR.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
 
 // ---------- small view helpers ----------
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
@@ -268,8 +278,8 @@ function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(
  $('lineup').innerHTML=GROUPS.map(g=>`<h3 class="grph">${esc(cap(g.name))}</h3><div class="card ulist">`+g.ids.map(id=>{const r=RO(id),names=day[id],ed=canEdit(id);
   const why=showBad?names.filter(p=>p&&bad[p]).map(p=>'⚠ '+esc(p)+' '+esc(bad[p])):[];
   return names.map((p,j)=>`<div class="lrow${showBad&&(!p||bad[p])?' bad':''}"><span class="lrl">${j?'':esc(r.name)}</span>${chip(id,j,p,ed)}</div>`).join('')+(why.length?`<div class="lwhy">${why.join('<br>')}</div>`:'')}).join('')+'</div>').join('');
- const eds=ROLES.filter(r=>canEdit(r.id));$('tapnote').hidden=!eds.length;
- $('tapnote').textContent=eds.length===ROLES.length?'Tap a name to replace someone.':'Tap a name in '+[...new Set(eds.map(r=>GROUPS.find(g=>g.ids.includes(r.id)).name))].join(' or ')+' to replace someone.';
+ const eds=WR.filter(r=>canEdit(r.id));$('tapnote').hidden=!eds.length;
+ $('tapnote').textContent=eds.length===WR.length?'Tap a name to replace someone.':'Tap a name in '+[...new Set(eds.map(r=>GROUPS.find(g=>g.ids.includes(r.id)).name))].join(' or ')+' to replace someone.';
  const ol=outs[k]||[];
  const ob=isAdmin()&&!readOnly;$('outrow').innerHTML=ol.length?`<span>Can’t make it this Sunday:</span>${ol.map(p=>ob?`<button data-back="${esc(p)}" aria-label="${esc(p)} can make it after all">${esc(p)}${outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':''} ✕</button>`:`<span class="chipro">${esc(p)}</span>`).join('')}`:'';
  $('outrow').hidden=!ol.length;
@@ -331,8 +341,8 @@ $('rOk').onclick=()=>{const sn=snap(),{was,pick,rid}=R,r=RO(rid);const ch=applyR
  withUndo((pick?(was?pick+' replaces '+was+'.':pick+' fills the '+r.one.toLowerCase()+' slot.'):'Slot left open.')+(ch.length?' Also changed: '+ch.join('; ')+'.':''),sn)};
 
 // ---------- Sunday actions ----------
-$('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);ROLES.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));Object.keys(pins).forEach(x=>{if(x.startsWith(k+'|'))delete pins[x]});save();all();withUndo('Sunday cleared.',sn)};
-$('auto').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);fillDay(cur,tallies(k));save();all();withUndo('Refilled with whoever served least. Changes you made by hand stayed.',sn)};
+$('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);WR.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));Object.keys(pins).forEach(x=>{if(x.startsWith(k+'|')&&WIDS.includes(x.split('|')[1]))delete pins[x]});save();all();withUndo('Sunday cleared.',sn)};
+$('auto').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);fillDay(cur,tallies(k),WIDS);save();all();withUndo('Refilled with whoever served least. Changes you made by hand stayed.',sn)};
 function weekText(){const d=DATES[cur],day=ensure(key(d));
  return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service',
   ...weekGroups(day).flatMap(g=>['','*'+g.name+'*',...g.rows.map(x=>weekLabel(x.r)+': '+(x.names.filter(Boolean).join(', ')||'open'))])].join('\n')}
@@ -352,9 +362,9 @@ function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DAT
  $('mIssues').innerHTML=all.length?`<div class="note warn"><b>To fix</b><ul>${all.map(x=>`<li><span>${dayStr(DATES[x.i])}: ${esc(x.text)}</span> ${x.r&&canEdit(x.r)?`<button class="linkb" data-go="${x.i}" data-r="${x.r}" data-j="${x.j==null?'':x.j}">Fix</button>`:''}</li>`).join('')}</ul></div>`:'';
  $('mDays').innerHTML=ms.map(([d,i])=>{const k=key(d),day=ensure(k),bad=issues(d,T),pr=problems(i,T).length,np=Object.keys(pins).filter(x=>x.startsWith(k+'|')).length,no=(outs[k]||[]).length;
   return `<button class="mday" data-go="${i}"><span class="dbox"><small>${fmt(d,{month:'short'})}</small><b>${d.getDate()}</b></span><span class="ln">`+
-   ROLES.map(r=>`<b>${r.tag}</b> ${day[r.id].map(p=>p?(bad[p]?`<span class="openn">${esc(p)}</span>`:esc(p)):'<span class="openn">Open</span>').join(', ')}`).join(' · ')+
+   WR.map(r=>`<b>${r.tag}</b> ${day[r.id].map(p=>p?(bad[p]?`<span class="openn">${esc(p)}</span>`:esc(p)):'<span class="openn">Open</span>').join(', ')}`).join(' · ')+
    `<span class="pills">${pr?pill('w','⚠ '+plural(pr,'thing')+' to fix'):pill('ok','✓ All set')}${np?pill('a','✎ '+np+' set by hand'):''}${no?pill('a',plural(no,'person','people')+' can’t make it'):''}${i===cur?pill('cur','Showing on Sunday tab'):''}</span></span></button>`}).join('');
- const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
+ const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
  const bars=(cnt,el)=>{const ps=people(),mx=Math.max(1,...ps.map(p=>cnt[p]||0));$(el).innerHTML=ps.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(cnt[p]||0)/mx*100}%"></i><em>${cnt[p]||0}</em></div>`).join('')||'<p class="hint">No one on the team yet.</p>'};
  bars(mc,'mLoads');bars(T.tot,'loads')}
 $('mPrev').onclick=()=>setMonth(month-1);$('mNext').onclick=()=>setMonth(month+1);
@@ -373,20 +383,21 @@ function yearOptions(){const now=new Date(),ys=[now.getFullYear(),now.getFullYea
 $('buildYear').onclick=()=>{closeMenus();yearOptions();openModal('ymodal','gen')};
 $('yCancel').onclick=()=>closeModal('ymodal');
 $('gen').onclick=()=>{const sn=JSON.stringify({sched,pins,outs,year});const y=+$('year').value,keep=$('keepHand').checked;
- if(y!==year){year=y;if(keep){pins={};outs={}}}
- generate(keep);month=0;cur=nextIdx();month=DATES[cur].getMonth();closeModal('ymodal');all();
+ const newYear=y!==year;if(newYear){year=y;if(keep){pins={};outs={}}}
+ // a new year fills the teachers too; rebuilding this year leaves the Teaching tab's line-ups alone
+ generate(keep,newYear?null:WIDS);month=0;cur=nextIdx();month=DATES[cur].getMonth();closeModal('ymodal');all();
  toastAction('Built all '+DATES.length+' Sundays of '+year+'.'+(keep?' Changes you made by hand stayed.':''),'Undo',()=>{const o=JSON.parse(sn);year=o.year;DATES=sundays(year);restore(sn);save();all();toast('Undone.')},8000)};
 
 // month summary and week preview (modals)
 function monthText(){const L=[fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up',''];
- inMonth().forEach(([d])=>{const day=ensure(key(d));L.push(fmt(d,{weekday:'short',month:'short',day:'numeric'}));ROLES.forEach(r=>L.push(r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open')));L.push('')});return L.join('\n')}
+ inMonth().forEach(([d])=>{const day=ensure(key(d));L.push(fmt(d,{weekday:'short',month:'short',day:'numeric'}));WR.forEach(r=>L.push(r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open')));L.push('')});return L.join('\n')}
 function inMonth(){return DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month)}
 function openSum(){const ms=inMonth(),T=tallies(),who={},flags=[];
  $('ptitle').textContent=fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' line-up';
  $('psub').textContent=ms.length+' Sundays · '+serviceTime()+' service';
  $('pms').innerHTML=ms.map(([d,i])=>{const day=ensure(key(d));
-  ROLES.forEach(r=>day[r.id].forEach(p=>{if(p)who[p]=(who[p]||0)+1}));problems(i,T).forEach(x=>flags.push(dayStr(d)+': '+x.text));
-  return `<div class="ms"><h3>${dayStr(d)}</h3><dl>${ROLES.map(r=>`<dt>${r.name}</dt><dd>${day[r.id].map(p=>p?esc(p):'<span class="open">Open</span>').join(', ')}</dd>`).join('')}</dl></div>`}).join('');
+  WR.forEach(r=>day[r.id].forEach(p=>{if(p)who[p]=(who[p]||0)+1}));problems(i,T).forEach(x=>flags.push(dayStr(d)+': '+x.text));
+  return `<div class="ms"><h3>${dayStr(d)}</h3><dl>${WR.map(r=>`<dt>${r.name}</dt><dd>${day[r.id].map(p=>p?esc(p):'<span class="open">Open</span>').join(', ')}</dd>`).join('')}</dl></div>`}).join('');
  $('pwho').innerHTML=Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span>${esc(p)}<b>${n}×</b></span>`).join('');
  const fl=[...new Set(flags)];$('pflag').innerHTML=fl.length?'<ul class="flag">'+fl.map(f=>`<li>${esc(f)}</li>`).join('')+'</ul>':'<p class="ok2">All set. Every slot filled, no conflicts.</p>';
  $('paway').innerHTML=rules.length?'<div class="chips">'+rules.map(g=>`<span>${esc(ruleText(g))}</span>`).join('')+'</div>':'<p class="sub">None.</p>';
@@ -570,11 +581,11 @@ $('startEmpty').onclick=()=>{emptyTeam();location.hash='#team';toast('Team clear
 $('emptyTeam').onclick=()=>{if(!confirm('Start with an empty team?\n\nThis removes everyone and empties every Sunday. Export the team to Excel first if you want a copy.'))return;emptyTeam();toast('Team cleared. Tap + Add people to paste your names.')};
 
 // ---------- exports ----------
-const roleCols=()=>ROLES.flatMap(r=>r.n>1?Array.from({length:r.n},(_,j)=>r.one+' '+(j+1)):[r.name]);
+const roleCols=()=>WR.flatMap(r=>r.n>1?Array.from({length:r.n},(_,j)=>r.one+' '+(j+1)):[r.name]);
 const inMonths=months=>DATES.filter(d=>!months||months.includes(d.getMonth()));
-function yearRows(months){const rows=[['Date',...roleCols()]];inMonths(months).forEach(d=>{const day=ensure(key(d));rows.push([fmt(d,{weekday:'short',year:'numeric',month:'short',day:'numeric'}),...ROLES.flatMap(r=>day[r.id])])});return rows}
-function countRows(months){const T={};inMonths(months).forEach(d=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)T[p]=(T[p]||0)+1});
- return [['Member','Roles','Sundays'],...people().map(p=>[p,rolesOf(p).map(r=>r.name).join(', '),T[p]||0]).sort((a,b)=>b[2]-a[2])]}
+function yearRows(months){const rows=[['Date',...roleCols()]];inMonths(months).forEach(d=>{const day=ensure(key(d));rows.push([fmt(d,{weekday:'short',year:'numeric',month:'short',day:'numeric'}),...WR.flatMap(r=>day[r.id])])});return rows}
+function countRows(months){const T={};inMonths(months).forEach(d=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)T[p]=(T[p]||0)+1});
+ return [['Member','Roles','Sundays'],...people().filter(p=>rolesOf(p).some(r=>WIDS.includes(r.id))).map(p=>[p,rolesOf(p).filter(r=>WIDS.includes(r.id)).map(r=>r.name).join(', '),T[p]||0]).sort((a,b)=>b[2]-a[2])]}
 function sheetTabs(months){const one=months&&months.length===1;
  return [...(one?[]:teamTabs().slice(0,1)),{name:one?fmt(new Date(year,months[0],1),{month:'long'}):'Schedule '+year,rows:yearRows(months),widths:[20,...roleCols().map(()=>16)]},{name:'Who serves',rows:countRows(months),widths:[22,34,10]}]}
 async function schedulePdf(months,withSummary){
@@ -583,10 +594,10 @@ async function schedulePdf(months,withSummary){
   const sub=fmt(new Date(year,m,1),{month:'long',year:'numeric'})+'  ·  '+ms.length+' Sundays  ·  '+serviceTime()+' service';
   if(!P)P=await pdfStart({title,sub,landscape:true});else{P.doc.addPage();P.band(title,sub)}
   const bad=ms.map(d=>issues(d,T));
-  P.table([{label:'Sunday',w:.1},...ROLES.map(r=>({label:r.name,w:.9/ROLES.length}))],
-   ms.map(d=>{const day=ensure(key(d));return [dayStr(d),...ROLES.map(r=>day[r.id].map(p=>p||'Open').join('\n'))]}),
+  P.table([{label:'Sunday',w:.1},...WR.map(r=>({label:r.name,w:.9/WR.length}))],
+   ms.map(d=>{const day=ensure(key(d));return [dayStr(d),...WR.map(r=>day[r.id].map(p=>p||'Open').join('\n'))]}),
    {size:10,boldFirst:true,flag:(row,i)=>{if(i===0)return false;const k=ms.findIndex(d=>dayStr(d)===row[0]);return row[i].split('\n').some(n=>n==='Open'||(bad[k]&&bad[k][n]))}});
-  if(withSummary){const who={};ms.forEach(d=>{const day=ensure(key(d));for(const r in day)for(const p of day[r])if(p)who[p]=(who[p]||0)+1});
+  if(withSummary){const who={};ms.forEach(d=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)who[p]=(who[p]||0)+1});
    P.head('Serving this month');P.para(Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+' ('+n+')').join(', ')||'No one yet.',10.5);
    if(rules.length){P.head('Kept apart');P.para(rules.map(ruleText).join('; '),10.5)}}
  }
@@ -658,8 +669,84 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
   store(KEYS.schedule,d.schedule);if(d.settings){if(d.settings.name!=null)settings.name=d.settings.name;if(d.settings.time)settings.time=d.settings.time;store(KEYS.settings,settings)}
   dmsg('Opened “'+got.file.name+'”. Reloading…');setTimeout(()=>location.reload(),500)},$('dmsg'))};
 
+// ---------- Teaching: the Sunday school teachers, by month and by year ----------
+// Everyone who teaches sees it; Sunday School Teachers admins (and Full Access) change it. Who teaches comes from Worship › Team.
+let tMon=null,TA={scope:'month'};
+const teaches=()=>{const me=myName();return !!me&&TEACH.some(r=>(team[r]||[]).includes(me))};
+const canTeachView=()=>!ON()||access()==='ss'||fullish(access())||teaches();
+const canTeach=()=>!readOnly&&TEACH.some(r=>canEdit(r));
+const tIdx=m=>DATES.map((d,i)=>[d,i]).filter(([d])=>m==null||d.getMonth()===m).map(([,i])=>i);
+// open places and things to check, over some Sundays
+function tCount(idx,T){let open=0,fix=0;idx.forEach(i=>{const day=ensure(key(DATES[i])),o=TR.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0);open+=o;fix+=problems(i,T,TR).length-o});return {open,fix}}
+function tStatus(el,c,total){const adm=isAdmin(),fix=adm?c.fix:0;el.className='hstat '+(c.open||fix?'w':'ok');
+ el.textContent=(c.open?plural(c.open,'place')+' to fill':'All '+total+' places are filled')+(fix?', '+plural(fix,'thing')+' to check':'')}
+function renderTMonth(){if(tMon==null)tMon=DATES[nextIdx()].getMonth();
+ const T=tallies(),idx=tIdx(tMon),me=myName(),ed=canTeach(),adm=isAdmin(),ni=nextIdx();
+ $('tmHead').textContent=fmt(new Date(year,tMon,1),{month:'long',year:'numeric'});
+ $('tmPrev').disabled=tMon===0;$('tmNext').disabled=tMon===11;
+ tStatus($('tmStat'),tCount(idx,T),idx.length*TR.reduce((a,r)=>a+r.n,0));
+ $('tmAuto').hidden=!ed;$('tmNote').hidden=!ed;
+ $('tmDays').innerHTML=idx.map(i=>{const d=DATES[i],k=key(d),day=ensure(k),bad=issues(d,T),past=d<today0(),pr=problems(i,T,TR).length;
+  const rows=TR.map(r=>day[r.id].map((p,j)=>{const mine=p&&p===me,isb=adm&&p&&bad[p];
+   const inner=p?`${av(p)}<span>${mine?'You':esc(p)}</span>${ed&&isPin(k,r.id,j)?'<span class="pinm" title="Set by hand">✎</span>':''}`:'<span>Open</span>';
+   const cls='nm'+(p?'':' open')+(mine?' mine':'')+(isb?' isbad':'')+(ed?'':' ro');
+   const lab=esc(r.one)+' on '+fmt(d,{month:'long',day:'numeric'})+': '+(p?esc(p):'open');
+   const chip=ed?`<button class="${cls}" data-ti="${i}" data-r="${r.id}" data-j="${j}" aria-label="${lab}. Tap to change">${inner}</button>`:`<span class="${cls}" aria-label="${lab}">${inner}</span>`;
+   return `<div class="tln"><span class="lrl">${esc(r.tag)}</span>${chip}</div>`+(isb?`<div class="lwhy">⚠ ${esc(p)} ${esc(bad[p])}</div>`:'')}).join('')).join('');
+  const out=(outs[k]||[]).filter(p=>TR.some(r=>team[r.id].includes(p)));
+  const o=out.length?`<p class="tout">Can’t make it: ${out.map(p=>esc(p)+(outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':'')).join(', ')}</p>`:'';
+  const tag=past?'Past':i===ni?'Coming up':'';
+  return `<div class="tday${past?' past':''}"><div class="tdh"><b>${fmt(d,{weekday:'short',month:'short',day:'numeric'})}</b><span${adm&&pr&&!past?' class="w"':''}>${adm&&pr&&!past?plural(pr,'thing')+' to fix':tag}</span></div>${rows}${o}</div>`}).join('')}
+function renderTYear(){const T=tallies(),adm=isAdmin(),ed=canTeach(),idx=tIdx();
+ $('tyHead').textContent=String(year);
+ tStatus($('tyStat'),tCount(idx,T),idx.length*TR.reduce((a,r)=>a+r.n,0));
+ $('tyAuto').hidden=!ed;
+ $('tyGrid').innerHTML=MON.map((_,m)=>{let open=0,fix=0;const sq=tIdx(m).map(i=>{const day=ensure(key(DATES[i])),o=TR.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0),f=problems(i,T,TR).length-o;open+=o;fix+=f;
+   return `<i class="${o?'o':adm&&f?'x':''}"></i>`}).join('');
+  const w=open||(adm&&fix),st=open?plural(open,'place')+' to fill':adm&&fix?plural(fix,'thing')+' to check':'All filled';
+  return `<button class="tym${m===tMon?' cur':''}" data-tm="${m}" aria-label="${fmt(new Date(year,m,1),{month:'long'})}: ${st}"><b>${fmt(new Date(year,m,1),{month:'short'})}</b><small class="${w?'w':'ok'}">${st}</small><span class="sq">${sq}</span></button>`}).join('');
+ const cnt={};idx.forEach(i=>{const day=ensure(key(DATES[i]));TR.forEach(r=>day[r.id].forEach(p=>{if(p)cnt[p]=(cnt[p]||0)+1}))});
+ const ps=[...new Set([...TR.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
+ $('tyTurns').innerHTML=ps.length?ps.map(p=>`<div class="trn">${av(p)}<span class="tnm">${esc(p)}<small>${TR.filter(r=>team[r.id].includes(p)).map(r=>r.tag).join(' · ')||'Not on the team now'}</small></span><span class="tbar"><i style="width:${(cnt[p]||0)/mx*100}%"></i></span><b>${cnt[p]||0}</b></div>`).join('')
+  :'<p class="empty">No teachers yet. Tick Kids or Juniors for people on Worship › Team.</p>'}
+function renderTeaching(){renderTMonth();renderTYear()}
+$('tmPrev').onclick=()=>{tMon=Math.max(0,tMon-1);renderTMonth()};$('tmNext').onclick=()=>{tMon=Math.min(11,tMon+1);renderTMonth()};
+$('tyGrid').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;tMon=+b.dataset.tm;renderTeaching();location.hash='#tmonth'});
+// changing a teacher uses the same sheet as Worship: it lists who can make it first, and why the others can't
+$('tmDays').addEventListener('click',e=>{const b=e.target.closest('button[data-ti]');if(!b||!canEdit(b.dataset.r))return;cur=+b.dataset.ti;openReplace(b.dataset.r,+b.dataset.j)});
+const tLine=i=>{const day=ensure(key(DATES[i]));return fmt(DATES[i],{weekday:'short',month:'short',day:'numeric'})+': '+TR.map(r=>r.tag+' '+(day[r.id].filter(Boolean).join(', ')||'open')).join(' · ')};
+async function shareText(text){if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+ toast(await copyText(text)?'Copied. Paste it into your group chat.':'Your browser blocked copying.')}
+$('tmShare').onclick=()=>shareText(['Sunday school teachers · '+fmt(new Date(year,tMon,1),{month:'long',year:'numeric'}),'',...tIdx(tMon).map(tLine)].join('\n'));
+$('tyShare').onclick=()=>shareText(['Sunday school teachers · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(tLine)])].join('\n'));
+// auto assign: fill the coming Sundays of a month or the year with whoever taught least and can make it
+function taRun(o){const idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon),before={},tmp=[];
+ idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=TEACH.map(r=>day[r].slice());
+  TEACH.forEach(r=>day[r].forEach((p,j)=>{const pk=k+'|'+r+'|'+j;if(!p)return;
+   if(isPin(k,r,j)){if(!o.keep){delete pins[pk];day[r][j]=''}return}
+   if(o.redo)day[r][j]='';else{pins[pk]=true;tmp.push(pk)}}))}); // filled places stay: held like names set by hand while filling
+ const rl0=roleLim;roleLim=Object.assign({},roleLim);TEACH.forEach(r=>{if(o.max)roleLim[r]=o.max;else delete roleLim[r]});
+ try{const T=tallies();idx.forEach(i=>fillDay(i,T,TEACH,null,true))}finally{roleLim=rl0;tmp.forEach(pk=>delete pins[pk])}
+ const ch=[];idx.forEach(i=>{const k=key(DATES[i]),day=sched[k];TEACH.forEach((r,n)=>day[r].forEach((p,j)=>{const was=before[k][n][j]||'';if(p!==was)ch.push(dayStr(DATES[i])+' '+RO(r).tag+': '+(was||'Open')+' → '+(p||'Open'))}))});
+ return {ch,n:idx.length}}
+const taOpts=()=>({scope:TA.scope,keep:$('taKeep').checked,redo:$('taRedo').checked,max:+$('taMax').value||0});
+function openTA(scope){TA={scope};$('taMonth').textContent=fmt(new Date(year,tMon,1),{month:'long',year:'numeric'});$('taYear').textContent='All of '+year;
+ $('taMax').innerHTML='<option value="">No limit</option>'+[1,2,3,4].map(n=>`<option value="${n}">${plural(n,'Sunday')} a month</option>`).join('');
+ const lim=TEACH.map(r=>roleLim[r]).find(Boolean);$('taMax').value=lim?String(lim):'';
+ $('taKeep').checked=true;$('taRedo').checked=false;taRefresh();openModal('tamodal','taGo')}
+function taRefresh(){$('taMonth').setAttribute('aria-pressed',String(TA.scope==='month'));$('taYear').setAttribute('aria-pressed',String(TA.scope==='year'));
+ const sn=snap();let r;try{r=taRun(taOpts())}finally{restore(sn)}
+ $('taPrev').innerHTML=!r.n?'<b>All these Sundays have passed.</b>':r.ch.length?`<b>${plural(r.ch.length,'change')}</b><ul>${r.ch.slice(0,8).map(c=>`<li>${esc(c)}</li>`).join('')}${r.ch.length>8?`<li>and ${r.ch.length-8} more</li>`:''}</ul>`
+  :'<b>No changes.</b> Every coming Sunday already has a teacher who can make it.';
+ $('taGo').disabled=!r.ch.length;$('taGo').textContent=r.ch.length?'Assign '+plural(r.ch.length,'place'):'Assign'}
+$('tmAuto').onclick=()=>openTA('month');$('tyAuto').onclick=()=>openTA('year');
+$('taMonth').onclick=()=>{TA.scope='month';taRefresh()};$('taYear').onclick=()=>{TA.scope='year';taRefresh()};
+['taKeep','taRedo','taMax'].forEach(id=>$(id).onchange=taRefresh);
+$('taCancel').onclick=()=>closeModal('tamodal');
+$('taGo').onclick=()=>{if(!canTeach())return;const sn=snap(),r=taRun(taOpts());save();closeModal('tamodal');all();withUndo('Assigned '+plural(r.ch.length,'place')+'.',sn)};
+
 // ---------- start ----------
-function all(){renderSunday();renderMonth();renderTeam();renderMe()}
+function all(){renderSunday();renderMonth();renderTeam();renderTeaching();renderMe()}
 
 // ---------- Me: my Sundays (this week, this month) ----------
 window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
@@ -688,7 +775,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||((v==='tmonth'||v==='tyear')&&canTeachView())||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

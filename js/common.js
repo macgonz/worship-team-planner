@@ -313,9 +313,9 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-const VIEWS = ['me', 'sunday', 'month', 'team', 'prayer', 'survey', 'finance', 'calendar', 'meetings'];
-// the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team.
-const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['calendar', ['calendar']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['meetings', ['meetings']]];
+const VIEWS = ['me', 'sunday', 'month', 'team', 'tmonth', 'tyear', 'prayer', 'survey', 'finance', 'calendar', 'meetings'];
+// the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team; Teaching holds Month and Year.
+const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['calendar', ['calendar']], ['teaching', ['tmonth', 'tyear']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['meetings', ['meetings']]];
 const tabOf = v => (TABS.find(t => t[1].includes(v)) || [v])[0];
 // which pages this person may open (set by the schedule code once we know who is logged in)
 let viewOk = () => true, homeView = () => 'sunday';
@@ -333,7 +333,7 @@ function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('ar
 $('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
 document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
 $('moreMenu').addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
-$('worshipNav').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; });
+['worshipNav', 'teachNav'].forEach(n => $(n).addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; }));
 function route() {
   let h = location.hash.slice(1).split('?')[0];
   if (h === 'schedule' || !VIEWS.includes(h) || !viewOk(h)) h = homeView();
@@ -344,8 +344,8 @@ function route() {
   const inMore = $('t-' + tab) && $('t-' + tab).classList.contains('inmore');
   if (inMore) $('t-more').setAttribute('aria-current', 'page'); else $('t-more').removeAttribute('aria-current');
   [...$('moreMenu').children].forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  $('worshipNav').hidden = tab !== 'worship';
-  $('worshipNav').querySelectorAll('[data-to]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.to === h)));
+  $('worshipNav').hidden = tab !== 'worship'; $('teachNav').hidden = tab !== 'teaching';
+  ['worshipNav', 'teachNav'].forEach(n => $(n).querySelectorAll('[data-to]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.to === h))));
   document.body.dataset.view = h;
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
@@ -362,7 +362,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
