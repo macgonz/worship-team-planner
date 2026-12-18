@@ -955,6 +955,10 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 .msrow:disabled{cursor:default;opacity:1}
 .msbar{align-self:stretch;width:4px;border-radius:4px;background:var(--g);flex:none}
 .msd{width:40px;flex:none;text-align:center;line-height:1.05}.msd b{display:block;font-size:21px;font-weight:600}.msd small{font-size:11.5px;color:var(--mute);font-weight:600;text-transform:uppercase}
+.msd.cal{width:52px;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.msd.cal i{display:block;font-style:normal;background:#f89a54;color:#14213d;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;padding:3px 0}
+.msd.cal b{padding-top:4px}.msd.cal small{display:block;font-size:11px;padding:1px 0 5px}
+.msi.past .msd.cal i{background:var(--line);color:var(--mute)}
 .msx{flex:1;min-width:0}.msx b{display:block;font-size:16px;font-weight:600;line-height:1.3}.msx small{display:block;color:var(--mute);font-size:13.5px;line-height:1.35}
 .mschip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--g);background:color-mix(in srgb,var(--g) 15%,transparent);padding:3px 10px;border-radius:999px;white-space:nowrap;flex:none}
 .mschip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g)}

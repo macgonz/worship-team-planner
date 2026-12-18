@@ -38,7 +38,7 @@
     const endM = fmt(lastD, lastD.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
     $('meSub').textContent = ahead.length ? 'You serve ' + plural(ahead.length, 'more time') + (thisM(lastD) ? ' this month.' : ' through ' + endM + '.') : 'You’re not on an upcoming schedule yet.';
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
-    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : ''; };
+    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : n < 14 ? 'Next week' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
     const subOf = o => o.g === 'w' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
       : ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean).join(' · ');
     msItems = its;
@@ -53,7 +53,7 @@
         if (o.g !== 'p' && !ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
       }
       return `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${isNext ? ' open nx' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
-        `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="${isNext}"><i class="msbar"></i><span class="msd"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
+        `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="${isNext}"><i class="msbar"></i><span class="msd cal"><span class="vh">${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</span><i aria-hidden="true">${esc(fmt(d, { month: 'short' }))}</i><b aria-hidden="true">${d.getDate()}</b><small aria-hidden="true">${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
         `<span class="msx"><b>${esc(o.what)}</b><small>${esc((sn ? sn + ' · ' : '') + (o.out && o.why ? 'You wrote: ' + o.why : subOf(o)))}</small></span>${pill}</button>` +
         (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
     };
