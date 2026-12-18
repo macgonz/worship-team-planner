@@ -279,7 +279,7 @@
   <div class="clfilt" id="clFilt" role="group" aria-label="Show"></div>
   <div class="card clgrid" id="clGrid"></div>
   <div id="clList"></div>
-  <p class="clfoot"><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p>
+  <p class="clfoot"><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Church events summary (JPG)</button><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p>
 </section>
 
 <section id="p-finance" class="view" hidden>
@@ -473,6 +473,21 @@
       <p class="panote" id="paNote"></p>
       <div id="paBal"></div>
       <div class="sfoot acts"><button id="paShuffle">Shuffle again</button><button class="pri" id="paSave">Save</button></div>
+    </div>
+  </div>
+</div>
+<div class="modal week" id="evsModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="evsTitle">
+    <div class="wtop">
+      <div><h2 id="evsTitle">Church events summary</h2><p class="sub">The JPG looks exactly like this.</p></div>
+      <div class="wnav"><button id="evsPrev" aria-label="Earlier">&larr;</button><span id="evsLbl"></span><button id="evsNext" aria-label="Later">&rarr;</button></div>
+    </div>
+    <div class="seg" id="evsPer" role="group" aria-label="Period"><button data-per="m" aria-pressed="true">Month</button><button data-per="q" aria-pressed="false">Quarter</button><button data-per="y" aria-pressed="false">Year</button></div>
+    <div class="evswrap"><div id="evsPage"></div></div>
+    <div class="sfoot">
+      <button id="evsShare" hidden>Share</button>
+      <button class="dark" id="evsJpg">Save as JPG</button>
+      <button class="pri" id="evsClose">Close</button>
     </div>
   </div>
 </div>

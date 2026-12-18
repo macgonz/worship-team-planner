@@ -314,5 +314,108 @@
   };
 
   render();
-  window.BHBC_CAL = { get data() { return cal; }, between: (a, b) => eventsIn(a, b), open: o => openView(o) };
+
+  /* ---------- church events summary: a picture (JPG) in the logo's colours ---------- */
+  const NAVY = '#1f325a', ORNG = '#f69a55', GREY = '#5d6b86';
+  let per = 'm', pAt = new Date(mon), evLogo = null;
+  const evLogoP = () => evLogo || (evLogo = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo-mark.png'; }));
+  function perRange() {
+    const y = pAt.getFullYear(), m = pAt.getMonth();
+    if (per === 'y') return { a: new Date(y, 0, 1), b: new Date(y, 11, 31), label: String(y) };
+    if (per === 'q') { const a = new Date(y, m - m % 3, 1), b = new Date(y, m - m % 3 + 3, 0); return { a, b, label: fmt(a, { month: 'long' }) + ' – ' + fmt(b, { month: 'long', year: 'numeric' }) }; }
+    const a = new Date(y, m, 1); return { a, b: new Date(y, m + 1, 0), label: fmt(a, { month: 'long', year: 'numeric' }) };
+  }
+  function churchIn(a, b) {
+    const out = [];
+    cal.events.forEach(e => { const { out: ss, span } = starts(e, a, b); ss.forEach(d => out.push({ t: e.t || 'Church event', d0: d, d1: addDays(d, span), s: e.s, e: e.e, p: e.p })); });
+    return out.sort((x, y) => x.d0 - y.d0 || (x.s || '99').localeCompare(y.s || '99') || x.t.localeCompare(y.t));
+  }
+  const up = d => fmt(d, { month: 'short' }).toUpperCase(), wk = d => fmt(d, { weekday: 'short' }).toUpperCase();
+  async function drawSummary() {
+    try { await Promise.all(['500 30px Outfit', '600 30px Outfit'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
+    const im = await evLogoP(), { a, b, label } = perRange(), list = churchIn(a, b);
+    const W = 1080, M = 72, F = (w, s) => w + ' ' + s + 'px Outfit, system-ui, sans-serif';
+    const meas = document.createElement('canvas').getContext('2d');
+    const wrap = (t, w, font) => { meas.font = font; const words = String(t).split(/\s+/), L = []; let l = '';
+      words.forEach(x => { const tt = l ? l + ' ' + x : x; if (meas.measureText(tt).width > w && l) { L.push(l); l = x; } else l = tt; }); L.push(l);
+      if (L.length > 2) { let last = L.slice(1).join(' '); while (meas.measureText(last + '…').width > w && last.length > 1) last = last.slice(0, -1); return [L[0], last.trim() + '…']; }
+      return L; };
+    // lay out: month headings and rows
+    const TX = M + 108 + 30, TW = W - M - TX, rows = [];
+    let lastM = '';
+    list.forEach(o => {
+      const shown = o.d0 < a ? a : o.d0, mk = shown.getFullYear() + '-' + shown.getMonth();
+      if (mk !== lastM) { rows.push({ head: fmt(shown, { month: 'long' }).toUpperCase() + (shown.getFullYear() !== b.getFullYear() || a.getFullYear() !== b.getFullYear() ? ' ' + shown.getFullYear() : ''), h: 92 }); lastM = mk; }
+      const multi = o.d1 > o.d0, same = multi && o.d1.getMonth() === o.d0.getMonth() && o.d1.getFullYear() === o.d0.getFullYear();
+      const when = (multi && !same ? 'Until ' + fmt(o.d1, { month: 'short', day: 'numeric' }) + ' · ' : '') + (o.s ? t12(o.s) + (o.e ? ' – ' + t12(o.e) : '') + (multi ? ' each day' : '') : multi ? 'All days' : 'All day');
+      const tl = wrap(o.t, TW, F('600', 34)), dl = wrap([when, o.p].filter(Boolean).join(' · '), TW, F('500', 25));
+      rows.push({ o, num: same ? o.d0.getDate() + '–' + o.d1.getDate() : String(o.d0.getDate()), wd: same ? wk(o.d0) + '–' + wk(o.d1) : wk(o.d0), tl, dl, h: Math.max(160, 44 + tl.length * 42 + dl.length * 32 + 30) });
+    });
+    const HH = 360, FH = 96, body = rows.length ? rows.reduce((s, r) => s + r.h, 0) + 50 : 200, H = HH + body + FH;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+    const spaced = (t, x, y, sp, align) => { // letter-spaced capitals, like the logo
+      let w = 0; for (const ch of t) w += c.measureText(ch).width + sp; w -= sp;
+      let cx = align === 'right' ? x - w : x; c.textAlign = 'left'; for (const ch of t) { c.fillText(ch, cx, y); cx += c.measureText(ch).width + sp; } return w; };
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    // header: navy with beams from the lighthouse
+    c.fillStyle = NAVY; c.fillRect(0, 0, W, HH);
+    const bx = M + 75, by = 140; c.fillStyle = 'rgba(255,255,255,.06)';
+    [[-8, 6], [16, 30], [40, 50]].forEach(([d0, d1]) => { c.beginPath(); c.moveTo(bx, by); [d0, d1].forEach(dg => { const r = dg * Math.PI / 180; c.lineTo(bx + Math.cos(r) * 2000, by + Math.sin(r) * 2000); }); c.closePath(); c.fill(); });
+    if (im) c.drawImage(im, M, 65, 150, 150);
+    c.textBaseline = 'alphabetic'; c.fillStyle = ORNG; c.font = F('500', 22);
+    spaced((settings.name || 'Beacon of Hope Baptist Church').toUpperCase(), M + 178, 112, 6);
+    c.fillStyle = '#fff'; c.font = F('600', 78); c.textAlign = 'left'; c.fillText('Church Events', M + 176, 192);
+    c.font = F('600', 28); const pw = c.measureText(label).width + 56; c.fillStyle = ORNG; rr(M, 250, pw, 54, 27); c.fill();
+    c.fillStyle = NAVY; c.textBaseline = 'middle'; c.fillText(label, M + 28, 278);
+    c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.font = F('600', 64); c.fillText(String(list.length), W - M, 268);
+    c.fillStyle = '#c9d3e6'; c.font = F('500', 24); c.fillText(list.length === 1 ? 'event' : 'events', W - M, 300);
+    // body
+    let y = HH + 26;
+    if (!rows.length) { c.textAlign = 'center'; c.fillStyle = GREY; c.font = F('500', 30); c.fillText('No church events planned for ' + label + ' yet.', W / 2, y + 90); }
+    rows.forEach((r, i) => {
+      if (r.head) {
+        c.fillStyle = NAVY; c.textBaseline = 'alphabetic'; c.font = F('600', 24); const hw = spaced(r.head, M, y + 60, 7);
+        c.fillStyle = ORNG; rr(M + hw + 24, y + 51, W - M - (M + hw + 24), 3, 2); c.fill(); y += r.h; return;
+      }
+      const ty = y + (r.h - 124) / 2;
+      c.fillStyle = '#e3e8f0'; rr(M, ty, 108, 124, 20); c.fill(); c.fillStyle = '#fff'; rr(M + 3, ty + 3, 102, 118, 17); c.fill();
+      c.save(); rr(M + 3, ty + 3, 102, 118, 17); c.clip(); c.fillStyle = ORNG; c.fillRect(M, ty, 108, 36); c.restore();
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = NAVY; c.font = F('600', 20); c.fillText(up(r.o.d0), M + 54, ty + 21);
+      let ns = 42; c.font = F('600', ns); while (c.measureText(r.num).width > 92 && ns > 22) { ns -= 2; c.font = F('600', ns); } c.fillText(r.num, M + 54, ty + 70);
+      let ws = 17; c.font = F('500', ws); while (c.measureText(r.wd).width > 94 && ws > 11) { ws -= 1; c.font = F('500', ws); } c.fillStyle = '#6b7892'; c.fillText(r.wd, M + 54, ty + 104);
+      const blockH = r.tl.length * 42 + r.dl.length * 32 + 6; let ly = y + (r.h - blockH) / 2;
+      c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = NAVY; c.font = F('600', 34); r.tl.forEach(l => { c.fillText(l, TX, ly); ly += 42; });
+      ly += 6; c.fillStyle = GREY; c.font = F('500', 25); r.dl.forEach(l => { c.fillText(l, TX, ly); ly += 32; });
+      y += r.h;
+      const nx = rows[i + 1]; if (nx && !nx.head) { c.fillStyle = '#edf0f5'; c.fillRect(M, y - 1, W - 2 * M, 2); }
+    });
+    // footer: orange, like the logo's disc
+    c.fillStyle = ORNG; c.fillRect(0, H - FH, W, FH); c.textBaseline = 'middle'; c.fillStyle = NAVY;
+    c.font = F('600', 21); spaced('BANGKOK · THAILAND', M, H - FH / 2, 5);
+    c.font = F('500', 22); c.textAlign = 'right'; c.fillText('Everyone is welcome · 1 Timothy 4:10', W - M, H - FH / 2);
+    cv._label = label; cv._n = list.length;
+    return cv;
+  }
+  let sTok = 0;
+  function sumPreview() {
+    const t = ++sTok, { label } = perRange(); $('evsLbl').textContent = label;
+    document.querySelectorAll('#evsPer [data-per]').forEach(x => x.setAttribute('aria-pressed', x.dataset.per === per));
+    drawSummary().then(cv => { if (t !== sTok) return; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Church events, ' + label + ', ' + cv._n + (cv._n === 1 ? ' event' : ' events')); $('evsPage').replaceChildren(cv); });
+  }
+  const sumName = () => safeName((settings.name || 'BHBC') + ' church events ' + perRange().label.replace('–', 'to'));
+  const sumJpg = async () => { const cv = await drawSummary(); return new Promise(res => cv.toBlob(res, 'image/jpeg', .92)); };
+  $('clSum').onclick = () => { pAt = new Date(mon); sumPreview(); openModal('evsModal', 'evsClose'); };
+  $('evsClose').onclick = () => closeModal('evsModal');
+  $('evsPer').addEventListener('click', e => { const x = e.target.closest('[data-per]'); if (!x) return; per = x.dataset.per; sumPreview(); });
+  const step = n => { pAt = per === 'y' ? new Date(pAt.getFullYear() + n, pAt.getMonth(), 1) : new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'q' ? 3 : 1), 1); sumPreview(); };
+  $('evsPrev').onclick = () => step(-1); $('evsNext').onclick = () => step(1);
+  $('evsJpg').onclick = e => busy(e.currentTarget, 'Making JPG…', async () => { saveFile(sumName() + '.jpg', await sumJpg()); toast('JPG downloaded.'); });
+  $('evsShare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] }));
+  $('evsShare').onclick = e => busy(e.currentTarget, 'Getting it ready…', async () => {
+    const f = new File([await sumJpg()], sumName() + '.jpg', { type: 'image/jpeg' });
+    try { await navigator.share({ files: [f], title: 'Church events' }); } catch (er) { if (!er || er.name !== 'AbortError') throw er; }
+  });
+
+  window.BHBC_CAL = { get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o) };
 })();
