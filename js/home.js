@@ -24,7 +24,7 @@
   function draw() {
     const who = me(); if (!who || !window.BHBC_ME) return;
     const t = today0(), sun = mySundays(), wed = myWednesdays(), ro = BHBC_ME.readOnly;
-    $('meHi').textContent = 'Hi, ' + who.split(' ')[0];
+    $('meHi').textContent = 'Hi, ' + who.trim();
     const thisMonth = sun.filter(s => { const d = dOf(s.k); return d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear() && !s.out; }).length;
     $('meSub').textContent = thisMonth ? 'You serve on ' + plural(thisMonth, 'more Sunday') + ' this month.'
       : sun.length ? 'Your next Sunday is ' + fmt(dOf(sun[0].k), { month: 'long', day: 'numeric' }) + '.' : wed.length ? 'You’re not on a Sunday yet.' : 'You’re not on the schedule yet.';
