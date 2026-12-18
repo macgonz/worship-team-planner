@@ -36,7 +36,10 @@ var ROLES = [
 var WT = ['lead', 'guitar', 'bass', 'piano', 'cajon', 'singers', 'rehearsal'];
 // What each kind of admin may change on the line-up.
 // Super User can do everything Full Access can, and also sees every setting in the app.
-var TEACH = ['kids', 'juniors']; // the Teaching tab's roles
+var TEACH = ['kids', 'juniors']; // the Teaching section's roles
+// Teaching and Ushers: everyone on the list sees the whole year; their admin keeps the list (who serves, limits, away dates)
+var OWN = { ss: TEACH, us: ['ushers'] };
+var DUTIES = [TEACH, ['ushers']];
 function isFull_(a) { return a === 'full' || a === 'super'; }
 
 var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
@@ -389,13 +392,14 @@ function loadFor_(me) {
     var now = new Date(); now.setHours(0, 0, 0, 0);
     var next = Object.keys(d.sched).map(dateOf_).filter(function (x) { return x >= now; }).sort(function (a, b) { return a - b; })[0] || now;
     var y = next.getFullYear(), m = next.getMonth();
-    // teachers see the whole teaching schedule (the Teaching tab's Month and Year views)
-    var teaches = TEACH.some(function (r) { return (d.team[r] || []).indexOf(me.name) >= 0; });
+    // teachers and ushers see their whole schedule (the Month and Year pages of Teaching and Ushers)
+    var mine = [];
+    DUTIES.forEach(function (ids) { if (ids.some(function (r) { return (d.team[r] || []).indexOf(me.name) >= 0; })) mine = mine.concat(ids); });
     Object.keys(d.sched).forEach(function (k) {
       var dt = dateOf_(k);
       if (dt.getFullYear() === y && dt.getMonth() === m) return;
       var day = d.sched[k];
-      Object.keys(day).forEach(function (r) { if (teaches && TEACH.indexOf(r) >= 0) return; day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
+      Object.keys(day).forEach(function (r) { if (mine.indexOf(r) >= 0) return; day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
     });
     Object.keys(d.outs).forEach(function (k) { d.outs[k] = d.outs[k].filter(function (p) { return p === me.name; }); if (!d.outs[k].length) delete d.outs[k]; });
     d.pins = {}; d.limits = {}; d.away = {}; d.rules.rulesTxt = '';
@@ -417,6 +421,12 @@ function save_(me, ops) {
         if (ok) cells.push(op); else rejected++;
       } else if (op.t === 'out') {
         if (me.access === 'user' && op.name !== me.name) rejected++; else outOps.push(op);
+      } else if ((op.t === 'team' || op.t === 'rules') && !isFull_(me.access) && OWN[me.access]) {
+        // the Teaching and Usher admins change only their own roles; everything else stays as the sheet has it
+        if (op.t === 'team') { writeTeam_(ownTeam_(me.access, op)); log.push('Updated the ' + (me.access === 'ss' ? 'teachers' : 'ushers') + ' list'); }
+        else { var cr = readAll_().rules, rl = {}; Object.keys(cr.roleLim || {}).forEach(function (r) { if (OWN[me.access].indexOf(r) < 0) rl[r] = cr.roleLim[r]; });
+          OWN[me.access].forEach(function (r) { if ((op.roleLim || {})[r]) rl[r] = op.roleLim[r]; });
+          writeRules_({ defM: cr.defM, rl: cr.rl, rulesTxt: cr.rulesTxt, roleLim: rl }); log.push('Updated the ' + (me.access === 'ss' ? 'teaching' : 'usher') + ' limits'); }
       } else if (op.t === 'team' || op.t === 'rules') {
         if (!isFull_(me.access)) { rejected++; return; }
         if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
@@ -504,6 +514,22 @@ function writeOut_(me, op) {
     return op.name + " can't make it on " + when;
   }
   return op.name + ' can make it after all on ' + when;
+}
+
+// a Teaching or Usher admin's team change, laid over the team as the sheet has it now
+function ownTeam_(access, op) {
+  var cur = readAll_(), own = OWN[access], team = {}, limits = {}, away = {};
+  ROLES.forEach(function (r) { team[r.id] = (own.indexOf(r.id) >= 0 ? (op.team || {})[r.id] : cur.team[r.id]) || []; });
+  // limits and away dates change only for people who serve nowhere else
+  var onlyOwn = function (n) { return ROLES.every(function (r) { return own.indexOf(r.id) >= 0 || team[r.id].indexOf(n) < 0; }); };
+  var names = {};
+  [cur.limits, cur.away, op.limits || {}, op.away || {}].forEach(function (o) { Object.keys(o).forEach(function (n) { names[n] = 1; }); });
+  Object.keys(names).forEach(function (n) {
+    var src = onlyOwn(n) ? op : cur;
+    if ((src.limits || {})[n]) limits[n] = src.limits[n];
+    if ((src.away || {})[n]) away[n] = src.away[n];
+  });
+  return { team: team, limits: limits, away: away };
 }
 
 function writeTeam_(op) {

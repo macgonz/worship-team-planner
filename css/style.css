@@ -293,7 +293,7 @@ nav .gear svg{flex:none}
  body.pweek>*:not(#wmodal),body.pweek .wtop,body.pweek .sfoot{display:none!important}
  body.pweek #wmodal{position:static;display:block;padding:0;background:none;overflow:visible}
  body.pweek .sheet,body.pweek .a4wrap{padding:0;margin:0;box-shadow:none;background:none;border-radius:0;width:auto}
- body.pweek #wpage{width:210mm;height:296.5mm;aspect-ratio:auto;box-shadow:none;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.pweek #wpage{width:150mm;box-shadow:none;margin:0 auto;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
 .saverow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:-6px 0 16px}
@@ -608,11 +608,11 @@ header.app .kicker,header.app h1{white-space:nowrap;overflow:hidden;text-overflo
 .banner{background:light-dark(#fff4e5,#1f2a40)}
 @media(max-width:760px){.kicker .wide{display:none}header.app h1{font-size:21px}}
 #wpage{display:block;background:#fff}
-#wpage canvas{display:block;width:100%;height:100%}
+#wpage canvas{display:block;width:100%;height:auto}
 
 /* ---------- log-in, access and the Me tab ---------- */
 :root{--chipbg:light-dark(#eef2f8,#1b2740)}
-.nope{display:none!important}
+.nope,.wonly{display:none!important}
 body.locked{overflow:hidden}
 .login{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px 18px;overflow:auto;
  background:radial-gradient(120% 80% at 85% 0%,rgba(248,154,84,.35),transparent 55%),#1e3257}
@@ -667,6 +667,18 @@ main .wrap>.subnav{max-width:420px}
 }
 @media(min-width:761px){.moremenu{display:none!important}}
 .subnav[hidden]{display:none!important}
+/* Schedules and Officers: the row of section pills above the sub-tabs */
+.secbar{max-width:560px;margin:0 auto 14px}
+.secbar[hidden],.secs[hidden]{display:none!important}
+.secs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:0 0 10px;justify-content:center}
+.secs::-webkit-scrollbar{display:none}
+.secs button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.secs button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.secbar .subnav{margin:0 auto}
+@media(max-width:560px){.secs{justify-content:flex-start;margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
+/* previews sized to their content (Worship Sunday, Teaching and Ushers months) */
+.pvcard{width:min(100%,540px);margin:0 auto;background:#fff;box-shadow:0 6px 24px #1e325733;border-radius:6px;overflow:hidden}
+#wpage.pvcard canvas{display:block;width:100%;height:auto}
 
 /* ---------- Schedules: Wednesday prayer meeting ---------- */
 .pmmon{min-width:9.5em;text-align:center;font-size:17px}

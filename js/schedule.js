@@ -26,9 +26,10 @@ const ROLES=[
  {id:'kids',name:'Kids teachers',one:'Kids teacher',tag:'Kids',verb:'teaches the kids',n:1},
  {id:'juniors',name:'Juniors teachers',one:'Juniors teacher',tag:'Juniors',verb:'teaches the juniors',n:1},
  {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2}];
-// The Worship tab shows the worship team and ushers; the Sunday school teachers have their own Teaching tab.
-const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']},{name:'Ushers',ids:['ushers']}];
-const TEACH=['kids','juniors'],WR=ROLES.filter(r=>!TEACH.includes(r.id)),TR=ROLES.filter(r=>TEACH.includes(r.id)),WIDS=WR.map(r=>r.id);
+// Worship shows the worship team; the Sunday school teachers and the ushers each have their own section (Teaching, Ushers).
+const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']}];
+const TEACH=['kids','juniors'],USH=['ushers'],DUTY=[...TEACH,...USH];
+const WR=ROLES.filter(r=>!DUTY.includes(r.id)),TR=ROLES.filter(r=>TEACH.includes(r.id)),UR=ROLES.filter(r=>USH.includes(r.id)),WIDS=WR.map(r=>r.id);
 // The rehearsal leader may also hold one Worship Team role on the same Sunday. Every other role is one per person per Sunday.
 const WT=['lead','guitar','bass','piano','cajon','singers'];
 const okPair=(a,b)=>(a==='rehearsal'&&WT.includes(b))||(b==='rehearsal'&&WT.includes(a));
@@ -63,6 +64,8 @@ const fullish=a=>a==='full'||a==='super';
 const hasTab=t=>ON()&&(access()==='super'||((BHBC.me&&BHBC.me.tabs)||[]).includes(t));window.hasTab=hasTab;
 const isFull=()=>!readOnly&&fullish(access());
 const isAdmin=()=>access()!=='user';
+// the Teaching and Usher admins keep their own lists (the server takes only their roles from a team change)
+const listAdmin=()=>!readOnly&&ON()&&(access()==='ss'||access()==='us');
 const canEdit=rid=>!readOnly&&(fullish(access())||(EDITS[access()]||[]).includes(rid));
 const canEditAny=()=>ROLES.some(r=>canEdit(r.id));
 const myName=()=>ON()&&BHBC.me?BHBC.me.name:'';
@@ -121,7 +124,7 @@ function diffOps(a,b){const ops=[],keys=new Set([...Object.keys(a.sched),...Obje
   A.filter(p=>!B.includes(p)).forEach(p=>ops.push({t:'out',k,name:p,on:false}))});
  if(JSON.stringify([a.team,a.limits,a.away])!==JSON.stringify([b.team,b.limits,b.away]))ops.push({t:'team',team:b.team,limits:b.limits,away:b.away});
  if(JSON.stringify(a.rules)!==JSON.stringify(b.rules))ops.push(Object.assign({t:'rules'},b.rules));
- return ops.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?!readOnly&&(isAdmin()||o.name===myName()):isFull())}
+ return ops.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?!readOnly&&(isAdmin()||o.name===myName()):isFull()||listAdmin())}
 function pushSoon(){clearTimeout(pushT);pushT=setTimeout(push,300)}
 async function push(){if(!ON()||!base||pushing||readOnly||loading)return;const now=clone(stateObj()),ops=diffOps(base,now);if(!ops.length)return;
  pushing=true;syncStat('Saving to the spreadsheet…');
@@ -156,7 +159,7 @@ async function pull(first){if(!ON()||!BHBC.me)return;
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
-  if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()));toast('Your changes are being saved.')}
+  if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()||listAdmin()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
  catch(e){loading=false;if(!BHBC.me)return;readOnly=true;applyAccess();all();
@@ -345,7 +348,7 @@ $('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);WR.forEac
 $('auto').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);fillDay(cur,tallies(k),WIDS);save();all();withUndo('Refilled with whoever served least. Changes you made by hand stayed.',sn)};
 function weekText(){const d=DATES[cur],day=ensure(key(d));
  return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service',
-  ...weekGroups(day).flatMap(g=>['','*'+g.name+'*',...g.rows.map(x=>weekLabel(x.r)+': '+(x.names.filter(Boolean).join(', ')||'open'))])].join('\n')}
+  ...GROUPS.flatMap(g=>['','*'+g.name+'*',...g.ids.map(id=>pvLabel(RO(id))+': '+(day[id].filter(Boolean).join(', ')||'open'))])].join('\n')}
 $('shareSun').onclick=async()=>{const text=weekText();
  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
  toast(await copyText(text)?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
@@ -406,108 +409,145 @@ $('msum').onclick=openSum;$('pclose').onclick=()=>closeModal('modal');
 $('pcopy').onclick=async()=>{toast(await copyText(monthText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('ppdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('PDF downloaded.')});
 $('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.xlsx',await makeWorkbook(sheetTabs([month])));toast('File downloaded.')});
-// ---------- A4 week page: drawn once on a canvas; the preview, JPG and PDF all use this same image ----------
-const WEEK_W=2480,WEEK_H=3508,PW=794,PH=1123,WS=WEEK_W/PW;
-const weekLabel=r=>r.n>1?r.name:r.one;
+// ---------- previews: one picture, sized to what is on it; the JPG and PDF are this same picture ----------
+// Worship shows one Sunday; Teaching and Ushers show a month. Navy and sunrise orange, with a verse for each team.
+const PV_W=540,PV_S=2,SERIF='"Cormorant Garamond", Georgia, serif',SANS='Outfit, system-ui, sans-serif';
+const VERSE={w:['Serve the LORD with gladness: come before his presence with singing.','Psalm 100:2'],
+ t:['Train up a child in the way he should go: and when he is old, he will not depart from it.','Proverbs 22:6'],
+ u:['I had rather be a doorkeeper in the house of my God.','Psalm 84:10']};
+const pvLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal':r.n>1?r.name:r.tag;
 let logoImg=null;
 function loadLogo(){return logoImg||(logoImg=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='img/logo-mark.png'}))}
-function drawIcon(c,id,x,y,size){const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+ICON[id]+'</svg>','image/svg+xml');
- c.save();c.translate(x,y);c.scale(size/24,size/24);c.strokeStyle='#1e3257';c.lineWidth=2;c.lineCap='round';c.lineJoin='round';
- for(const el of doc.documentElement.children){const a=n=>+el.getAttribute(n)||0;
-  if(el.tagName==='path'){c.stroke(new Path2D(el.getAttribute('d')));continue}
-  c.beginPath();if(el.tagName==='circle')c.arc(a('cx'),a('cy'),a('r'),0,Math.PI*2);
-  else if(el.tagName==='rect'){if(c.roundRect)c.roundRect(a('x'),a('y'),a('width'),a('height'),a('rx'));else c.rect(a('x'),a('y'),a('width'),a('height'))}
-  c.stroke()}
- c.restore()}
-const FONT=w=>s=>w+' '+s+'px Outfit, system-ui, sans-serif';
-function weekGroups(day){return GROUPS.map(g=>({name:g.name,rows:g.ids.map(id=>({r:RO(id),names:day[id].map(p=>p||'')}))})).filter(g=>g.rows.length)}
-async function drawWeek(i){
- const d=DATES[i],day=ensure(key(d));
- try{await Promise.all(['400 23px Outfit','600 31px Outfit','700 58px Outfit'].map(f=>document.fonts.load(f)))}catch(e){}
- const logo=await loadLogo();
- const cv=document.createElement('canvas');cv.width=WEEK_W;cv.height=WEEK_H;const c=cv.getContext('2d');c.scale(WS,WS);
- const M=56,ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'};
- const fit=(t,font,size,min,maxW)=>{for(let z=size;z>=min;z-=.5){c.font=font(z);if(c.measureText(t).width<=maxW)return z}return min};
- c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
- // header band with the lighthouse beam
- const BH=222,LX=PW-48-76,LY=111;
- c.fillStyle='#1e3257';c.fillRect(0,0,PW,BH);
- c.save();c.beginPath();c.rect(0,0,PW,BH);c.clip();
- const g=c.createLinearGradient(LX,0,330,0);g.addColorStop(0,'rgba(248,154,84,.30)');g.addColorStop(1,'rgba(248,154,84,0)');
- c.fillStyle=g;c.beginPath();c.moveTo(LX,LY);c.lineTo(330,30);c.lineTo(330,200);c.closePath();c.fill();c.restore();
+// what goes on the picture
+function pvSpec(kind,m){
+ if(kind==='w'){const d=DATES[cur],day=ensure(key(d));
+  return {kind,title:'Sunday line-up',sub:fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime(),
+   rows:GROUPS[0].ids.map(id=>({label:pvLabel(RO(id)),names:day[id].map(p=>p||'')}))}}
+ const D=DUTIES[kind],rs=D.rs;
+ return {kind,title:D.title,sub:fmt(new Date(year,m,1),{month:'long',year:'numeric'}),
+  cols:rs.every(r=>r.n===1)?rs.map(r=>r.tag):null,
+  days:tIdx(m).map(i=>{const day=ensure(key(DATES[i]));return {d:DATES[i],cells:rs.flatMap(r=>day[r.id].map(p=>p||''))}})}}
+async function drawCard(sp){
+ try{await Promise.all(['700 50px "Cormorant Garamond"','600 27px "Cormorant Garamond"','italic 600 21px "Cormorant Garamond"','600 12px Outfit','400 17px Outfit'].map(f=>document.fonts.load(f)))}catch(e){}
+ const logo=await loadLogo(),[verse,ref]=VERSE[sp.kind];
+ const cv=document.createElement('canvas');cv.width=PV_W*PV_S;cv.height=4000*PV_S;const c=cv.getContext('2d');c.scale(PV_S,PV_S);
+ const ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'},M=30;
+ const wrap=(t,maxW)=>{const out=[];let line='';t.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&c.measureText(tr).width>maxW){out.push(line);line=w}else line=tr});if(line)out.push(line);return out};
+ const fitSize=(t,font,size,min,maxW)=>{for(let z=size;z>min;z-=.5){c.font=font(z);if(c.measureText(t).width<=maxW)return z}c.font=font(min);return min};
+ // header: measure first, then paint
+ c.font='700 50px '+SERIF;const tl=wrap(sp.title,PV_W-M-150),HH=30+14+10+tl.length*51+8+22+30;
+ const g=c.createLinearGradient(0,0,0,HH);g.addColorStop(0,'#152447');g.addColorStop(.62,'#1e3257');g.addColorStop(1,'#7a4a52');c.fillStyle=g;c.fillRect(0,0,PV_W,HH);
+ const LX=PV_W-26-48,LY=HH/2;
+ c.save();c.beginPath();c.rect(0,0,PV_W,HH);c.clip();c.fillStyle='rgba(248,179,128,.10)';
+ for(let i=0;i<9;i++){const a=Math.PI*(1+(i+.5)/9),a2=a+Math.PI/9*.45;c.beginPath();c.moveTo(LX,LY);c.lineTo(LX+700*Math.cos(a),LY+700*Math.sin(a));c.lineTo(LX+700*Math.cos(a2),LY+700*Math.sin(a2));c.closePath();c.fill()}
+ const gl=c.createRadialGradient(LX,LY,40,LX,LY,95);gl.addColorStop(0,'rgba(248,179,128,.45)');gl.addColorStop(1,'rgba(248,179,128,0)');c.fillStyle=gl;c.fillRect(LX-100,LY-100,200,200);c.restore();
+ c.fillStyle='rgba(248,154,84,.5)';c.beginPath();c.arc(LX,LY,53,0,Math.PI*2);c.fill();
+ c.fillStyle='#fff';c.beginPath();c.arc(LX,LY,48,0,Math.PI*2);c.fill();if(logo)c.drawImage(logo,LX-45,LY-45,90,90);
  c.textBaseline='alphabetic';c.textAlign='left';
- const kick=(settings.name||'Beacon of Hope Baptist Church').toUpperCase(),hw=LX-80-M-10;
- ls(1);c.fillStyle='#f8b380';c.font=FONT('600')(fit(kick,FONT('600'),20,13,hw));c.fillText(kick,M,70);ls(0);
- c.fillStyle='#fff';c.font=FONT('700')(58);c.fillText('Sunday line-up',M,134);
- const dl=fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service';
- c.fillStyle='#dfe6f2';c.font=FONT('400')(fit(dl,FONT('400'),23,15,hw));c.fillText(dl,M,178);
- c.fillStyle='rgba(248,154,84,.5)';c.beginPath();c.arc(LX,LY,81,0,Math.PI*2);c.fill();
- c.fillStyle='#fff';c.beginPath();c.arc(LX,LY,76,0,Math.PI*2);c.fill();
- if(logo)c.drawImage(logo,LX-72,LY-72,144,144);
- // body: groups and rows, spread to fill the page
- const groups=weekGroups(day),NX=M+58+16+250+16,NW=PW-M-NX,LBL=M+58+16;
- const rows=[];groups.forEach(gr=>gr.rows.forEach(x=>{const parts=x.names.map(p=>p||'Open');let z=fit(parts.join(', '),FONT('600'),31,22,NW),lines=[parts];
-   c.font=FONT('600')(z);if(c.measureText(parts.join(', ')).width>NW){c.font=FONT('600')(z=26);lines=[];let cur2=[];parts.forEach(p=>{const t=[...cur2,p].join(', ');if(cur2.length&&c.measureText(t).width>NW){lines.push(cur2);cur2=[p]}else cur2.push(p)});lines.push(cur2)}
-   x.z=z;x.lines=lines;x.h=Math.max(66,lines.length*z*1.22+22);rows.push(x)}));
- const TOP=BH+28,BOT=PH-78,SH=52,natural=rows.reduce((a,x)=>a+x.h,0)+groups.length*SH;
- const extra=Math.max(0,BOT-TOP-natural),rowAdd=Math.min(34,extra*.85/Math.max(1,rows.length)),secAdd=Math.min(18,(extra-rowAdd*rows.length)/Math.max(1,groups.length));
- let y=TOP;
- groups.forEach((gr,gi)=>{y+=gi?secAdd:0;
-  ls(1.6);c.font=FONT('700')(24);c.fillStyle='#d0661c';const t=gr.name.toUpperCase();c.fillText(t,M,y+34);const tw=c.measureText(t).width;ls(0);
-  c.fillStyle='rgba(248,154,84,.55)';c.fillRect(M+tw+18,y+24,PW-M-(M+tw+18),3);y+=SH;
-  gr.rows.forEach(x=>{const h=x.h+rowAdd,cy=y+h/2;
-   c.fillStyle='#fff1e6';c.beginPath();if(c.roundRect)c.roundRect(M,cy-26,52,52,14);else c.rect(M,cy-26,52,52);c.fill();
-   drawIcon(c,x.r.id,M+12,cy-14,28);
-   c.fillStyle='#56647a';c.font=FONT('400')(fit(weekLabel(x.r),FONT('400'),23,17,250));c.fillText(weekLabel(x.r),LBL,cy+23*.35);
-   const lh=x.z*1.22,y0=cy-(x.lines.length*lh)/2+lh/2+x.z*.35;
-   x.lines.forEach((ln,li)=>{let xx=NX;c.font=FONT('600')(x.z);ln.forEach((p,pi)=>{const open=p==='Open'&&!x.names.includes('Open');c.fillStyle=open?'#b42318':'#1e2a40';const seg=p+(pi<ln.length-1?', ':(li<x.lines.length-1?',':''));c.fillText(seg,xx,y0+li*lh);xx+=c.measureText(seg).width})});
-   c.fillStyle='#edf0f5';c.fillRect(M,y+h-2,PW-2*M,2);y+=h})});
- // footer
- c.fillStyle='#56647a';c.font=FONT('400')(16);c.fillText('Beacon of Hope Baptist Church',M,PH-30);
- c.textAlign='right';c.fillText('Made '+fmt(new Date(),{month:'short',day:'numeric',year:'numeric'}),PW-M,PH-30);c.textAlign='left';
- return cv}
-let weekTok=0;
-function renderWeek(){const d=DATES[cur],tok=++weekTok;
- $('wdate').textContent=fmt(d,{month:'short',day:'numeric',year:'numeric'});
- const [lo,hi]=navRange();$('wprev').disabled=cur<=lo;$('wnext').disabled=cur>=hi;
- drawWeek(cur).then(cv=>{if(tok!==weekTok)return;cv.setAttribute('role','img');cv.setAttribute('aria-label','Sunday line-up for '+fmt(d,{month:'long',day:'numeric',year:'numeric'}));$('wpage').replaceChildren(cv)})}
-function goWeek(i){goSunday(i);renderWeek()}
-$('wsum').onclick=()=>{renderWeek();openModal('wmodal','wclose')};
+ const kick=(settings.name||'Beacon of Hope Baptist Church').toUpperCase();ls(2);c.fillStyle='#f8b380';fitSize(kick,z=>'600 '+z+'px '+SANS,12,9,PV_W-M-150);c.fillText(kick,M,30+12);ls(0);
+ let y=30+14+10;c.fillStyle='#fff';c.font='700 50px '+SERIF;tl.forEach(l=>{y+=51;c.fillText(l,M,y-10)});
+ c.fillStyle='#e8ddd3';fitSize(sp.sub,z=>'400 '+z+'px '+SANS,18,13,PV_W-M-150);c.fillText(sp.sub,M,y+8+16);
+ const band=c.createLinearGradient(0,0,PV_W,0);band.addColorStop(0,'#f89a54');band.addColorStop(.5,'#f8c37a');band.addColorStop(1,'#f89a54');c.fillStyle=band;c.fillRect(0,HH-6,PV_W,6);
+ // body
+ y=HH+10;const BW=PV_W-2*M,line=yy=>{c.fillStyle='#eef0f4';c.fillRect(M,yy,BW,1.5)};
+ const nameStyle=p=>{c.fillStyle=p?'#152447':'#c0392b'};
+ if(sp.rows){sp.rows.forEach((r,ri)=>{c.font='400 17px '+SANS;const lw=c.measureText(r.label).width,maxW=BW-lw-24;
+   const parts=r.names.map(p=>p||'Open'),font=z=>'700 '+z+'px '+SERIF;let z=fitSize(parts.join(', '),font,27,22,maxW),lines=[parts];
+   if(c.measureText(parts.join(', ')).width>maxW){c.font=font(z=24);lines=[];let cu=[];parts.forEach(p=>{const t=[...cu,p].join(', ');if(cu.length&&c.measureText(t).width>maxW){lines.push(cu);cu=[p]}else cu.push(p)});if(cu.length)lines.push(cu)}
+   const lh=z*1.15,h=Math.max(lines.length*lh,30)+26,top=y;
+   c.fillStyle='#6a7489';c.font='400 17px '+SANS;c.fillText(r.label,M,top+13+lh*.8);
+   lines.forEach((ln,li)=>{c.font=font(z);let xx=PV_W-M;c.textAlign='left';
+    const segs=ln.map((p,pi)=>p+(pi<ln.length-1||li<lines.length-1?',':''));const widths=segs.map(s=>c.measureText(s+' ').width);xx-=widths.reduce((a,b)=>a+b,0)-c.measureText(' ').width;
+    segs.forEach((s,si)=>{const open=ln[si]==='Open'&&!r.names.includes('Open');c.font=open?'italic 600 '+z+'px '+SERIF:font(z);nameStyle(!open);c.fillText(s,xx,top+13+lh*(li+.8));c.font=font(z);xx+=widths[si]})});
+   y=top+h;if(ri<sp.rows.length-1)line(y)})}
+ else{const BX=M+70+14,n=sp.days.length?sp.days[0].cells.length:1,colW=(PV_W-M-BX-14*(n-1))/n,colX=j=>BX+j*(colW+14);
+  if(sp.cols){y+=4;ls(1.6);c.font='600 13px '+SANS;c.fillStyle='#d0661c';sp.cols.forEach((t,j)=>c.fillText(t.toUpperCase(),colX(j),y+16));ls(0);
+   y+=26;c.fillStyle='rgba(248,154,84,.55)';c.fillRect(M,y,BW,1.5);y+=2}
+  sp.days.forEach((dy,di)=>{const top=y,h=86,cy=top+h/2;
+   c.fillStyle='#fff3ea';c.beginPath();c.arc(M+31,cy,30,0,Math.PI*2);c.fill();c.strokeStyle='#f8b380';c.lineWidth=2;c.stroke();
+   c.textAlign='center';c.fillStyle='#152447';c.font='700 26px '+SERIF;c.fillText(String(dy.d.getDate()),M+31,cy);
+   ls(1.4);c.fillStyle='#d0661c';c.font='600 11px '+SANS;c.fillText(fmt(dy.d,{month:'short'}).toUpperCase(),M+31+.7,cy+20);ls(0);c.textAlign='left';
+   dy.cells.forEach((p,j)=>{const t=p||'Open',font=z=>(p?'700 ':'italic 600 ')+z+'px '+SERIF;fitSize(t,font,29,18,colW);nameStyle(!!p);c.fillText(t,colX(j),cy+10)});
+   y=top+h;if(di<sp.days.length-1)line(y)})}
+ y+=14;
+ // the verse
+ c.font='italic 600 21px '+SERIF;const vl=wrap('“'+verse+'”',PV_W-2*M-44),VH=20+vl.length*26+8+16+20;
+ c.fillStyle='#152447';c.fillRect(0,y,PV_W,VH);
+ c.save();c.translate(M,y+VH/2-15);c.scale(30/24,30/24);c.strokeStyle='#f8b380';c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(12,2);c.lineTo(12,22);c.moveTo(5,8);c.lineTo(19,8);c.stroke();c.restore();
+ c.fillStyle='#e8ddd3';c.font='italic 600 21px '+SERIF;vl.forEach((l,i)=>c.fillText(l,M+44,y+20+20+i*26));
+ ls(1.4);c.fillStyle='#f8b380';c.font='500 13px '+SANS;c.fillText(ref.toUpperCase(),M+44,y+20+vl.length*26+8+12);ls(0);
+ y+=VH;
+ // the picture is as tall as what is on it
+ const out=document.createElement('canvas');out.width=PV_W*PV_S;out.height=Math.ceil(y*PV_S);const o=out.getContext('2d');
+ o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(cv,0,0);return out}
+let PV={kind:'w',m:0},pvTok=0;
+const pvTitle=()=>PV.kind==='w'?'Sunday preview':DUTIES[PV.kind].title+' · month preview';
+function renderPv(){const tok=++pvTok,sp=pvSpec(PV.kind,PV.m);
+ $('wtitle').textContent=pvTitle();
+ if(PV.kind==='w'){const [lo,hi]=navRange();$('wdate').textContent=fmt(DATES[cur],{month:'short',day:'numeric',year:'numeric'});$('wprev').disabled=cur<=lo;$('wnext').disabled=cur>=hi;
+  $('wprev').setAttribute('aria-label','Previous Sunday');$('wnext').setAttribute('aria-label','Next Sunday')}
+ else{$('wdate').textContent=fmt(new Date(year,PV.m,1),{month:'short',year:'numeric'});$('wprev').disabled=PV.m<=0;$('wnext').disabled=PV.m>=11;
+  $('wprev').setAttribute('aria-label','Previous month');$('wnext').setAttribute('aria-label','Next month')}
+ drawCard(sp).then(cv=>{if(tok!==pvTok)return;cv.setAttribute('role','img');cv.setAttribute('aria-label',sp.title+', '+sp.sub);$('wpage').replaceChildren(cv)})}
+function openPv(kind,m){PV={kind,m:m||0};renderPv();openModal('wmodal','wclose')}
+$('wsum').onclick=()=>openPv('w');
 $('wclose').onclick=()=>closeModal('wmodal');
-$('wprev').onclick=()=>goWeek(cur-1);$('wnext').onclick=()=>goWeek(cur+1);
-$('wcopy').onclick=async()=>{toast(await copyText(weekText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
+$('wprev').onclick=()=>{if(PV.kind==='w')goSunday(cur-1);else PV.m=Math.max(0,PV.m-1);renderPv()};
+$('wnext').onclick=()=>{if(PV.kind==='w')goSunday(cur+1);else PV.m=Math.min(11,PV.m+1);renderPv()};
+const pvText=()=>PV.kind==='w'?weekText():dutyText(DUTIES[PV.kind],PV.m);
+$('wcopy').onclick=async()=>{toast(await copyText(pvText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('wprint').onclick=()=>{document.body.classList.add('pweek');addEventListener('afterprint',()=>document.body.classList.remove('pweek'),{once:true});print()};
-const weekFile=()=>safeName((settings.name||'BHBC')+' line-up '+key(DATES[cur]));
-async function weekPdf(){const cv=await drawWeek(cur);await loadPdf();const {jsPDF}=window.jspdf;
- const doc=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
- doc.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,W,H);return doc.output('blob')}
-async function weekJpg(){const cv=await drawWeek(cur);return new Promise(res=>cv.toBlob(res,'image/jpeg',.92))}
-$('wjpg').onclick=e=>busy(e.currentTarget,'Making JPG…',async()=>{saveFile(weekFile()+'.jpg',await weekJpg());toast('JPG downloaded.')});
-$('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(weekFile()+'.pdf',await weekPdf());toast('A4 PDF downloaded.')});
+const pvFile=()=>PV.kind==='w'?safeName((settings.name||'BHBC')+' line-up '+key(DATES[cur])):safeName((settings.name||'BHBC')+' '+DUTIES[PV.kind].title.toLowerCase()+' '+year+'-'+pad2(PV.m+1));
+async function pvPdf(){const cv=await drawCard(pvSpec(PV.kind,PV.m));await loadPdf();const {jsPDF}=window.jspdf;
+ const w=cv.width/PV_S*1.1,h=cv.height/PV_S*1.1,doc=new jsPDF({unit:'pt',format:[w,h],orientation:w>h?'landscape':'portrait'});
+ doc.addImage(cv.toDataURL('image/jpeg',.94),'JPEG',0,0,w,h);return doc.output('blob')}
+async function pvJpg(){const cv=await drawCard(pvSpec(PV.kind,PV.m));return new Promise(res=>cv.toBlob(res,'image/jpeg',.94))}
+$('wjpg').onclick=e=>busy(e.currentTarget,'Making JPG…',async()=>{saveFile(pvFile()+'.jpg',await pvJpg());toast('JPG downloaded.')});
+$('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(pvFile()+'.pdf',await pvPdf());toast('PDF downloaded.')});
 
 // ---------- Team ----------
-function renderTeam(){const T=tallies(),ps=people().sort((a,b)=>a.localeCompare(b));
+// One Team page, shown from Worship, Teaching or Ushers: each lists only its own roles.
+// Full Access changes everything; the Teaching and Usher admins change their own lists.
+let tScope='w';
+const SCOPES={w:{rs:WR,title:'Worship team',list:'worship team'},t:{rs:TR,title:'Teachers',list:'teachers'},u:{rs:UR,title:'Ushers',list:'ushers'}};
+const scopeRs=()=>SCOPES[tScope].rs;
+const teamEdit=()=>isFull()||(!readOnly&&ON()&&((tScope==='t'&&access()==='ss')||(tScope==='u'&&access()==='us')));
+const inScope=p=>scopeRs().some(r=>team[r.id].includes(p));
+// a scoped admin changes limits and away dates only for people who serve nowhere else
+const ownOnly=p=>isFull()||rolesOf(p).every(r=>scopeRs().includes(r));
+document.addEventListener('viewchange',e=>{const sc={team:'w',tteam:'t',uteam:'u'}[e.detail];if(sc&&sc!==tScope){tScope=sc;tFilter='';tSearch='';$('tSearch').value='';renderTeam()}});
+function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().filter(inScope).sort((a,b)=>a.localeCompare(b));
+ if(tFilter&&!rs.some(r=>r.id===tFilter))tFilter='';
+ $('tTitle').textContent=SCOPES[tScope].title;
  $('tCount').textContent=plural(ps.length,'person','people');
- $('tFilter').innerHTML=[['','Everyone',ps.length],...ROLES.map(r=>[r.id,r.tag,team[r.id].length])].map(([id,t,n])=>`<button class="chip" data-f="${id}" aria-pressed="${tFilter===id}">${t} <small>${n}</small></button>`).join('');
+ $('tFilter').innerHTML=[['','Everyone',ps.length],...rs.map(r=>[r.id,r.tag,team[r.id].length])].map(([id,t,n])=>`<button class="chip" data-f="${id}" aria-pressed="${tFilter===id}">${t} <small>${n}</small></button>`).join('');
+ $('tFilter').classList.toggle('nope',rs.length<2);
  const q=lc(tSearch.trim()),list=ps.filter(p=>(!tFilter||team[tFilter].includes(p))&&(!q||lc(p).includes(q)));
  $('tList').innerHTML=list.length?list.map(p=>{const l=limits[p]||{},meta=[];
    if(l.m)meta.push('Max '+l.m+' a month');if(l.y)meta.push('Max '+l.y+' a year');if(away[p])meta.push('Away '+away[p]);const ap=apartOf(p);if(ap.length)meta.push('Kept apart from '+ap.join(', '));
-   const short=ROLES.filter(r=>team[r.id].includes(p)&&team[r.id].length<r.n);
-   return `<button class="pp" data-p="${esc(p)}">${av(p,'lg')}<span class="pb"><b>${esc(p)}</b><span class="rc">${rolesOf(p).map(r=>`<span>${r.tag}</span>`).join('')}</span><span class="meta${away[p]||ap.length?' amb':''}">${esc(meta.join(' · ')||'No limits')}</span></span><span class="cnt"><b>${T.tot[p]||0}</b>Sundays</span></button>`}).join('')
-  :`<p class="empty">${ps.length?'No one matches.':'No one on the team yet. Tap <b>+ Add people</b> to paste your names.'}</p>`;
- const need=ROLES.filter(r=>team[r.id].length<r.n&&!(r.id==='rehearsal'&&rl.piano&&team.piano.length));
+   const also=rolesOf(p).filter(r=>!rs.includes(r));if(!w&&also.length)meta.push('Also '+also.map(r=>r.one.toLowerCase()).join(', '));
+   return `<button class="pp" data-p="${esc(p)}">${av(p,'lg')}<span class="pb"><b>${esc(p)}</b><span class="rc">${rolesOf(p).filter(r=>rs.includes(r)).map(r=>`<span>${r.tag}</span>`).join('')}</span><span class="meta${away[p]||ap.length?' amb':''}">${esc(meta.join(' · ')||'No limits')}</span></span><span class="cnt"><b>${T.tot[p]||0}</b>Sundays</span></button>`}).join('')
+  :`<p class="empty">${ps.length?'No one matches.':teamEdit()?'No one on the list yet. Tap <b>+ Add people</b> to paste names.':'No one on the list yet.'}</p>`;
+ const need=rs.filter(r=>team[r.id].length<r.n&&!(r.id==='rehearsal'&&rl.piano&&team.piano.length));
  if(need.length&&ps.length)$('tList').insertAdjacentHTML('afterbegin',`<p class="note warn" style="margin:10px">Not enough people for: ${need.map(r=>esc(r.name.toLowerCase())+' (needs '+r.n+', has '+team[r.id].length+')').join(', ')}.</p>`);
  $('defm').value=String(defM);
  $('rlPiano').checked=rl.piano;
  const wtp=[...new Set(WT.flatMap(id=>team[id]))].sort((a,b)=>a.localeCompare(b));if(rl.first&&!wtp.includes(rl.first))wtp.unshift(rl.first);
  $('rlFirst').innerHTML='<option value="">Nobody</option>'+wtp.map(p=>`<option ${p===rl.first?'selected':''}>${esc(p)}</option>`).join('');
- $('rLims').innerHTML=ROLES.map(r=>`<div class="rlim"><span class="ric">${svg(r.id,18)}</span><label for="rl-${r.id}">${r.name}</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month each</option>`).join('')}</select></div>`).join('');
- const ro=!isFull();$('tSub').textContent=ro?'The team as it is in the spreadsheet. Only Full Access admins can change it.':'Tap a person to change their roles, limits, away dates, and who they’re kept apart from.';['defm','rlPiano','rlFirst'].forEach(id=>$(id).disabled=ro);$('rLims').querySelectorAll('select').forEach(x=>x.disabled=ro);
+ $('rLims').innerHTML=rs.map(r=>`<div class="rlim"><span class="ric">${svg(r.id,18)}</span><label for="rl-${r.id}">${r.name}</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month each</option>`).join('')}</select></div>`).join('');
+ // the parts that belong to the worship team only
+ document.querySelectorAll('#p-team [data-w],#defmRow,#defmHint').forEach(el=>el.classList.toggle('wonly',!w));
+ $('tRulesH').textContent=w?'Team rules':tScope==='t'?'Teaching rules':'Usher rules';
+ const ro=!teamEdit(),full=isFull(),D=DUTIES[tScope];
+ $('addPeople').classList.toggle('nope',ro);
+ $('tSub').textContent=ro?(w?'The team as it is in the spreadsheet. Only Full Access admins can change it.':'The list as it is in the spreadsheet. Only the '+D.adminName+' and Full Access admins can change it.')
+  :w?'Tap a person to change their roles, limits, away dates, and who they’re kept apart from.':'Tap a person to change what they do, their limits and away dates.';
+ ['defm','rlPiano','rlFirst'].forEach(id=>$(id).disabled=!full);$('rLims').querySelectorAll('select').forEach(x=>x.disabled=ro);
  $('tList').querySelectorAll('button.pp').forEach(b=>b.classList.toggle('ro',ro));
- if(ON())$('teamNote').textContent=ro?'Only Full Access admins can change the team. Ask Mark, or edit the Team tab of the spreadsheet.':'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
+ if(ON())$('teamNote').textContent=ro?(w?'Only Full Access admins can change the team. Ask Mark, or edit the Team tab of the spreadsheet.':'Only the '+D.adminName+' and Full Access admins can change this list.'):'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
 $('tFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tFilter=b.dataset.f===tFilter?'':b.dataset.f;renderTeam()});
 $('tSearch').addEventListener('input',e=>{tSearch=e.target.value;renderTeam()});
-$('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b&&isFull())openPerson(b.dataset.p)});
+$('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b&&teamEdit())openPerson(b.dataset.p)});
 $('defm').onchange=e=>{defM=+e.target.value;teamChanged()};
 $('rlPiano').onchange=e=>{rl.piano=e.target.checked;rlChanged('Rehearsal leaders updated on coming Sundays.')};
 $('rlFirst').onchange=e=>{rl.first=e.target.value;rlChanged('Rehearsal leaders updated on coming Sundays.')};
@@ -526,8 +566,13 @@ function openPerson(p){const isNew=!people().includes(p);P={p,apart:apartOf(p)};
  $('pAv').innerHTML=av(p,'xl');$('pTitle').textContent=p;
  const T=tallies(),nx=futureIdx().find(i=>Object.values(ensure(key(DATES[i]))).flat().includes(p));
  $('pStat').textContent=(T.tot[p]||0)+' Sundays in '+year+(nx!=null?' · next: '+fmt(DATES[nx],{month:'short',day:'numeric'})+' ('+ROLES.find(r=>ensure(key(DATES[nx]))[r.id].includes(p)).one.toLowerCase()+')':'');
- $('pName').value=p;$('pNameMsg').textContent='';
- $('pRoles').innerHTML=ROLES.map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}" ${team[r.id].includes(p)?'checked':''}>${svg(r.id,16)}${r.tag}</label>`).join('');
+ const full=isFull(),own=isNew||ownOnly(p),also=rolesOf(p).filter(r=>!scopeRs().includes(r));
+ $('pName').value=p;$('pName').disabled=!full&&!isNew;$('pNameMsg').textContent='';
+ $('pApartBox').hidden=!full;
+ ['pMonth','pYear','pAway'].forEach(id=>$(id).disabled=!own);
+ $('pScopeMsg').hidden=own;$('pScopeMsg').textContent=own?'':'Also serves as '+also.map(r=>r.one.toLowerCase()).join(', ')+'. Ask a Full Access admin to change their limits or away dates.';
+ $('pDel').textContent='Remove from '+SCOPES[tScope].list;
+ $('pRoles').innerHTML=scopeRs().map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}" ${team[r.id].includes(p)?'checked':''}>${svg(r.id,16)}${r.tag}</label>`).join('');
  const l=limits[p]||{};
  $('pMonth').innerHTML=`<option value="">Team default (${defM?defM+' a month':'no limit'})</option>`+[1,2,3,4].map(n=>`<option value="${n}" ${+l.m===n?'selected':''}>${n} a month</option>`).join('');
  $('pYear').value=l.y||'';$('pAway').value=away[p]||'';awayCheck();
@@ -543,19 +588,20 @@ $('pSave').onclick=()=>{const old=P.p,name=$('pName').value.replace(/\s+/g,' ').
  if(!name){$('pNameMsg').textContent='Add a name.';$('pName').focus();return}
  if(name!==old&&people().some(q=>lc(q)===lc(name)&&q!==old)){$('pNameMsg').textContent='Someone called '+name+' is already on the team.';$('pName').focus();return}
  if(!awayCheck()){$('pAway').focus();return}
- const roles=[...document.querySelectorAll('#pRoles input:checked')].map(x=>x.value);
+ const roles=[...[...document.querySelectorAll('#pRoles input:checked')].map(x=>x.value),...rolesOf(old).filter(r=>!scopeRs().includes(r)).map(r=>r.id)];
  if(!roles.length){$('pNameMsg').textContent='Pick at least one role, or use Remove from team.';return}
- renameAll(old,name);const p=name;
+ const full=isFull(),own=ownOnly(old)||!people().includes(old);if(full)renameAll(old,name);const p=full?name:old;
  ROLES.forEach(r=>{const has=team[r.id].includes(p);if(roles.includes(r.id)&&!has)team[r.id].push(p);if(!roles.includes(r.id)&&has)team[r.id]=team[r.id].filter(x=>x!==p)});
- const m=+$('pMonth').value||'',y=parseInt($('pYear').value)||'';if(m||y)limits[p]={m,y};else delete limits[p];
- const aw=$('pAway').value.trim();if(aw)away[p]=aw;else delete away[p];setAway(away);
- const others=rules.map(g=>g.filter(q=>lc(q)!==lc(p))).filter(g=>g.length>1);P.apart.map(q=>q===old?p:q).forEach(q=>others.push([p,q]));setRules(rulesFrom(others));
+ if(own){const m=+$('pMonth').value||'',y=parseInt($('pYear').value)||'';if(m||y)limits[p]={m,y};else delete limits[p];
+ const aw=$('pAway').value.trim();if(aw)away[p]=aw;else delete away[p];setAway(away)}
+ if(full){const others=rules.map(g=>g.filter(q=>lc(q)!==lc(p))).filter(g=>g.length>1);P.apart.map(q=>q===old?p:q).forEach(q=>others.push([p,q]));setRules(rulesFrom(others))}
  closeModal('pmodal');teamChanged('Saved '+p+'.')};
-$('pDel').onclick=()=>{const p=P.p;if(!confirm('Remove '+p+' from the team?\n\nThey come off any Sunday from today on, and those slots are left open for you to fill.'))return;
- ROLES.forEach(r=>team[r.id]=team[r.id].filter(x=>x!==p));delete limits[p];delete away[p];setAway(away);
- setRules(rulesFrom(rules.map(g=>g.filter(q=>q!==p))));
- futureIdx().forEach(i=>{const k=key(DATES[i]),day=ensure(k);ROLES.forEach(r=>day[r.id]=day[r.id].map((x,j)=>{if(x===p){delete pins[k+'|'+r.id+'|'+j];return ''}return x}))});
- closeModal('pmodal');teamChanged(p+' removed from the team.')};
+$('pDel').onclick=()=>{const p=P.p,rs=scopeRs().map(r=>r.id),list=SCOPES[tScope].list,also=rolesOf(p).filter(r=>!rs.includes(r.id));
+ if(!confirm('Remove '+p+' from the '+list+'?\n\nThey come off any '+list+' place from today on, and those places are left open for you to fill.'+(also.length?'\n\nThey stay on as '+also.map(r=>r.one.toLowerCase()).join(', ')+'.':'')))return;
+ rs.forEach(r=>team[r]=team[r].filter(x=>x!==p));
+ if(!also.length){delete limits[p];delete away[p];setAway(away);if(isFull())setRules(rulesFrom(rules.map(g=>g.filter(q=>q!==p))))}
+ futureIdx().forEach(i=>{const k=key(DATES[i]),day=ensure(k);rs.forEach(r=>day[r]=day[r].map((x,j)=>{if(x===p){delete pins[k+'|'+r+'|'+j];return ''}return x}))});
+ closeModal('pmodal');teamChanged(p+' removed from the '+list+'.')};
 
 // add people
 function lev(a,b){a=lc(a);b=lc(b);const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let prev=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return m[b.length]}
@@ -570,7 +616,7 @@ function renderAdd(){const plan=addPlan(),roles=[...document.querySelectorAll('#
   :`<div class="nearr">${av(x.n)}<span><b>${esc(x.n)}</b> looks like <b>${esc(x.near)}</b>. ${x.keepSep?'Adding as a different person.':'Treating as the same person.'}<label class="ck2"><input type="checkbox" data-n="${esc(x.n)}" ${x.keepSep?'checked':''}> It’s a different person</label></span></div>`).join('')+'</div>':'';
  $('aAdd').textContent=plan.length?'Add '+plural(plan.length,'person','people'):'Add';$('aAdd').disabled=!plan.length||!roles.length;
  $('aAdd').title=!roles.length?'Pick at least one role':''}
-$('addPeople').onclick=()=>{$('aNames').value='';$('aRoles').innerHTML=ROLES.map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}">${svg(r.id,16)}${r.tag}</label>`).join('');renderAdd();openModal('amodal','aNames')};
+$('addPeople').onclick=()=>{if(!teamEdit())return;$('aNames').value='';$('aRoles').innerHTML=scopeRs().map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}">${svg(r.id,16)}${r.tag}</label>`).join('');renderAdd();openModal('amodal','aNames')};
 $('aNames').addEventListener('input',renderAdd);$('aRoles').addEventListener('change',renderAdd);$('aPrev').addEventListener('change',renderAdd);
 $('aCancel').onclick=()=>closeModal('amodal');
 $('aAdd').onclick=()=>{const plan=addPlan(),roles=[...document.querySelectorAll('#aRoles input:checked')].map(x=>x.value);if(!plan.length||!roles.length)return;
@@ -669,81 +715,94 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
   store(KEYS.schedule,d.schedule);if(d.settings){if(d.settings.name!=null)settings.name=d.settings.name;if(d.settings.time)settings.time=d.settings.time;store(KEYS.settings,settings)}
   dmsg('Opened “'+got.file.name+'”. Reloading…');setTimeout(()=>location.reload(),500)},$('dmsg'))};
 
-// ---------- Teaching: the Sunday school teachers, by month and by year ----------
-// Everyone who teaches sees it; Sunday School Teachers admins (and Full Access) change it. Who teaches comes from Worship › Team.
-let tMon=null,TA={scope:'month'};
-const teaches=()=>{const me=myName();return !!me&&TEACH.some(r=>(team[r]||[]).includes(me))};
-const canTeachView=()=>!ON()||access()==='ss'||fullish(access())||teaches();
-const canTeach=()=>!readOnly&&TEACH.some(r=>canEdit(r));
+// ---------- Teaching and Ushers: each has Month, Year and Team pages ----------
+// Everyone on the list sees it; their admin (Sunday School Teachers or Usher) and Full Access change it.
+const DUTIES={
+ t:{k:'t',ids:TEACH,rs:TR,admin:'ss',title:'Sunday school teachers',team:'Teachers',one:'teacher',many:'teachers',adminName:'Teaching admin'},
+ u:{k:'u',ids:USH,rs:UR,admin:'us',title:'Ushers',team:'Ushers',one:'usher',many:'ushers',adminName:'Usher admin'}};
+const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u'};
+const inDuty=D=>{const me=myName();return !!me&&D.ids.some(r=>(team[r]||[]).includes(me))};
+const dutyView=D=>!ON()||access()===D.admin||fullish(access())||inDuty(D);
+const dutyEdit=D=>!readOnly&&D.ids.some(r=>canEdit(r));
+const tMon={t:null,u:null};let TA={scope:'month',D:null};
+const E=(D,id)=>$(D.k+id);
 const tIdx=m=>DATES.map((d,i)=>[d,i]).filter(([d])=>m==null||d.getMonth()===m).map(([,i])=>i);
+const slotsOf=rs=>rs.reduce((a,r)=>a+r.n,0);
 // open places and things to check, over some Sundays
-function tCount(idx,T){let open=0,fix=0;idx.forEach(i=>{const day=ensure(key(DATES[i])),o=TR.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0);open+=o;fix+=problems(i,T,TR).length-o});return {open,fix}}
+function tCount(D,idx,T){let open=0,fix=0;idx.forEach(i=>{const day=ensure(key(DATES[i])),o=D.rs.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0);open+=o;fix+=problems(i,T,D.rs).length-o});return {open,fix}}
 function tStatus(el,c,total){const adm=isAdmin(),fix=adm?c.fix:0;el.className='hstat '+(c.open||fix?'w':'ok');
  el.textContent=(c.open?plural(c.open,'place')+' to fill':'All '+total+' places are filled')+(fix?', '+plural(fix,'thing')+' to check':'')}
-function renderTMonth(){if(tMon==null)tMon=DATES[nextIdx()].getMonth();
- const T=tallies(),idx=tIdx(tMon),me=myName(),ed=canTeach(),adm=isAdmin(),ni=nextIdx();
- $('tmHead').textContent=fmt(new Date(year,tMon,1),{month:'long',year:'numeric'});
- $('tmPrev').disabled=tMon===0;$('tmNext').disabled=tMon===11;
- tStatus($('tmStat'),tCount(idx,T),idx.length*TR.reduce((a,r)=>a+r.n,0));
- $('tmAuto').hidden=!ed;$('tmNote').hidden=!ed;
- $('tmDays').innerHTML=idx.map(i=>{const d=DATES[i],k=key(d),day=ensure(k),bad=issues(d,T),past=d<today0(),pr=problems(i,T,TR).length;
-  const rows=TR.map(r=>day[r.id].map((p,j)=>{const mine=p&&p===me,isb=adm&&p&&bad[p];
+function renderDMonth(D){if(tMon[D.k]==null)tMon[D.k]=DATES[nextIdx()].getMonth();const m=tMon[D.k];
+ const T=tallies(),idx=tIdx(m),me=myName(),ed=dutyEdit(D),adm=isAdmin(),ni=nextIdx();
+ E(D,'mHead').textContent=fmt(new Date(year,m,1),{month:'long',year:'numeric'});
+ E(D,'mPrev').disabled=m===0;E(D,'mNext').disabled=m===11;
+ tStatus(E(D,'mStat'),tCount(D,idx,T),idx.length*slotsOf(D.rs));
+ E(D,'mAuto').hidden=!ed;E(D,'mPv').hidden=!ed;E(D,'mNote').hidden=!ed;
+ E(D,'mDays').innerHTML=idx.map(i=>{const d=DATES[i],k=key(d),day=ensure(k),bad=issues(d,T),past=d<today0(),pr=problems(i,T,D.rs).length;
+  const rows=D.rs.map(r=>day[r.id].map((p,j)=>{const mine=p&&p===me,isb=adm&&p&&bad[p];
    const inner=p?`${av(p)}<span>${mine?'You':esc(p)}</span>${ed&&isPin(k,r.id,j)?'<span class="pinm" title="Set by hand">✎</span>':''}`:'<span>Open</span>';
    const cls='nm'+(p?'':' open')+(mine?' mine':'')+(isb?' isbad':'')+(ed?'':' ro');
-   const lab=esc(r.one)+' on '+fmt(d,{month:'long',day:'numeric'})+': '+(p?esc(p):'open');
+   const lab=esc(r.one)+(r.n>1?' '+(j+1):'')+' on '+fmt(d,{month:'long',day:'numeric'})+': '+(p?esc(p):'open');
    const chip=ed?`<button class="${cls}" data-ti="${i}" data-r="${r.id}" data-j="${j}" aria-label="${lab}. Tap to change">${inner}</button>`:`<span class="${cls}" aria-label="${lab}">${inner}</span>`;
-   return `<div class="tln"><span class="lrl">${esc(r.tag)}</span>${chip}</div>`+(isb?`<div class="lwhy">⚠ ${esc(p)} ${esc(bad[p])}</div>`:'')}).join('')).join('');
-  const out=(outs[k]||[]).filter(p=>TR.some(r=>team[r.id].includes(p)));
+   return `<div class="tln"><span class="lrl">${j?'':esc(r.tag)}</span>${chip}</div>`+(isb?`<div class="lwhy">⚠ ${esc(p)} ${esc(bad[p])}</div>`:'')}).join('')).join('');
+  const out=(outs[k]||[]).filter(p=>D.rs.some(r=>team[r.id].includes(p)));
   const o=out.length?`<p class="tout">Can’t make it: ${out.map(p=>esc(p)+(outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':'')).join(', ')}</p>`:'';
   const tag=past?'Past':i===ni?'Coming up':'';
   return `<div class="tday${past?' past':''}"><div class="tdh"><b>${fmt(d,{weekday:'short',month:'short',day:'numeric'})}</b><span${adm&&pr&&!past?' class="w"':''}>${adm&&pr&&!past?plural(pr,'thing')+' to fix':tag}</span></div>${rows}${o}</div>`}).join('')}
-function renderTYear(){const T=tallies(),adm=isAdmin(),ed=canTeach(),idx=tIdx();
- $('tyHead').textContent=String(year);
- tStatus($('tyStat'),tCount(idx,T),idx.length*TR.reduce((a,r)=>a+r.n,0));
- $('tyAuto').hidden=!ed;
- $('tyGrid').innerHTML=MON.map((_,m)=>{let open=0,fix=0;const sq=tIdx(m).map(i=>{const day=ensure(key(DATES[i])),o=TR.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0),f=problems(i,T,TR).length-o;open+=o;fix+=f;
+function renderDYear(D){const T=tallies(),adm=isAdmin(),ed=dutyEdit(D),idx=tIdx();
+ E(D,'yHead').textContent=String(year);
+ tStatus(E(D,'yStat'),tCount(D,idx,T),idx.length*slotsOf(D.rs));
+ E(D,'yAuto').hidden=!ed;
+ E(D,'yGrid').innerHTML=MON.map((_,m)=>{let open=0,fix=0;const sq=tIdx(m).map(i=>{const day=ensure(key(DATES[i])),o=D.rs.reduce((a,r)=>a+day[r.id].filter(p=>!p).length,0),f=problems(i,T,D.rs).length-o;open+=o;fix+=f;
    return `<i class="${o?'o':adm&&f?'x':''}"></i>`}).join('');
   const w=open||(adm&&fix),st=open?plural(open,'place')+' to fill':adm&&fix?plural(fix,'thing')+' to check':'All filled';
-  return `<button class="tym${m===tMon?' cur':''}" data-tm="${m}" aria-label="${fmt(new Date(year,m,1),{month:'long'})}: ${st}"><b>${fmt(new Date(year,m,1),{month:'short'})}</b><small class="${w?'w':'ok'}">${st}</small><span class="sq">${sq}</span></button>`}).join('');
- const cnt={};idx.forEach(i=>{const day=ensure(key(DATES[i]));TR.forEach(r=>day[r.id].forEach(p=>{if(p)cnt[p]=(cnt[p]||0)+1}))});
- const ps=[...new Set([...TR.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
- $('tyTurns').innerHTML=ps.length?ps.map(p=>`<div class="trn">${av(p)}<span class="tnm">${esc(p)}<small>${TR.filter(r=>team[r.id].includes(p)).map(r=>r.tag).join(' · ')||'Not on the team now'}</small></span><span class="tbar"><i style="width:${(cnt[p]||0)/mx*100}%"></i></span><b>${cnt[p]||0}</b></div>`).join('')
-  :'<p class="empty">No teachers yet. Tick Kids or Juniors for people on Worship › Team.</p>'}
-function renderTeaching(){renderTMonth();renderTYear()}
-$('tmPrev').onclick=()=>{tMon=Math.max(0,tMon-1);renderTMonth()};$('tmNext').onclick=()=>{tMon=Math.min(11,tMon+1);renderTMonth()};
-$('tyGrid').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;tMon=+b.dataset.tm;renderTeaching();location.hash='#tmonth'});
-// changing a teacher uses the same sheet as Worship: it lists who can make it first, and why the others can't
-$('tmDays').addEventListener('click',e=>{const b=e.target.closest('button[data-ti]');if(!b||!canEdit(b.dataset.r))return;cur=+b.dataset.ti;openReplace(b.dataset.r,+b.dataset.j)});
-const tLine=i=>{const day=ensure(key(DATES[i]));return fmt(DATES[i],{weekday:'short',month:'short',day:'numeric'})+': '+TR.map(r=>r.tag+' '+(day[r.id].filter(Boolean).join(', ')||'open')).join(' · ')};
+  return `<button class="tym${m===tMon[D.k]?' cur':''}" data-tm="${m}" aria-label="${fmt(new Date(year,m,1),{month:'long'})}: ${st}"><b>${fmt(new Date(year,m,1),{month:'short'})}</b><small class="${w?'w':'ok'}">${st}</small><span class="sq">${sq}</span></button>`}).join('');
+ const cnt={};idx.forEach(i=>{const day=ensure(key(DATES[i]));D.rs.forEach(r=>day[r.id].forEach(p=>{if(p)cnt[p]=(cnt[p]||0)+1}))});
+ const ps=[...new Set([...D.rs.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
+ E(D,'yTurns').innerHTML=ps.length?ps.map(p=>`<div class="trn">${av(p)}<span class="tnm">${esc(p)}<small>${D.rs.filter(r=>team[r.id].includes(p)).map(r=>r.tag).join(' · ')||'Not on the list now'}</small></span><span class="tbar"><i style="width:${(cnt[p]||0)/mx*100}%"></i></span><b>${cnt[p]||0}</b></div>`).join('')
+  :`<p class="empty">No ${D.many} yet. Add them on the Team page.</p>`}
+function renderTeaching(){Object.values(DUTIES).forEach(D=>{renderDMonth(D);renderDYear(D)})}
+const dLine=(D,i)=>{const day=ensure(key(DATES[i]));return fmt(DATES[i],{weekday:'short',month:'short',day:'numeric'})+': '+D.rs.map(r=>(D.rs.length>1?r.tag+' ':'')+(day[r.id].filter(Boolean).join(', ')||'open')).join(' · ')};
+const dutyText=(D,m)=>[D.title+' · '+fmt(new Date(year,m,1),{month:'long',year:'numeric'}),'',...tIdx(m).map(i=>dLine(D,i))].join('\n');
 async function shareText(text){if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
  toast(await copyText(text)?'Copied. Paste it into your group chat.':'Your browser blocked copying.')}
-$('tmShare').onclick=()=>shareText(['Sunday school teachers · '+fmt(new Date(year,tMon,1),{month:'long',year:'numeric'}),'',...tIdx(tMon).map(tLine)].join('\n'));
-$('tyShare').onclick=()=>shareText(['Sunday school teachers · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(tLine)])].join('\n'));
-// auto assign: fill the coming Sundays of a month or the year with whoever taught least and can make it
-function taRun(o){const idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon),before={},tmp=[];
- idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=TEACH.map(r=>day[r].slice());
-  TEACH.forEach(r=>day[r].forEach((p,j)=>{const pk=k+'|'+r+'|'+j;if(!p)return;
+Object.values(DUTIES).forEach(D=>{
+ E(D,'mPrev').onclick=()=>{tMon[D.k]=Math.max(0,tMon[D.k]-1);renderDMonth(D)};E(D,'mNext').onclick=()=>{tMon[D.k]=Math.min(11,tMon[D.k]+1);renderDMonth(D)};
+ E(D,'yGrid').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;tMon[D.k]=+b.dataset.tm;renderDMonth(D);renderDYear(D);location.hash='#'+D.k+'month'});
+ // changing someone uses the same sheet as Worship: it lists who can make it first, and why the others can't
+ E(D,'mDays').addEventListener('click',e=>{const b=e.target.closest('button[data-ti]');if(!b||!canEdit(b.dataset.r))return;cur=+b.dataset.ti;openReplace(b.dataset.r,+b.dataset.j)});
+ E(D,'mShare').onclick=()=>shareText(dutyText(D,tMon[D.k]));
+ E(D,'yShare').onclick=()=>shareText([D.title+' · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(i=>dLine(D,i))])].join('\n'));
+ E(D,'mPv').onclick=()=>openPv(D.k,tMon[D.k]);
+ E(D,'mAuto').onclick=()=>openTA(D,'month');E(D,'yAuto').onclick=()=>openTA(D,'year')});
+// auto assign: fill the coming Sundays of a month or the year with whoever served least and can make it
+function taRun(o){const D=o.D,ids=D.ids,idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon[D.k]),before={},tmp=[];
+ idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=ids.map(r=>day[r].slice());
+  ids.forEach(r=>day[r].forEach((p,j)=>{const pk=k+'|'+r+'|'+j;if(!p)return;
    if(isPin(k,r,j)){if(!o.keep){delete pins[pk];day[r][j]=''}return}
    if(o.redo)day[r][j]='';else{pins[pk]=true;tmp.push(pk)}}))}); // filled places stay: held like names set by hand while filling
- const rl0=roleLim;roleLim=Object.assign({},roleLim);TEACH.forEach(r=>{if(o.max)roleLim[r]=o.max;else delete roleLim[r]});
- try{const T=tallies();idx.forEach(i=>fillDay(i,T,TEACH,null,true))}finally{roleLim=rl0;tmp.forEach(pk=>delete pins[pk])}
- const ch=[];idx.forEach(i=>{const k=key(DATES[i]),day=sched[k];TEACH.forEach((r,n)=>day[r].forEach((p,j)=>{const was=before[k][n][j]||'';if(p!==was)ch.push(dayStr(DATES[i])+' '+RO(r).tag+': '+(was||'Open')+' → '+(p||'Open'))}))});
+ const rl0=roleLim;roleLim=Object.assign({},roleLim);ids.forEach(r=>{if(o.max)roleLim[r]=o.max;else delete roleLim[r]});
+ try{const T=tallies();idx.forEach(i=>fillDay(i,T,ids,null,true))}finally{roleLim=rl0;tmp.forEach(pk=>delete pins[pk])}
+ const ch=[];idx.forEach(i=>{const k=key(DATES[i]),day=sched[k];ids.forEach((r,n)=>day[r].forEach((p,j)=>{const was=before[k][n][j]||'';if(p!==was)ch.push(dayStr(DATES[i])+' '+RO(r).tag+': '+(was||'Open')+' → '+(p||'Open'))}))});
  return {ch,n:idx.length}}
-const taOpts=()=>({scope:TA.scope,keep:$('taKeep').checked,redo:$('taRedo').checked,max:+$('taMax').value||0});
-function openTA(scope){TA={scope};$('taMonth').textContent=fmt(new Date(year,tMon,1),{month:'long',year:'numeric'});$('taYear').textContent='All of '+year;
+const taOpts=()=>({D:TA.D,scope:TA.scope,keep:$('taKeep').checked,redo:$('taRedo').checked,max:+$('taMax').value||0});
+function openTA(D,scope){TA={D,scope};$('taMonth').textContent=fmt(new Date(year,tMon[D.k],1),{month:'long',year:'numeric'});$('taYear').textContent='All of '+year;
+ $('taTitle').textContent='Auto assign '+D.many;
+ $('taSub').textContent='Fills each coming Sunday with the '+D.one+' who has served least and can make it. Anyone away or who can’t make it is skipped. Past Sundays stay as they are.';
+ $('taKeepSub').textContent=D.many[0].toUpperCase()+D.many.slice(1)+' you picked yourself stay.';$('taMaxLbl').textContent='Each '+D.one+' at most';
  $('taMax').innerHTML='<option value="">No limit</option>'+[1,2,3,4].map(n=>`<option value="${n}">${plural(n,'Sunday')} a month</option>`).join('');
- const lim=TEACH.map(r=>roleLim[r]).find(Boolean);$('taMax').value=lim?String(lim):'';
+ const lim=D.ids.map(r=>roleLim[r]).find(Boolean);$('taMax').value=lim?String(lim):'';
  $('taKeep').checked=true;$('taRedo').checked=false;taRefresh();openModal('tamodal','taGo')}
 function taRefresh(){$('taMonth').setAttribute('aria-pressed',String(TA.scope==='month'));$('taYear').setAttribute('aria-pressed',String(TA.scope==='year'));
  const sn=snap();let r;try{r=taRun(taOpts())}finally{restore(sn)}
  $('taPrev').innerHTML=!r.n?'<b>All these Sundays have passed.</b>':r.ch.length?`<b>${plural(r.ch.length,'change')}</b><ul>${r.ch.slice(0,8).map(c=>`<li>${esc(c)}</li>`).join('')}${r.ch.length>8?`<li>and ${r.ch.length-8} more</li>`:''}</ul>`
-  :'<b>No changes.</b> Every coming Sunday already has a teacher who can make it.';
+  :`<b>No changes.</b> Every coming Sunday already has ${D_AN(TA.D)} who can make it.`;
  $('taGo').disabled=!r.ch.length;$('taGo').textContent=r.ch.length?'Assign '+plural(r.ch.length,'place'):'Assign'}
-$('tmAuto').onclick=()=>openTA('month');$('tyAuto').onclick=()=>openTA('year');
+const D_AN=D=>(/^[aeiou]/.test(D.one)?'an ':'a ')+D.one;
 $('taMonth').onclick=()=>{TA.scope='month';taRefresh()};$('taYear').onclick=()=>{TA.scope='year';taRefresh()};
 ['taKeep','taRedo','taMax'].forEach(id=>$(id).onchange=taRefresh);
 $('taCancel').onclick=()=>closeModal('tamodal');
-$('taGo').onclick=()=>{if(!canTeach())return;const sn=snap(),r=taRun(taOpts());save();closeModal('tamodal');all();withUndo('Assigned '+plural(r.ch.length,'place')+'.',sn)};
+$('taGo').onclick=()=>{if(!dutyEdit(TA.D))return;const sn=snap(),r=taRun(taOpts());save();closeModal('tamodal');all();withUndo('Assigned '+plural(r.ch.length,'place')+'.',sn)};
 
 // ---------- start ----------
 function all(){renderSunday();renderMonth();renderTeam();renderTeaching();renderMe()}
@@ -765,7 +824,7 @@ $('oOk').onclick=()=>{if(cantI==null)return;const k=key(DATES[cantI]),me=myName(
  closeModal('omodal');save();all();toast('Sent. The admins will see it and find someone to cover.')};
 
 // ---------- Drive (shared folder, through the spreadsheet) ----------
-$('wdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{const n=weekFile();await BHBC.saveToDrive('lineups',n+'.pdf',await weekPdf());await BHBC.saveToDrive('lineups',n+'.jpg',await weekJpg());toast('Saved the PDF and JPG in the Line-ups folder.')});
+$('wdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{const n=pvFile();await BHBC.saveToDrive('lineups',n+'.pdf',await pvPdf());await BHBC.saveToDrive('lineups',n+'.jpg',await pvJpg());toast('Saved the PDF and JPG in the Line-ups folder.')});
 $('pdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{await BHBC.saveToDrive('lineups',safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('Saved the PDF in the Line-ups folder.')});
 
 // ---------- what this person sees ----------
@@ -775,7 +834,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||((v==='tmonth'||v==='tyear')&&canTeachView())||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

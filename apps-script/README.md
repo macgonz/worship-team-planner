@@ -76,7 +76,7 @@ Running it again is safe: it only adds timers that are missing. To see how long 
 | **Worship Team admin** | All year | ✓ | ✓ | Worship Team rows | View | – | Theme, password |
 | **Sunday School Teachers admin** | All year | ✓ | ✓ | Kids and juniors | View | – | Theme, password |
 
-The kids and juniors teachers are on the app's **Teaching** tab. Everyone who teaches sees the whole year there; only Sunday School Teachers admins, Full Access and the Super User change it.
+The kids and juniors teachers are in the app's **Schedules › Teaching** section, and the ushers in **Schedules › Ushers**. Everyone on those lists sees the whole year there. The Sunday School Teachers admin keeps the Teaching list (who teaches Kids or Juniors, their limits and away dates) and the Usher admin keeps the Ushers list; the script takes only their own roles from those changes, and limits or away dates only for people who serve nowhere else. Full Access and the Super User change everything.
 | **Usher admin** | All year | ✓ | ✓ | Ushers | View | – | Theme, password |
 | **User** | This month only | ✓ | For themselves | – | – | – | Theme, password |
 
@@ -88,12 +88,12 @@ An Admin with no Admin access set is treated as a User.
 
 The **Access** tab has an **Extra tabs** column (the script adds it, after the last column, the first time it runs). Type the extra tabs a person gets, separated by commas: **Schedules**, **Survey**, **Finance**. It starts with Ivan on *Schedules, Survey* and Melcris on *Finance*. A Super User gets them all.
 
-## Wednesday prayer meeting (the Schedules tab)
+## Wednesday prayer meeting (Schedules › Prayer Meeting)
 
 - **Prayer Meeting** tab: the people who can do each part, one column each: *Prayer Focus*, *Song Leader*, *Prayer Leaders*, *PM Speaker*. "Fill empty spots" in the app picks from these lists. Nicknames are read as the app's names (Emmie → Emme, Yvon → Yvonne, Cha Cha → Chacha, Anthony → Mark Anthony, Neng → Neneng, Mac → Macel, Nay Tita → Tita, Mel → Melcris, Mec → Melcah), but it's best to use each person's Display Name.
 - **Prayer Meeting Schedule** tab: one row per meeting: Date, Note (e.g. Good Friday), PM Speaker, Prayer Focus, Song Leader, Prayer Leader 1, 2, 3… The app writes it; you can edit it too. January to March 2027 were added once, from the printed schedules.
 - **NONE** means a part isn't needed that day.
-- Everyone sees their own Wednesdays on the **Me** tab. The whole schedule is only on the Schedules tab.
+- Everyone sees their own Wednesdays on the **Me** tab. The whole schedule is only in Schedules › Prayer Meeting.
 
 ## Surveys (the Survey Setup and Surveys tabs)
 
@@ -110,7 +110,7 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 - **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script re-reads each link every 30 minutes in the background, so opening the app never waits for a linked calendar. Linked events are not copied into the sheet; importing an .ics file in the app copies its events for the next 12 months onto the Calendar tab.
 - Reading links needs the script's permission to "connect to an external service". Running **finishSetup** once allows it (see *Keeping the app fast* below). Until then, linked calendars show an error and everything else works.
 
-## Finance (the Finance tab)
+## Finance (Officers › Finance)
 
 - For people with *Finance* in **Extra tabs** (Melcris), and the Super User. No one else can read or change it.
 - **Finance** tab: one row per entry: Date, Type (Income or Expense), Category, Description, Amount (THB), Added by, Changed on, and a hidden ID. The app writes it; you can add rows by hand too (Date, Type and Amount are enough).

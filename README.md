@@ -2,12 +2,13 @@
 
 For Beacon of Hope Baptist Church, Bangkok.
 
-A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). It has four tabs:
+A small website for a church worship team. It works on a phone (tabs along the bottom) and on a computer (tabs along the top). Its Worship section has three pages (the teachers and ushers have their own sections, described below):
 
-- **Sunday.** The line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 1 rehearsal leader, 1 kids teacher, 1 juniors teacher, 2 ushers). The pianist leads rehearsal, except on Sundays when the person picked under Team → Who leads rehearsal is serving on the Worship Team; then that person leads. The rehearsal leader may also play or sing in the Worship Team that Sunday, but not teach or usher that Sunday. Everyone else has one role per Sunday. Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
+- **Sunday.** The worship line-up for one Sunday (worship leader, 2 guitarists, bassist, pianist, cajonist, 3 singers, 1 rehearsal leader). The pianist leads rehearsal, except on Sundays when the person picked under Team → Who leads rehearsal is serving on the Worship Team; then that person leads. The rehearsal leader may also play or sing in the Worship Team that Sunday, but not teach or usher that Sunday. Everyone else has one role per Sunday. Tap a name to replace someone. Share it to a group chat, see an A4 week preview, or save everything to Google Drive.
 - **Month.** Every Sunday of a month on one screen, a list of anything to fix, and who serves how often. Build a whole year, and export to PDF, Excel, Google Sheets, or copy and paste.
 - **Team.** One card per person, with their roles, limits, away dates, and who they're kept apart from.
-- **Meetings.** Record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
+
+And under **Officers › Meetings**: record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
 
 The schedule never puts anyone in two roles on the same Sunday, on a date they're away, with someone they're kept apart from, or over their limit.
 
@@ -36,11 +37,13 @@ python3 -m http.server 8000
 
 BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone logs in with their user name (from the Access tab) and own password, is shown everywhere by their Display Name, sees what their access allows, and every change is saved in the sheet (and edits made in the sheet show up in the app). Meeting PDFs, line-up PDFs/JPGs and backups are saved into the church Drive folder. Setup steps: [apps-script/README.md](apps-script/README.md).
 
-- **Me** is where everyone starts: what you're serving next (with **See line-up** and **Can't make it**), any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is Me, Worship and Calendar, then the tabs your access adds (on a phone, past three tabs they go under **More**).
+- **Me** is where everyone starts: what you're serving next (with **See line-up** and **Can't make it**), any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is **Me**, **Schedules**, **Calendar** and **Officers**. Schedules holds Worship, Teaching, Ushers and Prayer Meeting; Officers holds Finance, Surveys and Meetings. A row of pills at the top picks the section, and each person sees only the sections they can open (Officers shows only for people who have at least one of its sections).
 - **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything; only they see Meetings).
-- **Schedules** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Everyone sees their own Wednesdays on the Me tab.
-- **Survey** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
-- **Teaching** (the Sunday school teachers) is for everyone who teaches (ticked Kids or Juniors on the Team tab), Sunday School Teachers admins, Full Access and the Super User. **Month** lists each Sunday's kids and juniors teachers; **Year** shows every month at a glance and how many turns each teacher has. Sunday School Teachers admins (and Full Access) change a teacher by tapping the name, and **Auto assign** fills a month or the whole year with whoever taught least and can make it. Who teaches is still set on Worship › Team. The Worship tab no longer lists the teachers, and rebuilding worship line-ups leaves them as they are.
+- **Schedules › Prayer Meeting** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Everyone sees their own Wednesdays on the Me tab.
+- **Officers › Surveys** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
+- **Schedules › Teaching** (the Sunday school teachers) is for everyone who teaches, Sunday School Teachers admins, Full Access and the Super User. **Month** lists each Sunday's kids and juniors teachers; **Year** shows every month at a glance and how many turns each teacher has; **Team** is the list of who teaches Kids and Juniors, with their limits and away dates. The Teaching admin (and Full Access) changes a teacher by tapping the name, uses **Auto assign** to fill a month or the whole year with whoever taught least and can make it, keeps the Team list, and uses **Preview & save** to make a picture of the month to post (JPG or PDF).
+- **Schedules › Ushers** works the same way for the ushers: Month, Year and Team, kept by the Usher admin (and Full Access). Everyone who ushers sees the whole year.
+- **Schedules › Worship** is the worship team only (Sunday, Month, Team). Rebuilding worship line-ups leaves the teachers and ushers as they are, and the auto fill on any section never puts someone in two roles on the same Sunday.
 - **Calendar** is for everyone: every Sunday service, the Wednesday prayer meetings, church events and linked calendars, by month. Full Access admins and the Super User add events (one day, several days, or repeating), link calendars from Google, Apple or Outlook by their iCal link, and import .ics files. Anyone can save an event or a whole month to their phone's calendar.
 - **Finance** (income, expenses, weekly and monthly reports in Thai Baht) is for the people with *Finance* in **Extra tabs**, and the Super User.
 - Without a web app address in `js/config.js`, the app works on its own and saves in each browser, as before.
@@ -73,7 +76,7 @@ Your team and schedule are saved on each device separately. Use **Save to Drive*
    - the person you replaced is marked **can't make it** for that Sunday (tap their name in the yellow row to undo that);
    - with **Re-balance** on, the rest of that month is redone **for that role only**, so turns stay fair. The sheet shows what else will change before you confirm. Past Sundays, this Sunday's other slots and names set by hand don't change.
    - A message appears with **Undo** for 20 seconds.
-3. **Share line-up** opens your phone's share menu (on a computer it copies the text). The **⋯** button next to it has **Week preview** and **Back up to Drive**. **Week preview** shows the Sunday on an A4 page grouped as Worship Team, Sunday School Teachers and Ushers. Save it as a PDF or a JPG; both look exactly like the preview.
+3. **Share line-up** opens your phone's share menu (on a computer it copies the text). The **⋯** button next to it has **Week preview** and **Back up to Drive**. **Week preview** shows the Sunday's worship team as a picture with the church's colours and a verse, sized to what is on it. Save it as a JPG (1080 pixels wide) or a PDF; both look exactly like the preview.
 4. **More** has **Refill this Sunday**, **Clear this Sunday** (with Undo) and **Open latest from Drive**.
 
 **Month tab**
@@ -154,11 +157,11 @@ Use **Settings → Download backup** regularly. **Restore from backup** loads th
 index.html          page markup
 css/style.css       styles (wine and orange, sheet-music theme)
 js/common.js        storage, downloads, PDF builder, Google Sheets, settings, tabs
-js/schedule.js      Worship tab (Sunday, Month, Team)
+js/schedule.js      Schedules: Worship, Teaching and Ushers (Month, Year, Team, previews)
 js/home.js          Me tab
-js/prayer.js        Schedules tab (Wednesday prayer meeting)
-js/survey.js        Survey tab
-js/finance.js       Finance tab
+js/prayer.js        Schedules › Prayer Meeting
+js/survey.js        Officers › Surveys
+js/finance.js       Officers › Finance
 js/calendar.js      Calendar tab
 js/meeting.js       meeting recorder tab
 js/sync.js          talks to the Apps Script web app (log-in, load, save)

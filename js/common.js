@@ -313,39 +313,59 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-const VIEWS = ['me', 'sunday', 'month', 'team', 'tmonth', 'tyear', 'prayer', 'survey', 'finance', 'calendar', 'meetings'];
-// the tab bar: each tab and the pages it covers, in order. Worship holds Sunday, Month and Team; Teaching holds Month and Year.
-const TABS = [['me', ['me']], ['worship', ['sunday', 'month', 'team']], ['calendar', ['calendar']], ['teaching', ['tmonth', 'tyear']], ['schedules', ['prayer']], ['survey', ['survey']], ['finance', ['finance']], ['meetings', ['meetings']]];
-const tabOf = v => (TABS.find(t => t[1].includes(v)) || [v])[0];
+// Four tabs. Schedules and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
+const TABS = [
+  ['me', [['', [['me', 'Me']]]]],
+  ['schedules', [['Worship', [['sunday', 'Sunday'], ['month', 'Month'], ['team', 'Team']]],
+    ['Teaching', [['tmonth', 'Month'], ['tyear', 'Year'], ['tteam', 'Team']]],
+    ['Ushers', [['umonth', 'Month'], ['uyear', 'Year'], ['uteam', 'Team']]],
+    ['Prayer Meeting', [['prayer', 'Prayer Meeting']]]]],
+  ['calendar', [['', [['calendar', 'Calendar']]]]],
+  ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]]];
+const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
+// the Team pages of Worship, Teaching and Ushers share one page on screen
+const PAGE = { tteam: 'team', uteam: 'team' };
+const tabOf = v => (TABS.find(t => t[1].some(s => s[1].some(x => x[0] === v))) || [v])[0];
+const secOf = v => { for (const t of TABS) for (const s of t[1]) if (s[1].some(x => x[0] === v)) return s; return null; };
 // which pages this person may open (set by the schedule code once we know who is logged in)
 let viewOk = () => true, homeView = () => 'sunday';
 function setViews(ok, home) { viewOk = ok; homeView = home; layoutTabs(); route(); }
-// on a phone, up to 4 tabs fit; with more, the first 3 stay and the rest go under More
+const firstOk = list => (list.find(x => viewOk(x[0])) || [])[0];
 function layoutTabs() {
-  const shown = TABS.filter(t => t[1].some(v => viewOk(v)));
+  const shown = TABS.filter(t => t[1].some(s => firstOk(s[1])));
   TABS.forEach(t => { const a = $('t-' + t[0]); a.hidden = !shown.includes(t); a.classList.toggle('inmore', shown.length > 4 && shown.indexOf(t) >= 3);
-    const first = t[1].find(v => viewOk(v)); if (first) a.setAttribute('href', '#' + first); });
+    const sec = t[1].find(s => firstOk(s[1])); if (sec) a.setAttribute('href', '#' + firstOk(sec[1])); });
   $('t-more').hidden = shown.length <= 4;
   $('moreMenu').innerHTML = shown.slice(3).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
-  $('wnTeam').hidden = !viewOk('team');
 }
 function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
 $('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
 document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
 $('moreMenu').addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
-['worshipNav', 'teachNav'].forEach(n => $(n).addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; }));
+$('secBar').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; });
+// the section pills and sub-tabs for the page on screen
+function secBar(h) {
+  const t = TABS.find(x => x[0] === tabOf(h)), secs = t ? t[1].filter(s => s[0] && firstOk(s[1])) : [], sec = secOf(h);
+  const pages = sec ? sec[1].filter(x => viewOk(x[0])) : [];
+  $('secBar').hidden = secs.length < 2 && pages.length < 2;
+  $('secPills').hidden = secs.length < 2;
+  $('secPills').innerHTML = secs.map(s => `<button type="button" data-to="${firstOk(s[1])}" aria-pressed="${s === sec}">${esc(s[0])}</button>`).join('');
+  $('subNav').hidden = pages.length < 2;
+  $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');
+  $('subNav').innerHTML = pages.map(x => `<button type="button" data-to="${x[0]}" aria-pressed="${x[0] === h}">${esc(x[1])}</button>`).join('');
+}
 function route() {
   let h = location.hash.slice(1).split('?')[0];
   if (h === 'schedule' || !VIEWS.includes(h) || !viewOk(h)) h = homeView();
   if (document.body.dataset.view && document.body.dataset.view !== h) scrollTo(0, 0);
-  VIEWS.forEach(id => { $('p-' + id).hidden = id !== h; });
+  const pg = PAGE[h] || h;
+  document.querySelectorAll('main section[id^="p-"]').forEach(s => { s.hidden = s.id !== 'p-' + pg; });
   const tab = tabOf(h);
   TABS.forEach(t => { const a = $('t-' + t[0]); if (t[0] === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const inMore = $('t-' + tab) && $('t-' + tab).classList.contains('inmore');
   if (inMore) $('t-more').setAttribute('aria-current', 'page'); else $('t-more').removeAttribute('aria-current');
   [...$('moreMenu').children].forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  $('worshipNav').hidden = tab !== 'worship'; $('teachNav').hidden = tab !== 'teaching';
-  ['worshipNav', 'teachNav'].forEach(n => $(n).querySelectorAll('[data-to]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.to === h))));
+  secBar(h);
   document.body.dataset.view = h;
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
@@ -362,7 +382,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
