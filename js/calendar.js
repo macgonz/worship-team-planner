@@ -282,7 +282,7 @@
     if (f.size > 3e6) { toast('That file is too big (over 3 MB).'); return; }
     const txt = await f.text();
     if (txt.indexOf('BEGIN:VCALENDAR') < 0) { toast('That is not a calendar (.ics) file.'); return; }
-    if (!confirm('Add the events in “' + f.name + '” from today through the next 12 months to the church calendar?')) return;
+    if (!confirm('Add the events in “' + f.name + '” from today through the next 12 months (or to the end of next year) to the church calendar?')) return;
     const j = await op({ t: 'calimport', ics: txt }, $('clImport'), 'Importing…');
     if (!j) return;
     const a = (j.info && j.info.added) || 0, s = (j.info && j.info.skipped) || 0;

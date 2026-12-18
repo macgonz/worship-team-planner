@@ -107,7 +107,7 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 
 - Everyone sees the Calendar in the app: every Sunday (service time from Settings), the dates on the **Prayer Meeting Schedule** tab, church events, and linked calendars. Full Access admins and the Super User change it.
 - **Calendar** tab: one row per church event: Date, End date (for events over several days), Start time, End time (empty for all-day events), Event, Place, Notes, Repeats (*Weekly*, *Every 2 weeks*, *Monthly*, *Monthly (same weekday)* or *Yearly*), Repeat until, Added by, and a hidden ID. You can type rows by hand too (Date and Event are enough).
-- **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script re-reads each link every 30 minutes in the background, so opening the app never waits for a linked calendar. Linked events are not copied into the sheet; importing an .ics file in the app copies its events for the next 12 months onto the Calendar tab.
+- **Calendar Links** tab: Name and Link of calendars to show (iCal / .ics links, `https://` or `webcal://`). The script re-reads each link every 30 minutes in the background, so opening the app never waits for a linked calendar. Linked events are not copied into the sheet; importing an .ics file in the app copies its events onto the Calendar tab, for the next 12 months or through the end of next year, whichever is later (so a whole next-year plan imported in December fits).
 - Reading links needs the script's permission to "connect to an external service". Running **finishSetup** once allows it (see *Keeping the app fast* below). Until then, linked calendars show an error and everything else works.
 
 ## Finance (Officers › Finance)

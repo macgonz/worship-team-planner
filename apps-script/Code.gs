@@ -1233,7 +1233,7 @@ function rrule_(rule, start, from, to) {
 /* ---------- changing the calendar ---------- */
 // op: { t:'cal', put: {id,k,ek,s,e,t,p,n,rep,until} } | { t:'cal', del: id }
 //     { t:'callink', put: {id,name,url} } | { t:'callink', del: id } | { t:'callink', refresh: true }
-//     { t:'calimport', ics: text }  → adds the file's events for the next 12 months (not ones already there)
+//     { t:'calimport', ics: text }  → adds the file's events for the next 12 months, or through the end of next year if that is later (not ones already there)
 function writeCal_(me, op, info) {
   var sh = calSheet_(), c = calCols_(sh), list = calRead_(), find = function (id) { return list.filter(function (e) { return e.id === id; })[0]; };
   var rowOf = function (e, was) {
@@ -1255,6 +1255,7 @@ function writeCal_(me, op, info) {
   }
   if (op.t === 'calimport') {
     var from = new Date(); from.setHours(0, 0, 0, 0); var to = new Date(from); to.setFullYear(to.getFullYear() + 1);
+    var yearEnd = new Date(from.getFullYear() + 1, 11, 31); if (yearEnd > to) to = yearEnd; // a whole next-year plan fits
     var have = {}; list.forEach(function (x) { have[x.t.toLowerCase() + '|' + x.k + '|' + x.s] = 1; });
     var add = [], skip = 0;
     icsParse_(String(op.ics || ''), from, to).forEach(function (x) {
