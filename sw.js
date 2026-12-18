@@ -1,11 +1,11 @@
 /* BHBCapp offline support and fast opening: the app's own files are kept on the phone.
    Each open uses the kept copy straight away and fetches the newest in the background for next time.
    A new release changes CACHE below, so phones install it and reload once (see common.js). */
-const CACHE = 'bhbcapp-v23';
+const CACHE = 'bhbcapp-v24';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/schedule.js', 'js/meeting.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/calendar.js', 'js/home.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/fonts/figtree-latin.woff2', 'vendor/fonts/figtree-latin-ext.woff2'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
