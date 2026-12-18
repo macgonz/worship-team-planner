@@ -26,12 +26,12 @@
   }
 
   /* ---------- log-in screen ---------- */
-  let waiters = [];
+  let waiters = [], resetCode = ''; // a one-time code from the Admin tab, kept until the new password is saved
   const L = id => $(id);
   const LASTUSER = 'bhbc-user';
   function showLogin(msg) {
     document.body.classList.add('locked');
-    L('login').hidden = false; L('lgNew').hidden = true; L('lgPw').value = ''; L('lgPw2').value = '';
+    L('login').hidden = false; L('lgNew').hidden = true; resetCode = ''; L('lgPw').value = ''; L('lgPw2').value = '';
     L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = msg || ''; L('lgRetry').hidden = true;
     if (!L('lgName').value) L('lgName').value = localStorage.getItem(LASTUSER) || '';
     setTimeout(() => (L('lgName').value ? L('lgPw') : L('lgName')).focus(), 50);
@@ -47,8 +47,9 @@
     if (creating && pw.length < 4) { L('lgMsg').textContent = 'Use at least 4 characters.'; L('lgPw').focus(); return; }
     L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Checking…';
     try {
-      const j = await call('login', { user, password: pw, create: creating });
+      const j = await call('login', Object.assign({ user, password: pw, create: creating }, creating && resetCode ? { code: resetCode } : {}));
       if (j.needNew) {
+        if (j.code && !creating) resetCode = pw;
         L('lgNew').hidden = false; L('lgGo').textContent = 'Save password and log in';
         L('lgMsg').textContent = j.error || 'First time here. Make a password you’ll remember, then type it again.';
         L('lgPw').value = ''; L('lgPw').focus(); return;
@@ -87,6 +88,6 @@
   if (apiUrl()) {
     document.body.dataset.mode = 'online';
     L('lgForm').addEventListener('submit', submit);
-    L('lgName').oninput = () => { if (!L('lgNew').hidden) { L('lgNew').hidden = true; L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = ''; } };
+    L('lgName').oninput = () => { if (!L('lgNew').hidden) { L('lgNew').hidden = true; resetCode = ''; L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = ''; } };
   } else document.body.dataset.mode = 'local';
 })();

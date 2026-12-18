@@ -321,7 +321,8 @@ const TABS = [
     ['Ushers', [['umonth', 'Month'], ['uyear', 'Year'], ['uteam', 'Team']]],
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]]]],
   ['calendar', [['', [['calendar', 'Calendar']]]]],
-  ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]]];
+  ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
+  ['admin', [['', [['admin', 'People']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
 // the Team pages of Worship, Teaching and Ushers share one page on screen
 const PAGE = { tteam: 'team', uteam: 'team' };
@@ -333,10 +334,10 @@ function setViews(ok, home) { viewOk = ok; homeView = home; layoutTabs(); route(
 const firstOk = list => (list.find(x => viewOk(x[0])) || [])[0];
 function layoutTabs() {
   const shown = TABS.filter(t => t[1].some(s => firstOk(s[1])));
-  TABS.forEach(t => { const a = $('t-' + t[0]); a.hidden = !shown.includes(t); a.classList.toggle('inmore', shown.length > 4 && shown.indexOf(t) >= 3);
+  TABS.forEach(t => { const a = $('t-' + t[0]); a.hidden = !shown.includes(t); a.classList.toggle('inmore', shown.length > 5 && shown.indexOf(t) >= 4);
     const sec = t[1].find(s => firstOk(s[1])); if (sec) a.setAttribute('href', '#' + firstOk(sec[1])); });
-  $('t-more').hidden = shown.length <= 4;
-  $('moreMenu').innerHTML = shown.slice(3).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
+  $('t-more').hidden = shown.length <= 5;
+  $('moreMenu').innerHTML = shown.slice(4).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
 }
 function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
 $('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
@@ -382,7 +383,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

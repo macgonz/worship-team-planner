@@ -37,7 +37,7 @@ python3 -m http.server 8000
 
 BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone logs in with their user name (from the Access tab) and own password, is shown everywhere by their Display Name, sees what their access allows, and every change is saved in the sheet (and edits made in the sheet show up in the app). Meeting PDFs, line-up PDFs/JPGs and backups are saved into the church Drive folder. Setup steps: [apps-script/README.md](apps-script/README.md).
 
-- **Me** is where everyone starts: **My schedule** lists every time you serve this month and next, in Worship, Teaching, Ushers and Prayer Meeting (past days faded, the next one opened with **See line-up** and **Can't make it**; tap any other day for the same), then any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is **Me**, **Schedules**, **Calendar** and **Officers**. Schedules holds Worship, Teaching, Ushers and Prayer Meeting; Officers holds Finance, Surveys and Meetings. A row of pills at the top picks the section, and each person sees only the sections they can open (Officers shows only for people who have at least one of its sections).
+- **Me** is where everyone starts: **My schedule** lists every time you serve this month and next, in Worship, Teaching, Ushers and Prayer Meeting (past days faded, the next one opened with **See line-up** and **Can't make it**; tap any other day for the same), then any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is **Me**, **Schedules**, **Calendar** and **Officers** (plus **Admin** for the Super User). Schedules holds Worship, Teaching, Ushers and Prayer Meeting; Officers holds Finance, Surveys and Meetings. A row of pills at the top picks the section, and each person sees only the sections they can open (Officers shows only for people who have at least one of its sections).
 - **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything; only they see Meetings).
 - **Schedules › Prayer Meeting** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Everyone sees their own Wednesdays on the Me tab.
 - **Officers › Surveys** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
@@ -45,6 +45,7 @@ BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone log
 - **Schedules › Ushers** works the same way for the ushers: Month, Year and Team, kept by the Usher admin (and Full Access). Everyone who ushers sees the whole year.
 - **Schedules › Worship** is the worship team only (Sunday, Month, Team). Rebuilding worship line-ups leaves the teachers and ushers as they are, and the auto fill on any section never puts someone in two roles on the same Sunday.
 - **Calendar** is for everyone: every Sunday service, the Wednesday prayer meetings, church events and linked calendars, by month. Full Access admins and the Super User add events (one day, several days, or repeating), link calendars from Google, Apple or Outlook by their iCal link, and import .ics files. Anyone can save an event or a whole month to their phone's calendar.
+- **Admin** (Super User only) lists everyone on the Access tab. Tap a person to change their display name, user name, access level and extra sections (Prayer Meeting, Surveys, Finance), or to **Reset password** (gives a 6-digit code that works once, for 48 hours; they log in with it and make a new password), **Sign out everywhere** or remove them. **Add person** adds a new row. The app won't let you remove yourself, drop your own Super User, or leave the church with no Super User, and every change is written to the Change log.
 - **Finance** (income, expenses, weekly and monthly reports in Thai Baht) is for the people with *Finance* in **Extra tabs**, and the Super User.
 - Without a web app address in `js/config.js`, the app works on its own and saves in each browser, as before.
 
@@ -159,6 +160,7 @@ css/style.css       styles (wine and orange, sheet-music theme)
 js/common.js        storage, downloads, PDF builder, Google Sheets, settings, tabs
 js/schedule.js      Schedules: Worship, Teaching and Ushers (Month, Year, Team, previews)
 js/home.js          Me tab
+js/admin.js         Admin tab (Super User)
 js/prayer.js        Schedules › Prayer Meeting
 js/survey.js        Officers › Surveys
 js/finance.js       Officers › Finance

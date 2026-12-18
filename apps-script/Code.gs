@@ -93,6 +93,7 @@ function handle_(req) {
     case 'save': return save_(me, req.ops || []);
     case 'password': return changePassword_(me, req);
     case 'file': return saveFile_(me, req);
+    case 'admin': return admin_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
 }
@@ -219,6 +220,8 @@ function accessRead_() {
 
 // Stored passwords look like v1$salt$hash. Anything else was typed into the sheet by hand.
 function isHashed_(stored) { return /^v1\$[^$]+\$[^$]+$/.test(stored); }
+// A reset code from the Admin tab looks like code$expiry$salt$hash.
+function isCode_(stored) { return /^code\$\d+\$[^$]+\$[^$]+$/.test(String(stored || '')); }
 
 function pwOk_(stored, pw) {
   if (isHashed_(stored)) { var p = stored.split('$'); return hash_(p[1], pw) === p[2]; }
@@ -251,7 +254,15 @@ function login_(req) {
   if (!a) return { ok: false, error: WRONG };
   var cache = CacheService.getScriptCache(), fk = 'fail_' + a.user, fails = +(cache.get(fk) || 0);
   if (fails >= 5) return { ok: false, error: 'Too many wrong passwords. Try again in 10 minutes.' };
-  if (!a.hash) {
+  if (isCode_(a.hash)) {
+    // a reset code from the Admin tab: it works once, then the person makes their own password
+    var cp = a.hash.split('$'), code = String(req.create ? req.code : pw).replace(/\s+/g, '');
+    if (Date.now() > +cp[1]) return { ok: false, error: 'That code has expired. Ask Bro. Mac for a new one.' };
+    if (hash_(cp[2], code) !== cp[3]) { cache.put(fk, String(fails + 1), 600); return { ok: false, error: WRONG }; }
+    if (!req.create) return { ok: false, needNew: true, code: true, name: a.name, error: 'Code accepted. Now make your own password, then type it again.' };
+    if (pw.length < 4) return { ok: false, needNew: true, code: true, error: 'Use at least 4 characters.' };
+    setPw_(a.row, pw);
+  } else if (!a.hash) {
     // first log-in: the person makes their password
     if (!req.create) return { ok: false, needNew: true, name: a.name };
     if (pw.length < 4) return { ok: false, needNew: true, error: 'Use at least 4 characters.' };
@@ -294,7 +305,7 @@ function changePassword_(me, req) {
   var a = accessRows_(true).filter(function (x) { return x.user === me.user; })[0];
   if (!a) return { ok: false, error: 'Please log in again.' };
   me.row = a.row; me.hash = a.hash;
-  if (me.hash && !pwOk_(me.hash, String(req.old || ''))) return { ok: false, error: 'Your current password is wrong.' };
+  if (me.hash && !isCode_(me.hash) && !pwOk_(me.hash, String(req.old || ''))) return { ok: false, error: 'Your current password is wrong.' };
   if (String(req.password || '').length < 4) return { ok: false, error: 'Use at least 4 characters.' };
   setPw_(me.row, req.password);
   return { ok: true };
@@ -1488,4 +1499,92 @@ function styleSchedule_(sh) {
     R().whenFormulaSatisfied('=AND($A2<>"",ISODD(MONTH($A2)))').setBackground(BAND).setRanges([body]).build(),
     R().whenTextStartsWith('✓').setFontColor('#1d7a4a').setRanges([sh.getRange(2, width - 1, rows, 1)]).build()
   ]);
+}
+
+/* ===================== Admin tab (Super User only) ===================== */
+// The Access tab from the app: who can log in, their access level and extra sections, password resets.
+var LEVELS = { user: ['User', ''], wt: ['Admin', 'Worship Team'], ss: ['Admin', 'Sunday School Teachers'], us: ['Admin', 'Usher'], full: ['Admin', 'Full Access'], super: ['Admin', 'Super User'] };
+var LEVEL_NAME = { user: 'Member', wt: 'Worship Team admin', ss: 'Teaching admin', us: 'Usher admin', full: 'Full Access', super: 'Super User' };
+var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance' };
+function adminLog_(me, lines) {
+  if (!lines.length) return;
+  var ls = sheet_(T_LOG), now = new Date();
+  ls.insertRowsAfter(1, lines.length);
+  ls.getRange(2, 1, lines.length, 3).setValues(lines.map(function (t) { return [now, me.name, t]; }));
+}
+// end every session of one person (all their phones)
+function endUserSessions_(user) {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), n = 0;
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('s_') !== 0) return;
+    try { if (JSON.parse(all[k]).user === user) { props.deleteProperty(k); n++; } } catch (e) { /* not a session */ }
+  });
+  return n;
+}
+function adminList_() {
+  var sh = sheet_(T_ACCESS), c = accessCols_(), last = sh.getLastRow(), cache = CacheService.getScriptCache(), out = [];
+  if (last >= 2) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) {
+    var g = function (i) { return i ? r[i - 1] : ''; }, user = normUser_(g(c.user)); if (!user) return;
+    var lvl = accessOf_(g(c.role), g(c.acc)), pw = String(g(c.pw) || ''), lastIn = g(c.last);
+    out.push({ user: user, userRaw: String(g(c.user)).trim(), name: String(g(c.name)).trim() || String(g(c.user)).trim(), level: lvl,
+      tabs: lvl === 'super' ? EXTRA_TABS.slice() : tabsOf_(g(c.tabs)), last: lastIn instanceof Date ? lastIn.toISOString() : '',
+      pw: isCode_(pw) ? 'code' : pw ? 'yes' : '', locked: +(cache.get('fail_' + user) || 0) >= 5 });
+  });
+  var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = tsh.getLastRow(), team = [];
+  if (tc.name && tl >= 2) tsh.getRange(2, tc.name, tl - 1, 1).getValues().forEach(function (r) { var n = String(r[0]).trim(); if (n) team.push(n); });
+  return { ok: true, people: out, team: team };
+}
+function admin_(me, req) {
+  if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
+  if (req.op === 'list') return adminList_();
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var rows = accessRows_(true), c = accessCols_(), sh = sheet_(T_ACCESS);
+    var find = function (u) { return rows.filter(function (x) { return x.user === normUser_(u); })[0]; };
+    var supers = rows.filter(function (x) { return x.access === 'super'; }).length, log = [], res = { ok: true };
+    if (req.op === 'put') {
+      var p = req.person || {}, was = p.orig ? find(p.orig) : null, user = normUser_(p.user), name = String(p.name || '').trim().replace(/\s+/g, ' ');
+      var lvl = LEVELS[p.level] ? p.level : 'user';
+      if (p.orig && !was) return { ok: false, error: 'That person is no longer on the Access tab. Close this and try again.' };
+      if (!user) return { ok: false, error: 'Type a user name.' };
+      if (!name) return { ok: false, error: 'Type a display name.' };
+      if (rows.some(function (x) { return x.user === user && x !== was; })) return { ok: false, error: 'Someone already has the user name “' + user + '”.' };
+      if (was && was.user === me.user && lvl !== 'super') return { ok: false, error: 'You can’t take away your own Super User.' };
+      if (was && was.access === 'super' && lvl !== 'super' && supers <= 1) return { ok: false, error: 'There must always be one Super User.' };
+      if (!c.tabs) { ensureTabsCol_(); c = accessCols_(); }
+      var row = was ? was.row : sh.getLastRow() + 1, vals = sh.getRange(row, 1, 1, c.w).getValues()[0];
+      var set = function (i, v) { if (i) vals[i - 1] = v; };
+      set(c.user, String(p.user).trim()); set(c.name, name); set(c.role, LEVELS[lvl][0]); set(c.acc, LEVELS[lvl][1]);
+      set(c.tabs, lvl === 'super' ? '' : (p.tabs || []).filter(function (t) { return TAB_NAME[t]; }).map(function (t) { return TAB_NAME[t]; }).join(', '));
+      sh.getRange(row, 1, 1, c.w).setValues([vals]);
+      if (!was) log.push('Admin: added ' + name + ' (' + LEVEL_NAME[lvl] + ')');
+      else {
+        var ch = [];
+        if (was.name !== name) ch.push('name ' + was.name + ' → ' + name);
+        if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); }
+        if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
+        var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance' }[t]; }).join(', ') : 'none'));
+        if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
+      }
+    } else if (req.op === 'del') {
+      var d = find(req.user); if (!d) return { ok: false, error: 'That person is no longer on the Access tab.' };
+      if (d.user === me.user) return { ok: false, error: 'You can’t remove yourself.' };
+      if (d.access === 'super' && supers <= 1) return { ok: false, error: 'There must always be one Super User.' };
+      sh.deleteRow(d.row); endUserSessions_(d.user); log.push('Admin: removed ' + d.name + ' from the Access tab');
+    } else if (req.op === 'reset') {
+      var r = find(req.user); if (!r) return { ok: false, error: 'That person is no longer on the Access tab.' };
+      if (!c.pw) return { ok: false, error: 'The Access tab has no Password column.' };
+      var code = String(100000 + Math.floor(Math.random() * 900000)), salt = Utilities.getUuid();
+      sh.getRange(r.row, c.pw).setValue('code$' + (Date.now() + 48 * 3600e3) + '$' + salt + '$' + hash_(salt, code));
+      CacheService.getScriptCache().remove('fail_' + r.user); endUserSessions_(r.user);
+      log.push('Admin: reset the password for ' + r.name); res.code = code; res.user = r.user;
+    } else if (req.op === 'signout') {
+      var o = find(req.user); if (!o) return { ok: false, error: 'That person is no longer on the Access tab.' };
+      res.n = endUserSessions_(o.user); log.push('Admin: signed ' + o.name + ' out on every device');
+    } else return { ok: false, error: 'Unknown admin action.' };
+    adminLog_(me, log); accReset_(); bump_();
+    var l = adminList_(); res.people = l.people; res.team = l.team;
+    return res;
+  } finally { lock.releaseLock(); }
 }

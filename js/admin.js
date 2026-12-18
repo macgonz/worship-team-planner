@@ -1,0 +1,123 @@
+/* Admin tab (Super User only): the Access tab from the app.
+   Who can log in, their access level and extra sections, password resets with a one-time code,
+   and signing someone out on every device. The script checks every change again. */
+'use strict';
+(function () {
+  if (!(window.BHBC && BHBC.online)) return;
+  const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
+    ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin']];
+  const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
+  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance' };
+  const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
+  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null;
+  const isSuper = () => BHBC.me && BHBC.me.access === 'super';
+  const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const inTeam = n => team.some(t => t.toLowerCase() === n.toLowerCase());
+  const when = iso => {
+    if (!iso) return '';
+    const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);
+    const d0 = new Date(d); d0.setHours(0, 0, 0, 0); const days = Math.round((t - d0) / 864e5);
+    return days === 0 ? 'today' : days === 1 ? 'yesterday' : fmt(d, d.getFullYear() === t.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const match = (p, f) => f === 'admins' ? p.level !== 'user' : f === 'never' ? !p.last : f === 'locked' ? p.locked : true;
+
+  async function load() {
+    if (!isSuper() || busy) return;
+    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; loaded = true; draw(); }
+    catch (e) { if (!loaded) $('adList').innerHTML = `<div class="card pad"><p class="sub">${esc(e.message || 'Could not load the Access tab.')}</p></div>`; }
+  }
+  function draw() {
+    $('adFil').innerHTML = FIL.map(([k, n]) => { const c = people.filter(p => match(p, k)).length; return (k === 'locked' && !c && fil !== k) ? '' : `<button type="button" data-f="${k}" aria-pressed="${k === fil}">${n} ${c}</button>`; }).join('');
+    const q = $('adSearch').value.trim().toLowerCase();
+    const list = people.filter(p => match(p, fil) && (!q || p.name.toLowerCase().includes(q) || p.user.includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    $('adList').innerHTML = !list.length ? '<div class="card pad"><p class="sub">No one here.</p></div>' : '<div class="card adlist">' + list.map(p => {
+      const note = p.locked ? '<small class="w">Locked out · too many wrong passwords</small>' : p.pw === 'code' ? '<small class="w">Reset code sent · not used yet</small>'
+        : !p.last ? '<small class="w">Never logged in</small>' : `<small>${esc(p.user)} · ${esc(when(p.last))}</small>`;
+      const tabs = p.level === 'super' ? [] : p.tabs;
+      return `<button class="adp" type="button" data-u="${esc(p.user)}"><span class="adav">${esc(initials(p.name))}</span><span class="adx2"><b>${esc(p.name)}</b>${note}` +
+        (tabs.length ? `<span class="adtg">${tabs.map(t => `<i>${esc(TABN[t])}</i>`).join('')}</span>` : '') +
+        (!inTeam(p.name) && team.length ? '<small class="w">Not on the Team tab</small>' : '') +
+        `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
+    }).join('') + '</div>';
+  }
+
+  function drawLv() {
+    $('adLv').innerHTML = LV.map(([k, n, d]) => `<button type="button" role="radio" aria-checked="${k === lvl}" data-lv="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
+    $('adTabsBox').hidden = lvl === 'super';
+  }
+  function nameWarn() {
+    const n = $('adName').value.trim(), w = $('adNameWarn');
+    w.hidden = !n || !team.length || inTeam(n);
+    w.textContent = 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
+  }
+  function open(p) {
+    cur = p || null; lvl = p ? p.level : 'user';
+    $('adTitle').textContent = p ? p.name : 'Add a person';
+    $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
+      ' · ' + (p.pw === 'yes' ? 'has a password' : p.pw === 'code' ? 'reset code not used yet' : 'no password yet') : 'They make their own password the first time they log in with this user name.';
+    $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
+    $('adTabs').innerHTML = Object.keys(TABN).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
+    const self = p && p.user === meUser();
+    $('adX').hidden = !p; $('adDel').hidden = self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove';
+    $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
+    drawLv(); nameWarn(); openModal('admodal', 'adName');
+  }
+  async function run(btn, label, data, after) {
+    if (busy) return; busy = true; const was = btn.textContent; btn.disabled = true; btn.textContent = label; $('adMsg').textContent = '';
+    try {
+      const j = await BHBC.call('admin', data);
+      if (!j.ok) { $('adMsg').textContent = j.error || 'Not saved.'; return; }
+      people = j.people || people; team = j.team || team; draw(); after(j);
+    } catch (e) { $('adMsg').textContent = 'Can’t reach the spreadsheet. Check your internet connection, then try again.'; }
+    finally { busy = false; btn.disabled = false; btn.textContent = was; }
+  }
+
+  $('adAdd').onclick = () => open(null);
+  $('adSearch').oninput = draw;
+  $('adFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; draw(); } };
+  $('adList').onclick = e => { const b = e.target.closest('[data-u]'); if (b) open(people.find(p => p.user === b.dataset.u)); };
+  $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); } };
+  $('adName').oninput = nameWarn;
+  $('adCancel').onclick = () => closeModal('admodal');
+  $('adSave').onclick = () => {
+    const name = $('adName').value.trim(), user = $('adUser').value.trim();
+    if (!name) { $('adMsg').textContent = 'Type a display name.'; $('adName').focus(); return; }
+    if (!user) { $('adMsg').textContent = 'Type a user name.'; $('adUser').focus(); return; }
+    const tabs = [...$('adTabs').querySelectorAll('input:checked')].map(i => i.value);
+    run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, () => {
+      closeModal('admodal'); toast(cur ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
+    });
+  };
+  $('adDel').onclick = () => {
+    if (!cur || !confirm('Remove ' + cur.name + ' from the Access tab? They won’t be able to log in. Their name stays on the Team tab and the schedules.')) return;
+    const n = cur.name; run($('adDel'), 'Removing…', { op: 'del', user: cur.user }, () => { closeModal('admodal'); toast('Removed ' + n + '.'); });
+  };
+  $('adOut').onclick = () => {
+    if (!cur) return; const n = cur.name;
+    run($('adOut'), 'Signing out…', { op: 'signout', user: cur.user }, j => { closeModal('admodal'); toast(n + ' is signed out on ' + (j.n === 1 ? '1 device' : (j.n || 0) + ' devices') + '.'); });
+  };
+  $('adReset').onclick = () => {
+    if (!cur || !confirm('Reset the password for ' + cur.name + '? Their old password stops working, and they’re signed out on every device.')) return;
+    const p = cur;
+    run($('adReset'), 'Resetting…', { op: 'reset', user: p.user }, j => {
+      closeModal('admodal'); lastCode = { name: p.name, user: p.userRaw || p.user, code: j.code };
+      $('acTitle').textContent = 'New code for ' + p.name;
+      $('acSub').textContent = 'Send it to ' + p.name + ' privately. It works once, for 48 hours.';
+      $('acCode').textContent = j.code.slice(0, 3) + ' ' + j.code.slice(3);
+      $('acSteps').innerHTML = `<li>${esc(p.name)} logs in with user name <b>${esc(lastCode.user)}</b> and this code.</li><li>Then ${esc(p.name)} makes a new password.</li><li>${esc(p.name)} is signed out on every device, and any lock-out is cleared.</li>`;
+      openModal('adcode', 'acCopy');
+    });
+  };
+  $('acDone').onclick = () => closeModal('adcode');
+  $('acCopy').onclick = async () => {
+    if (!lastCode) return;
+    const m = `Hi ${lastCode.name}, your BHBC Portal log-in was reset. User name: ${lastCode.user}. One-time code: ${lastCode.code} (works for 48 hours). After logging in with it, make your own password. ${location.origin + location.pathname}`;
+    try { if (navigator.share) await navigator.share({ text: m }); else { await navigator.clipboard.writeText(m); toast('Message copied. Paste it in a private chat.'); } }
+    catch (e) { if (e && e.name !== 'AbortError') { try { await navigator.clipboard.writeText(m); toast('Message copied.'); } catch (e2) { prompt('Copy this message:', m); } } }
+  };
+
+  document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); });
+  if (document.body.dataset.view === 'admin') load();
+})();
