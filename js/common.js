@@ -344,12 +344,41 @@ $('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hid
 document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
 $('moreMenu').addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
 $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; });
+// Phones: Schedules and Officers open a menu of their sections above the tab bar.
+const SECINFO = { Worship: ['🎵', 'Sunday line-up'], Teaching: ['📖', 'Kids and juniors'], Ushers: ['🤝', 'Welcome team'], 'Prayer Meeting': ['🙏', 'Wednesdays'],
+  Finance: ['💰', 'Income and reports'], Surveys: ['📝', 'Make surveys, see answers'], Meetings: ['🎙️', 'Record and summarise'] };
+const phone = () => matchMedia('(max-width:760px)').matches;
+const secsOf = tab => { const t = TABS.find(x => x[0] === tab); return t ? t[1].filter(s => s[0] && firstOk(s[1])) : []; };
+function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
+function openSecPop(tab) {
+  const a = $('t-' + tab), secs = secsOf(tab), cur = tabOf(document.body.dataset.view || '') === tab ? secOf(document.body.dataset.view) : null;
+  $('secPop').innerHTML = secs.map(s => { const [ic, sub] = SECINFO[s[0]] || ['•', ''];
+    return `<a href="#${firstOk(s[1])}" role="menuitem"${s === cur ? ' class="on" aria-current="true"' : ''}><span class="spic" aria-hidden="true">${ic}</span><span class="spt"><b>${esc(s[0])}</b><small>${esc(sub)}</small></span>${s === cur ? '<span class="spck" aria-hidden="true">✓</span>' : ''}</a>`; }).join('');
+  $('secPop').setAttribute('aria-label', a.textContent.trim());
+  $('secPop').hidden = false; $('secShade').hidden = false; a.setAttribute('aria-expanded', 'true');
+  // the pointer sits over the tab; the card stays on screen
+  const r = a.getBoundingClientRect(), w = $('secPop').offsetWidth, cx = r.left + r.width / 2;
+  const left = Math.max(10, Math.min(innerWidth - w - 10, cx - w / 2));
+  $('secPop').style.left = left + 'px'; $('secPop').style.setProperty('--px', (cx - left) + 'px');
+  ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true });
+}
+['schedules', 'officers'].forEach(tab => $('t-' + tab).addEventListener('click', e => {
+  if (!phone() || secsOf(tab).length < 2) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!$('secPop').hidden && $('t-' + tab).hasAttribute('aria-expanded')) closeSecPop(); else { closeSecPop(); openSecPop(tab); }
+}));
+$('secTitle').addEventListener('click', e => { e.stopPropagation(); openSecPop(tabOf(document.body.dataset.view)); });
+$('secShade').addEventListener('click', closeSecPop);
+$('secPop').addEventListener('click', e => { if (e.target.closest('a')) closeSecPop(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSecPop(); });
+addEventListener('resize', closeSecPop);
 // the section pills and sub-tabs for the page on screen
 function secBar(h) {
   const t = TABS.find(x => x[0] === tabOf(h)), secs = t ? t[1].filter(s => s[0] && firstOk(s[1])) : [], sec = secOf(h);
   const pages = sec ? sec[1].filter(x => viewOk(x[0])) : [];
   $('secBar').hidden = secs.length < 2 && pages.length < 2;
   $('secPills').hidden = secs.length < 2;
+  $('secTitle').hidden = secs.length < 2; if (sec) $('secTitle').innerHTML = `<b>${esc(sec[0])}</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="vh">, change section</span>`;
   $('secPills').innerHTML = secs.map(s => `<button type="button" data-to="${firstOk(s[1])}" aria-pressed="${s === sec}">${esc(s[0])}</button>`).join('');
   $('subNav').hidden = pages.length < 2;
   $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');
@@ -366,7 +395,7 @@ function route() {
   const inMore = $('t-' + tab) && $('t-' + tab).classList.contains('inmore');
   if (inMore) $('t-more').setAttribute('aria-current', 'page'); else $('t-more').removeAttribute('aria-current');
   [...$('moreMenu').children].forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  secBar(h);
+  secBar(h); closeSecPop();
   document.body.dataset.view = h;
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
@@ -383,7 +412,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.8.1';
+const APP_VERSION = '3.9';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
