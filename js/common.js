@@ -38,8 +38,8 @@ function setApiKey(key, keep) {
   } catch (e) { /* storage off */ }
 }
 function applyName() {
-  const n = settings.name.trim() || 'BHBCapp';
-  $('appTitle').textContent = n; document.title = n === 'BHBCapp' ? 'BHBCapp · Worship team planner' : 'BHBCapp · ' + n;
+  const n = settings.name.trim() || 'BHBC Portal';
+  $('appTitle').textContent = n; document.title = n === 'BHBC Portal' ? 'BHBC Portal' : 'BHBC Portal · ' + n;
 }
 
 /* ---------- light / dark theme ---------- */
@@ -382,7 +382,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.5.1';
+const APP_VERSION = '3.5.2';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

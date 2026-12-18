@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BHBCapp · Worship team planner</title>
+<title>BHBC Portal</title>
 <meta name="description" content="Plan a full year of Sunday worship team schedules and record team meetings with transcripts and summaries.">
 <link rel="icon" type="image/png" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="BHBCapp">
+<meta name="apple-mobile-web-app-title" content="BHBC Portal">
 <script>try{var t=(JSON.parse(localStorage.getItem('wtp-settings')||'{}').theme)||'';if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <!-- open the connections to the data server early, while the page is still loading -->
 <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -30,8 +30,7 @@
   <form class="lgbox" id="lgForm" autocomplete="on">
     <img src="img/logo-mark.png" alt="" width="84" height="84">
     <p class="kicker">Beacon of Hope Baptist Church</p>
-    <h1>BHBCapp</h1>
-    <p class="sub">Log in to see your Sundays.</p>
+    <h1>BHBC Portal</h1>
     <label for="lgName">User name</label>
     <input id="lgName" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
     <label for="lgPw">Password</label>
@@ -40,7 +39,7 @@
     <button class="pri" id="lgGo" type="submit">Log in</button>
     <p class="lgmsg" id="lgMsg" role="alert"></p>
     <button type="button" id="lgRetry" hidden>Try again</button>
-    <p class="hint">First time? Type your user name and you’ll make your own password. Forgot your user name or password? Ask Mark.</p>
+    <p class="hint">First time? Type your user name and you’ll make your own password. Forgot your user name or password? Ask Bro. Mac.</p>
   </form>
 </div>
 <header class="band app">
@@ -49,7 +48,7 @@
     <div class="top">
       <div class="church">
         <img class="mark" src="img/logo-mark.png" alt="Beacon of Hope Baptist Church" width="48" height="48">
-        <div><p class="kicker">Beacon of Hope<span class="wide"> Baptist Church · Worship team</span></p><h1 id="appTitle">BHBCapp</h1></div>
+        <div><p class="kicker">Beacon of Hope<span class="wide"> Baptist Church · Worship team</span></p><h1 id="appTitle">BHBC Portal</h1></div>
       </div>
       <div class="hbtns">
       <button class="hbtn" id="themeBtn" type="button" aria-label="Switch to dark theme"><svg class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -658,7 +657,7 @@
     <div class="fset" data-need="super">
       <h3>Your church</h3>
       <div class="frow">
-        <div><label for="setName">Name shown at the top</label><input id="setName" placeholder="BHBCapp"></div>
+        <div><label for="setName">Name shown at the top</label><input id="setName" placeholder="BHBC Portal"></div>
         <div><label for="setTime">Sunday service time</label><input id="setTime" placeholder="9:00 AM"></div>
       </div>
     </div>
@@ -679,7 +678,7 @@
 
     <div class="fset" data-need="super">
       <h3>Spreadsheet connection</h3>
-      <p class="hint">The address of the BHBCapp web app from Apps Script (Deploy, Manage deployments). With an address, everyone logs in and the spreadsheet is the data. Leave it empty to use the app on its own, saved in this browser.</p>
+      <p class="hint">The address of the BHBC Portal web app from Apps Script (Deploy, Manage deployments). With an address, everyone logs in and the spreadsheet is the data. Leave it empty to use the app on its own, saved in this browser.</p>
       <label for="setApi">Web app address</label>
       <input id="setApi" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
     </div>
@@ -713,7 +712,7 @@
 
     <div class="fset about">
       <h3>About</h3>
-      <p><b>BHBCapp</b> · Beacon of Hope Baptist Church, Bangkok<br>Created by <b>Mark Gonzaga</b></p>
+      <p><b>BHBC Portal</b> · Beacon of Hope Baptist Church, Bangkok<br>Created by <b>Mark Gonzaga</b></p>
       <p class="hint" id="appVer"></p>
     </div>
 

@@ -1,6 +1,6 @@
 {
-  "name": "BHBCapp · Worship team planner",
-  "short_name": "BHBCapp",
+  "name": "BHBC Portal",
+  "short_name": "BHBC Portal",
   "description": "Beacon of Hope Baptist Church worship team: Sunday line-ups, team, and meeting notes.",
   "id": "./",
   "start_url": "./#sunday",

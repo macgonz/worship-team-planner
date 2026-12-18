@@ -544,7 +544,7 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
   :w?'Tap a person to change their roles, limits, away dates, and who they’re kept apart from.':'Tap a person to change what they do, their limits and away dates.';
  ['defm','rlPiano','rlFirst'].forEach(id=>$(id).disabled=!full);$('rLims').querySelectorAll('select').forEach(x=>x.disabled=ro);
  $('tList').querySelectorAll('button.pp').forEach(b=>b.classList.toggle('ro',ro));
- if(ON())$('teamNote').textContent=ro?(w?'Only Full Access admins can change the team. Ask Mark, or edit the Team tab of the spreadsheet.':'Only the '+D.adminName+' and Full Access admins can change this list.'):'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
+ if(ON())$('teamNote').textContent=ro?(w?'Only Full Access admins can change the team. Ask Bro. Mac, or edit the Team tab of the spreadsheet.':'Only the '+D.adminName+' and Full Access admins can change this list.'):'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
 $('tFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tFilter=b.dataset.f===tFilter?'':b.dataset.f;renderTeam()});
 $('tSearch').addEventListener('input',e=>{tSearch=e.target.value;renderTeam()});
 $('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b&&teamEdit())openPerson(b.dataset.p)});
@@ -699,7 +699,7 @@ function saveData(){return {app:'worship-team-planner',version:1,saved:new Date(
 const stamp=()=>{const d=new Date();return todayStr()+' '+pad2(d.getHours())+'-'+pad2(d.getMinutes())};
 const dmsg=t=>{$('dmsg').textContent=t};
 $('dsave').onclick=e=>{if(ON()){if(!isFull())return;busy(e.currentTarget,'Backing up…',async()=>{const b=new Blob([JSON.stringify({app:'worship-team-planner',version:2,saved:new Date().toISOString(),data:stateObj()},null,1)],{type:'application/json'});
-  const f=await BHBC.saveToDrive('backups',safeName('BHBCapp backup '+stamp())+'.json',b);toast('Backed up to the Backups folder as “'+f.name+'”.')});return}
+  const f=await BHBC.saveToDrive('backups',safeName('BHBC Portal backup '+stamp())+'.json',b);toast('Backed up to the Backups folder as “'+f.name+'”.')});return}
  save();
  if(!settings.gid){saveFile(safeName((settings.name||'Worship team')+' schedule '+stamp())+'.json',new Blob([JSON.stringify(saveData(),null,1)],{type:'application/json'}));dmsg('Downloaded a copy. To save into Google Drive, add your Google client ID in Settings.');return}
  const tp=googleToken(SCOPE_DRIVE);tp.catch(()=>{});
@@ -835,7 +835,7 @@ function applyAccess(){const a=access();
  $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
  setViews(v=>!ON()?v!=='me'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||v==='calendar',()=>ON()?'me':'sunday')}
-$('logout').onclick=()=>{if(confirm('Log out of BHBCapp on this device?'))BHBC.logout()};
+$('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));
 

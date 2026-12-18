@@ -1,4 +1,4 @@
-# BHBCapp · Worship team planner
+# BHBC Portal (formerly BHBCapp)
 
 For Beacon of Hope Baptist Church, Bangkok.
 

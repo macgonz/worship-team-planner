@@ -246,7 +246,7 @@ function login_(req) {
   var WRONG = 'User name or password is wrong.';
   if (!user) return { ok: false, error: 'Type your user name.' };
   var found = accessRows_(true).filter(function (x) { return x.user === user; });
-  if (found.length > 1) return { ok: false, error: 'That user name is on the Access tab more than once. Ask Mark to fix it.' };
+  if (found.length > 1) return { ok: false, error: 'That user name is on the Access tab more than once. Ask Bro. Mac to fix it.' };
   var a = found[0];
   if (!a) return { ok: false, error: WRONG };
   var cache = CacheService.getScriptCache(), fk = 'fail_' + a.user, fails = +(cache.get(fk) || 0);
