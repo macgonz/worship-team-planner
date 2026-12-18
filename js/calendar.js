@@ -94,7 +94,7 @@
   /* ---------- page ---------- */
   function drawFilters() {
     const chips = [['sun', 'Sundays'], ['pm', 'Prayer meetings'], ['church', 'Church events']].concat(cal.feeds.map((f, i) => ['f:' + f.id, f.name, FEEDC[i % FEEDC.length]]));
-    $('clFilt').innerHTML = chips.map(([v, l, c]) => `<button class="chip clchip" data-src="${esc(v)}" aria-pressed="${!hidden.has(v)}"><i class="cldot k-${v.startsWith('f:') ? 'feed' : v}"${c ? ` style="background:${c}"` : ''}></i>${esc(l)}</button>`).join('');
+    $('clFilt').innerHTML = chips.map(([v, l, c]) => `<button class="chip clchip" data-src="${esc(v)}" aria-pressed="${!hidden.has(v)}"><i class="cldot k-${v.startsWith('f:') ? 'feed' : v}"${c ? ` style="background:${c}"` : ''}></i><span>${esc(l)}</span></button>`).join('');
   }
   $('clFilt').addEventListener('click', e => {
     const b = e.target.closest('[data-src]'); if (!b) return;
