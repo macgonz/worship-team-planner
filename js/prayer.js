@@ -130,9 +130,7 @@
     if (!mon) pickMonth();
     const ks = monthSlots(), t = today0();
     pickDay(ks);
-    const open = ks.filter(k => dOf(k) >= t).reduce((a, k) => a + openIn(get(k)), 0);
     $('pmMon').textContent = fmt(mon, { month: 'long', year: 'numeric' });
-    $('pmSub').textContent = plural(ks.length, 'meeting') + ' this month · ' + (open ? plural(open, 'open spot') : 'all set');
     $('pmN').innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<option value="${i}"${i === pm.n ? ' selected' : ''}>${i}</option>`).join('');
     $('dl-pm-focus').innerHTML = [...new Set([...pm.lists.focus, 'NONE'])].map(n => `<option value="${esc(n)}"></option>`).join('');
     $('pmVDay').setAttribute('aria-pressed', view === 'day'); $('pmVMon').setAttribute('aria-pressed', view === 'month');
@@ -167,9 +165,8 @@
   function dayCard(k) {
     const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day), past = d < today0();
     const aw = namesIn(day).filter(p => away(p, d));
-    const sub = (o ? plural(o, 'spot') + ' open' : 'All set') + (past ? ' · already past' : ' · tap a part to change it');
     return `<div class="card pmone${past ? ' past' : ''}" data-k="${k}">` +
-      `<h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3><p class="sub">${esc(sub)}</p>` +
+      `<h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3>` +
       `<input type="text" class="pmnote" value="${esc(day.note)}" placeholder="Add a note, e.g. Good Friday" aria-label="Note" maxlength="80">` +
       (hasSpeaker() || !blank(day.speaker) ? roleRow(day, 'speaker', null, '🎤', 'PM speaker') : '') +
       roleRow(day, 'song', null, '🎵', 'Song leader') +
