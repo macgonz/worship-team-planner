@@ -119,7 +119,6 @@
     $('clGrid').innerHTML = h;
     // list
     const ks = Object.keys(map).sort((x, y) => dOf(x) - dOf(y));
-    $('clSub').textContent = (matchMedia('(pointer: coarse)').matches ? 'Swipe the calendar to change month. ' : '') + (ks.length ? 'Tap a day or an event to see more.' : 'Sundays, prayer meetings and church events.');
     $('clList').innerHTML = !ks.length ? `<div class="card pad"><p class="sub">Nothing on the calendar for ${esc(fmt(mon, { month: 'long' }))}${hidden.size ? ' (some calendars are hidden above)' : ''}.</p></div>` :
       ks.map(k => {
         const d = dOf(k);
