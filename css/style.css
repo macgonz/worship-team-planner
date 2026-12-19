@@ -1349,3 +1349,6 @@ a.mnf:hover{border-color:var(--acc)}
 .spkline b{font-weight:600;color:var(--ink)}
 .opt.inv input[type=text]{display:block;width:100%;margin-top:8px}
 .tln .lrl .pill{margin-left:6px;vertical-align:1px}
+.pmh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pmvl{display:block;margin:14px 0 4px;font-weight:500}
+.pmvl input{display:block;width:100%;margin-top:6px}

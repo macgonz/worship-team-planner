@@ -166,7 +166,7 @@
     const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day), past = d < today0();
     const aw = namesIn(day).filter(p => away(p, d));
     return `<div class="card pmone${past ? ' past' : ''}" data-k="${k}">` +
-      `<h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3>` +
+      `<div class="pmh"><h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3><button class="linkb" id="pmMoveB">Change date</button></div>` +
       `<input type="text" class="pmnote" value="${esc(day.note)}" placeholder="Add a note, e.g. Good Friday" aria-label="Note" maxlength="80">` +
       (hasSpeaker() || !blank(day.speaker) ? roleRow(day, 'speaker', null, '🎤', 'PM speaker') : '') +
       roleRow(day, 'song', null, '🎵', 'Song leader') +
@@ -180,6 +180,7 @@
   $('pmStrip').addEventListener('click', e => { const b = e.target.closest('.pmd'); if (!b) return; selK = b.dataset.k; render(); });
   $('pmDay').addEventListener('click', e => {
     const r = e.target.closest('button.pmrole'); if (r) { openPick(selK, r.dataset.f, r.dataset.i != null ? +r.dataset.i : null); return; }
+    if (e.target.closest('#pmMoveB')) { openMove(selK); return; }
     if (e.target.closest('#pmNoMeet')) {
       const k = selK, was = JSON.stringify(get(k)), day = touch(k), off = isNone(day.song) && noneLead(day);
       if (off) { ['speaker', 'song', 'focus'].forEach(f => { if (isNone(day[f])) day[f] = ''; }); day.leaders = day.leaders.map(p => isNone(p) ? '' : p); }
@@ -193,6 +194,33 @@
     if (t.matches('.pmnote')) { touch(k).note = t.value.replace(/\s+/g, ' ').trim(); saveDay(k); }
     else if (t.matches('.pmfocus')) { let v = t.value.replace(/\s+/g, ' ').trim(); if (isNone(v)) v = 'NONE'; touch(k).focus = v; saveDay(k); render(); }
   });
+
+  /* ---------- moving a meeting to another date (like Thursday after an outing) ---------- */
+  let moveK = null;
+  const isoOf = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  function openMove(k) {
+    moveK = k; const d = dOf(k);
+    $('pmvEye').textContent = 'Prayer meeting · ' + fmt(d, { weekday: 'long', month: 'long', day: 'numeric' });
+    $('pmvDate').value = isoOf(d); $('pmvMsg').textContent = '';
+    openModal('pmMove', 'pmvDate');
+  }
+  // moves the meeting on k to the date to (keys); saves it as one change
+  function moveDay(k, to) {
+    const day = Object.assign(fresh(), get(k)); day.leaders = day.leaders.slice();
+    delete pm.days[k]; pm.days[to] = day;
+    queue(to, Object.assign({ was: k }, opOf(to)));
+    const td = dOf(to); mon = new Date(td.getFullYear(), td.getMonth(), 1); selK = to; render();
+  }
+  $('pmvCancel').onclick = () => closeModal('pmMove');
+  $('pmvOk').onclick = () => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('pmvDate').value);
+    if (!m) { $('pmvMsg').textContent = 'Pick a date.'; return; }
+    const to = kOf(new Date(+m[1], +m[2] - 1, +m[3])), k = moveK;
+    if (to === k) { closeModal('pmMove'); return; }
+    if (pm.days[to]) { $('pmvMsg').textContent = 'There is already a meeting on ' + fmt(dOf(to), { weekday: 'long', month: 'long', day: 'numeric' }) + '. Pick another date, or change that one.'; return; }
+    closeModal('pmMove'); moveDay(k, to);
+    toastAction('Moved to ' + fmt(dOf(to), { weekday: 'long', month: 'long', day: 'numeric' }) + '.', 'Undo', () => { if (!pm.days[k]) moveDay(to, k); }, 8000);
+  };
 
   // the month at a glance
   function renderMonth(ks) {
