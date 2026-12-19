@@ -184,11 +184,14 @@
   };
 
   /* ---------- report slides: modern style in the logo's navy and orange.
-     Three kinds: the general report (One month or One week, leaving out the funds), Missions and Faith Promise. ---------- */
+     Three kinds: General (leaving out the funds), Missions and Faith Promise. Each has a summary and a line-by-line breakdown
+     of income and expenses, grouped by category, with totals. ---------- */
   const SW = 1920, SH = 1080, M = 96;
   const FUND = { mis: { re: /^missions?( fund| offering| giving)?$/i, name: 'Missions', kick: 'Missions fund', bg: '#16605a', band: '#3fb3a2', soft: '#bfe3dd', kc: '#9be0d4', tl: '#bfe9e1' },
     fp: { re: /^faith ?promise( fund| offering| giving)?$/i, name: 'Faith Promise', kick: 'Faith Promise', bg: '#8a4b14', band: '#f0a24b', soft: '#f6d6b4', kc: '#ffd2a6', tl: '#ffe0c2' } };
   const GEN = { bg: '#1e3257', band: '#f89a54', kc: '#f8b98a' };
+  const TOT = { bg: '#3b2f63', band: '#b99cf0', kc: '#d9c8ff', tl: '#ddd2f7', soft: '#efeafb' };
+  const themeOf = k => k === 'gen' ? GEN : k === 'tot' ? TOT : FUND[k];
   const fundOf = r => { const c = String(r.cat || '').trim(); return FUND.mis.re.test(c) ? 'mis' : FUND.fp.re.test(c) ? 'fp' : ''; };
   let rkind = 'gen';
   let logo = null;
@@ -197,23 +200,45 @@
   const church = () => settings.name || 'Beacon of Hope Baptist Church';
   const money2 = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const sum = rows => Math.round(rows.reduce((a, r) => a + r.amt, 0) * 100) / 100;
-  const PER = 9; // expense lines on a page
+  const BR = 9; // breakdown rows on a page
+  // income or expenses as rows: each category (with its subtotal) and then its lines, oldest first
+  function brRows(rows, type) {
+    const list = rows.filter(r => r.type === type).sort((a, b) => dOf(a.k) - dOf(b.k)), by = {};
+    list.forEach(r => { const c = r.cat || (type === 'income' ? 'Income' : 'Expense'); (by[c] = by[c] || []).push(r); });
+    return Object.entries(by).sort((a, b) => sum(b[1]) - sum(a[1])).flatMap(([cat, rs]) => [{ head: cat, amt: sum(rs), n: rs.length },
+      ...rs.map(r => ({ date: fmt(dOf(r.k), { month: 'short', day: 'numeric' }), desc: r.desc || '', amt: r.amt }))]);
+  }
+  function brPages(rows, type, total) {
+    const all = brRows(rows, type), out = [];
+    if (!all.length) return [{ kind: 'br', type, items: [], total, last: true, first: true }];
+    for (let i = 0; i < all.length; i += BR) out.push({ kind: 'br', type, items: all.slice(i, i + BR), total, last: i + BR >= all.length, first: i === 0 });
+    return out;
+  }
+  // Total: every fund together. This period by fund, then the balance for each month and the year to date.
+  function planTot(title) {
+    const [s, e] = range(), rows = inRange(), t = totals(rows);
+    const funds = [['General', ''], ['Missions', 'mis'], ['Faith Promise', 'fp']].map(([n, k]) => [n, totals(rows.filter(r => fundOf(r) === k))]);
+    const y = e.getFullYear(), months = [];
+    let run = 0;
+    for (let m = 0; m <= e.getMonth(); m++) {
+      const a = new Date(y, m, 1), b = m === e.getMonth() ? e : new Date(y, m + 1, 0);
+      const mt = totals(fin.rows.filter(r => { const d = dOf(r.k); return d >= a && d <= b; }));
+      run = Math.round((run + mt.net) * 100) / 100;
+      months.push({ name: fmt(a, { month: 'long' }), part: m === e.getMonth() && mode === 'week', ...mt, run });
+    }
+    const ytd = months.reduce((o, m) => ({ inc: o.inc + m.inc, exp: o.exp + m.exp, net: Math.round((o.net + m.net) * 100) / 100 }), { inc: 0, exp: 0, net: 0 });
+    const upto = fmt(e, { month: 'short', day: 'numeric' });
+    const kick = 'All funds · ' + (mode === 'week' ? 'weekly' : 'monthly') + ' report';
+    return { kind: 'tot', t, title, kick, pages: [{ kind: 'tsum', funds }, { kind: 'tmon', months, ytd, year: y, upto }] };
+  }
   function plan() {
     const [s, e] = range(), title = mode === 'month' ? fmt(s, { month: 'long', year: 'numeric' }) : label(true);
-    if (rkind === 'gen') {
-      const rows = inRange().filter(r => !fundOf(r)), t = totals(rows), exp = rows.filter(r => r.type === 'expense');
-      const by = type => { const o = {}; rows.filter(r => r.type === type).forEach(r => { const c = r.cat || r.desc || (type === 'income' ? 'Income' : 'Expense'); o[c] = (o[c] || 0) + r.amt; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
-      const pages = [{ kind: 'sum', inc: by('income'), exp: by('expense') }];
-      for (let i = 0; i < exp.length; i += PER) pages.push({ kind: 'ex', lines: exp.slice(i, i + PER), last: i + PER >= exp.length });
-      return { kind: 'gen', pages, t, title, kick: (mode === 'week' ? 'Weekly' : 'Monthly') + ' financial report' };
-    }
-    const y = e.getFullYear(), mine = fin.rows.filter(r => fundOf(r) === rkind);
-    const inYear = mine.filter(r => { const d = dOf(r.k); return d.getFullYear() === y && d <= e; });
-    const per = mine.filter(r => { const d = dOf(r.k); return d >= s && d <= e; }).sort((a, b) => dOf(a.k) - dOf(b.k));
-    const months = Array.from({ length: 12 }, (_, m) => sum(mine.filter(r => r.type === 'income' && dOf(r.k).getFullYear() === y && dOf(r.k).getMonth() === m)));
-    const ytd = sum(inYear.filter(r => r.type === 'income')), sentY = sum(inYear.filter(r => r.type === 'expense'));
-    return { kind: rkind, pages: [{ kind: 'fund' }], title, kick: FUND[rkind].kick, year: y, now: e.getMonth(), months, per,
-      given: sum(per.filter(r => r.type === 'income')), sent: sum(per.filter(r => r.type === 'expense')), ytd, sentY, avg: Math.round(ytd / (e.getMonth() + 1)) };
+    if (rkind === 'tot') return planTot(title);
+    const rows = rkind === 'gen' ? inRange().filter(r => !fundOf(r)) : inRange().filter(r => fundOf(r) === rkind), t = totals(rows);
+    const by = type => { const o = {}; rows.filter(r => r.type === type).forEach(r => { const c = r.cat || r.desc || (type === 'income' ? 'Income' : 'Expense'); o[c] = (o[c] || 0) + r.amt; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const pages = [{ kind: 'sum', inc: by('income'), exp: by('expense') }, ...brPages(rows, 'income', t.inc), ...brPages(rows, 'expense', t.exp)];
+    const kick = rkind === 'gen' ? (mode === 'week' ? 'Weekly' : 'Monthly') + ' financial report' : FUND[rkind].kick + ' · ' + (mode === 'week' ? 'weekly' : 'monthly') + ' report';
+    return { kind: rkind, pages, t, title, kick };
   }
   function rr(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
   function fit(c, text, w, wt, size, min) { c.font = F(wt, size); while (c.measureText(text).width > w && size > min) c.font = F(wt, --size); return size; }
@@ -254,52 +279,89 @@
   async function drawSlide(p, n, of, P) {
     try { await Promise.all(['400 30px Figtree', '500 30px Figtree', '600 60px Figtree'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
     const im = await getLogo(), cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const c = cv.getContext('2d');
-    const T = P.kind === 'gen' ? GEN : FUND[P.kind];
+    const T = themeOf(P.kind);
     c.fillStyle = '#fff'; c.fillRect(0, 0, SW, SH);
     c.fillStyle = T.bg; c.fillRect(0, 0, SW, 250); c.fillStyle = T.band; c.fillRect(0, 250, SW, 14);
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-    c.fillStyle = T.kc; c.font = F('500', 30); c.fillText(P.kick + (p.kind === 'ex' ? ' · Expenses' : ''), M, 92);
+    c.fillStyle = T.kc; c.font = F('500', 30); c.fillText(P.kick, M, 92);
     c.fillStyle = '#fff'; fit(c, P.title, SW - 2 * M - 560, '600', 84, 52); c.fillText(P.title, M, 188);
     if (im) { c.fillStyle = '#fff'; c.beginPath(); c.arc(SW - M - 69, 125, 69, 0, Math.PI * 2); c.fill(); c.save(); c.beginPath(); c.arc(SW - M - 69, 125, 63, 0, Math.PI * 2); c.clip(); c.drawImage(im, SW - M - 132, 62, 126, 126); c.restore(); }
     c.textAlign = 'right'; c.fillStyle = '#e3e9f2'; c.globalAlpha = .85; c.font = F('400', 28);
     const nm = church(), sp = nm.lastIndexOf(' ', Math.ceil(nm.length / 2) + 4), l1 = nm.length > 18 && sp > 0 ? nm.slice(0, sp) : nm, l2 = l1 === nm ? '' : nm.slice(sp + 1);
     c.fillText(l1, SW - M - 170, l2 ? 118 : 136); if (l2) c.fillText(l2, SW - M - 170, 156); c.globalAlpha = 1;
     const top = 318, W = SW - 2 * M;
-    if (p.kind === 'sum') {
-      const t = P.t, y = tiles(c, top, [['Total income', baht(t.inc), GEN.bg, '#c9d3e6', '#fff'], ['Total expenses', baht(t.exp), '#f2f4f8', '#56647a', '#1e2a40'],
-        [t.net < 0 ? 'Deficit' : 'Surplus', baht(Math.abs(t.net)), t.net < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', t.net < 0 ? '#b3261e' : '#1c7a45']]);
-      const cw = (W - 64) / 2;
-      bars(c, M, y + 84, cw, 'Income', p.inc, GEN.bg, 'No income recorded.');
-      bars(c, M + cw + 64, y + 84, cw, 'Expenses', p.exp, GEN.band, 'No expenses recorded.');
-      const note = 'Missions and Faith Promise are in their own reports'; c.font = F('500', 25); const nw = c.measureText(note).width + 44;
-      c.fillStyle = '#fff1e6'; rr(c, M, SH - 152, nw, 48, 24); c.fill(); c.fillStyle = '#a4501b'; c.textAlign = 'left'; c.fillText(note, M + 22, SH - 119);
-    } else if (p.kind === 'ex') {
-      const rows = p.lines.map(r => [fmt(dOf(r.k), { month: 'short', day: 'numeric' }) + ' · ' + (r.cat || r.desc || 'Expense'), r.cat && r.desc ? r.desc : '', money2(r.amt)]);
-      table(c, M, top, W, rows, p.last ? ['Total expenses', baht(P.t.exp)] : null);
-      if (!p.last) { c.textAlign = 'right'; c.fillStyle = '#8a96a8'; c.font = F('500', 26); c.fillText('Continued on the next page', SW - M, SH - 96); }
-    } else {
-      const F0 = FUND[P.kind], wk = mode === 'week' ? 'week' : 'month';
-      const y = tiles(c, top, [['Given this ' + wk, baht(P.given), F0.bg, F0.tl, '#fff'], ['Given in ' + P.year, baht(P.ytd), '#f2f4f8', '#56647a', '#1e2a40'], ['Monthly average', baht(P.avg), '#f2f4f8', '#56647a', '#1e2a40']]);
-      const lw = (W - 64) * 1.35 / 2.35, rx = M + lw + 64, rw = W - lw - 64, y0 = y + 84;
-      c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 34); c.fillText('Month by month, ' + P.year, M, y0);
-      const ch = P.sentY ? 236 : 290, base = y0 + 40 + ch, gap = 22, bw = (lw - gap * 11) / 12, max = Math.max(...P.months, 1);
-      P.months.forEach((v, m) => {
-        const x = M + m * (bw + gap), h = v ? Math.max(8, (ch - 30) * v / max) : 0;
-        c.fillStyle = m === P.now ? F0.bg : F0.soft; if (h) { rr(c, x + 4, base - h, bw - 8, h, [10, 10, 0, 0]); c.fill(); }
-        c.fillStyle = m === P.now ? '#1e2a40' : '#56647a'; c.font = F(m === P.now ? '600' : '400', 22); c.textAlign = 'center';
-        c.fillText(fmt(new Date(P.year, m, 1), { month: 'short' }), x + bw / 2, base + 32);
+    const sgn = n => (n < 0 ? '−' : '') + baht(Math.abs(n)), ncol = n => n < 0 ? '#b3261e' : n > 0 ? '#1c7a45' : '#56647a';
+    if (p.kind === 'tsum') {
+      const t = P.t;
+      let y = tiles(c, top, [['Total income', baht(t.inc), TOT.bg, TOT.tl, '#fff'], ['Total expenses', baht(t.exp), '#f2f4f8', '#56647a', '#1e2a40'],
+        ['Balance', sgn(t.net), t.net < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', ncol(t.net)]]);
+      y += 76; c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 34); c.fillText('By fund', M, y); y += 30;
+      const cols = [M + W - 830, M + W - 430, M + W - 24], rh = 66;
+      c.font = F('500', 25); c.fillStyle = '#8a96a8'; c.textAlign = 'right'; ['Income', 'Expenses', 'Balance'].forEach((h, i) => c.fillText(h, cols[i], y + 8)); y += 22;
+      p.funds.forEach(([n, ft]) => {
+        c.fillStyle = '#e6e9ef'; c.fillRect(M, y + rh - 2, W, 2);
+        c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('500', 31); c.fillText(n, M + 24, y + 44);
+        c.textAlign = 'right'; c.font = F('400', 31); c.fillText(money2(ft.inc), cols[0], y + 44); c.fillText(money2(ft.exp), cols[1], y + 44);
+        c.fillStyle = ncol(ft.net); c.font = F('500', 31); c.fillText((ft.net < 0 ? '−' : '') + money2(Math.abs(ft.net)), cols[2], y + 44); y += rh;
       });
-      c.fillStyle = '#dde2ea'; c.fillRect(M, base, lw, 2);
-      if (P.sentY) { c.textAlign = 'left'; c.font = F('500', 28); c.fillStyle = '#1e2a40';
-        c.fillText('Sent out in ' + P.year + ': ' + baht(P.sentY) + '      Left: ' + baht(Math.round((P.ytd - P.sentY) * 100) / 100), M, base + 92); }
-      c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 34); c.fillText('This ' + wk, rx, y0);
-      if (!P.per.length) { c.fillStyle = '#8a96a8'; c.font = F('400', 29); c.fillText('Nothing recorded this ' + wk + '.', rx, y0 + 62); }
-      else {
-        const max8 = P.per.length > 6 ? 5 : 6;
-        const rows = P.per.slice(0, max8).map(r => [fmt(dOf(r.k), { month: 'short', day: 'numeric' }) + (r.type === 'expense' ? ' · Sent out' : ''), r.desc || '', (r.type === 'expense' ? '−' : '') + money2(r.amt)]);
-        if (P.per.length > max8) rows.push(['…and ' + (P.per.length - max8) + ' more', '', '']);
-        table(c, rx, y0 + 22, rw, rows, P.sent ? ['Sent out', '−' + money2(P.sent)] : null);
-      }
+      y += 10; c.fillStyle = TOT.bg; rr(c, M, y, W, 70, 16); c.fill(); c.fillStyle = '#fff'; c.font = F('600', 32);
+      c.textAlign = 'left'; c.fillText('All funds', M + 24, y + 46); c.textAlign = 'right';
+      c.fillText(money2(t.inc), cols[0], y + 46); c.fillText(money2(t.exp), cols[1], y + 46); c.fillText((t.net < 0 ? '−' : '') + money2(Math.abs(t.net)), cols[2], y + 46);
+    } else if (p.kind === 'tmon') {
+      let y = top;
+      c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 40); c.fillText('Balance per month, ' + p.year, M, y + 22);
+      c.textAlign = 'right'; c.fillStyle = '#8a96a8'; c.font = F('400', 26); c.fillText('Year to date: Jan 1 – ' + p.upto, M + W, y + 22); y += 44;
+      const n = p.months.length, rh = n > 9 ? 42 : n > 6 ? 50 : 60, fz = n > 9 ? 27 : 30;
+      const cols = [M + W - 1100, M + W - 760, M + W - 400, M + W - 24];
+      c.font = F('500', 24); c.fillStyle = '#8a96a8'; c.textAlign = 'right'; ['Income', 'Expenses', 'Balance', 'Year to date'].forEach((h, i) => c.fillText(h, cols[i], y + 20));
+      c.textAlign = 'left'; c.fillText('Month', M + 24, y + 20); y += 30;
+      p.months.forEach((m, i) => {
+        if (i % 2) { c.fillStyle = TOT.soft; c.fillRect(M, y, W, rh); }
+        const b = y + rh / 2 + fz * .36;
+        c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('500', fz); c.fillText(m.name + (m.part ? ' (to ' + p.upto + ')' : ''), M + 24, b);
+        c.textAlign = 'right'; c.font = F('400', fz); c.fillText(money2(m.inc), cols[0], b); c.fillText(money2(m.exp), cols[1], b);
+        c.fillStyle = ncol(m.net); c.fillText((m.net < 0 ? '−' : '') + money2(Math.abs(m.net)), cols[2], b);
+        c.fillStyle = '#1e2a40'; c.font = F('500', fz); c.fillText((m.run < 0 ? '−' : '') + money2(Math.abs(m.run)), cols[3], b); y += rh;
+      });
+      y += 10; c.fillStyle = TOT.bg; rr(c, M, y, W, 68, 16); c.fill(); c.fillStyle = '#fff'; c.font = F('600', 31);
+      c.textAlign = 'left'; c.fillText('Year to date', M + 24, y + 45); c.textAlign = 'right';
+      c.fillText(money2(p.ytd.inc), cols[0], y + 45); c.fillText(money2(p.ytd.exp), cols[1], y + 45); c.fillText('', cols[2], y + 45);
+      c.font = F('600', 34); c.fillText(sgn(p.ytd.net), cols[3], y + 46);
+    } else if (p.kind === 'sum') {
+      const t = P.t, gen = P.kind === 'gen', main = gen ? GEN : FUND[P.kind];
+      const y = tiles(c, top, [['Total income', baht(t.inc), main.bg, gen ? '#c9d3e6' : main.tl, '#fff'], ['Total expenses', baht(t.exp), '#f2f4f8', '#56647a', '#1e2a40'],
+        [gen ? (t.net < 0 ? 'Deficit' : 'Surplus') : 'Balance', (t.net < 0 ? '−' : '') + baht(Math.abs(t.net)), t.net < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', t.net < 0 ? '#b3261e' : '#1c7a45']]);
+      const cw = (W - 64) / 2;
+      bars(c, M, y + 84, cw, 'Income by category', p.inc, main.bg, 'No income recorded.');
+      bars(c, M + cw + 64, y + 84, cw, 'Expenses by category', p.exp, gen ? GEN.band : main.band, 'No expenses recorded.');
+      const note = gen ? 'Missions and Faith Promise are in their own reports' : 'Only ' + FUND[P.kind].name + ' income and expenses';
+      c.font = F('500', 25); const nw = c.measureText(note).width + 44;
+      c.fillStyle = '#fff1e6'; rr(c, M, SH - 152, nw, 48, 24); c.fill(); c.fillStyle = '#a4501b'; c.textAlign = 'left'; c.fillText(note, M + 22, SH - 119);
+    } else {
+      // breakdown: category headings with subtotals, then each line
+      const inc = p.type === 'income', main = P.kind === 'gen' ? GEN : FUND[P.kind], rh = 64;
+      let y = top;
+      c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 40); c.fillText((inc ? 'Income' : 'Expenses') + ' breakdown' + (p.first ? '' : ' (continued)'), M, y + 22); y += 56;
+      if (!p.items.length) { c.fillStyle = '#8a96a8'; c.font = F('400', 30); c.fillText(inc ? 'No income recorded.' : 'No expenses recorded.', M, y + 40); }
+      p.items.forEach(it => {
+        if (it.head) {
+          c.fillStyle = inc ? (P.kind === 'gen' ? '#e8edf6' : main.soft) : '#fff1e6'; rr(c, M, y + 6, W, rh - 8, 14); c.fill();
+          c.fillStyle = '#1e2a40'; c.font = F('600', 31); c.textAlign = 'left'; c.fillText(clip(c, it.head, W - 420), M + 22, y + 46);
+          c.fillStyle = '#56647a'; c.font = F('400', 25); const hw = c.measureText(clip(c, it.head, W - 420)).width; c.font = F('600', 31); const hw2 = c.measureText(clip(c, it.head, W - 420)).width;
+          c.font = F('400', 25); c.fillText(it.n + (it.n === 1 ? ' entry' : ' entries'), M + 40 + hw2, y + 45);
+          c.textAlign = 'right'; c.fillStyle = '#1e2a40'; c.font = F('600', 31); c.fillText(money2(it.amt), M + W - 22, y + 46);
+        } else {
+          c.fillStyle = '#e6e9ef'; c.fillRect(M + 22, y + rh - 2, W - 44, 2);
+          c.textAlign = 'left'; c.fillStyle = '#56647a'; c.font = F('400', 28); c.fillText(it.date, M + 40, y + 42);
+          c.textAlign = 'right'; c.fillStyle = '#1e2a40'; c.font = F('500', 29); c.fillText(money2(it.amt), M + W - 22, y + 42); const aw = c.measureText(money2(it.amt)).width;
+          c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('400', 29); c.fillText(clip(c, it.desc || '—', W - aw - 260), M + 200, y + 42);
+        }
+        y += rh;
+      });
+      if (p.last) { y += 10; c.fillStyle = inc ? main.bg : (P.kind === 'gen' ? GEN.band : main.band); rr(c, M, y, W, 70, 16); c.fill();
+        c.fillStyle = '#fff'; c.font = F('600', 34); c.textAlign = 'left'; c.fillText(inc ? 'Total income' : 'Total expenses', M + 24, y + 47);
+        c.textAlign = 'right'; c.fillText(baht(p.total), M + W - 24, y + 47); }
+      else { c.textAlign = 'right'; c.fillStyle = '#8a96a8'; c.font = F('500', 26); c.fillText('Continued on the next page', SW - M, SH - 96); }
     }
     c.textAlign = 'left'; c.fillStyle = '#8a96a8'; c.font = F('400', 24); c.fillText(church() + ' · Thai Baht', M, SH - 40);
     c.textAlign = 'right'; c.fillText((of > 1 ? 'Page ' + n + ' of ' + of + ' · ' : '') + 'Made ' + fmt(new Date(), { month: 'short', day: 'numeric', year: 'numeric' }), SW - M, SH - 40);
@@ -309,12 +371,13 @@
   let tok = 0;
   function preview() {
     const t = ++tok; $('fnRLabel').textContent = label(false); $('fnRTitle').textContent = 'Finance report';
-    const k = $('fnRKind').querySelectorAll('button'); k[0].textContent = mode === 'week' ? 'One week' : 'One month';
+    const k = $('fnRKind').querySelectorAll('button'); k[0].textContent = 'General';
     k.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === rkind)));
-    $('fnRSub').textContent = rkind === 'gen' ? 'Leaves out Missions and Faith Promise. The PDF, JPG and PowerPoint look exactly like this.' : 'Given this ' + (mode === 'week' ? 'week' : 'month') + ', the year so far and month by month.';
+    $('fnRSub').textContent = (rkind === 'tot' ? 'Every fund together: the balance by fund, then each month and the year to date.' :
+      (rkind === 'gen' ? 'Leaves out Missions and Faith Promise. ' : 'Only ' + FUND[rkind].name + '. ') + 'A summary, then every income and expense by category, with totals.') + ' The PDF, JPG and PowerPoint look exactly like this.';
     slides().then(cvs => { if (t !== tok) return; cvs.forEach((cv, i) => { cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Slide ' + (i + 1)); }); $('fnSlides').replaceChildren(...cvs); });
   }
-  const fileName = () => ((settings.name || 'BHBC') + ' ' + (rkind === 'gen' ? 'finance' : FUND[rkind].name) + ' ' + (mode === 'week' ? 'week of ' + isoOf(range()[0]) : fmt(range()[0], { month: 'long', year: 'numeric' }))).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+  const fileName = () => ((settings.name || 'BHBC') + ' ' + (rkind === 'gen' ? 'finance' : rkind === 'tot' ? 'finance total' : FUND[rkind].name) + ' ' + (mode === 'week' ? 'week of ' + isoOf(range()[0]) : fmt(range()[0], { month: 'long', year: 'numeric' }))).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
   const jpgOf = cv => new Promise(res => cv.toBlob(res, 'image/jpeg', .92));
   async function pdf() {
     const cvs = await slides(); await loadPdf(); const { jsPDF } = window.jspdf;
