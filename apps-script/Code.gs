@@ -53,7 +53,7 @@ var EDIT = { full: null, super: null, wt: WT.concat(['speaker']), ss: ['kids', '
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
-  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories',
+  T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
@@ -956,6 +956,30 @@ function finCatSheet_() {
   }
   return sh;
 }
+// "Finance Opening Balance": the money each fund had on one date, before any entry. Balances after it come from the entries.
+var FIN_FUNDS = [['gen', 'General'], ['mis', 'Missions'], ['fp', 'Faith Promise']];
+function finOpenSheet_(make) {
+  var ss = ss_(), sh = ss.getSheetByName(T_FINOPEN);
+  if (!sh && make) {
+    sh = ss.insertSheet(T_FINOPEN);
+    sh.getRange(1, 1, 1, 3).setValues([['Fund', 'Opening balance (THB)', 'As of']]); header_(sh, 3);
+    sh.getRange('B2:B').setNumberFormat('#,##0.00'); sh.getRange('C2:C').setNumberFormat('mmm d, yyyy');
+    sh.setColumnWidth(1, 160); sh.setColumnWidth(2, 190); sh.setColumnWidth(3, 140);
+  }
+  return sh;
+}
+function finOpenRead_() {
+  var sh = finOpenSheet_(false); if (!sh || lastRow_(sh) < 2) return null;
+  var o = { k: '', gen: 0, mis: 0, fp: 0 }, any = false;
+  vals_(sh, 2, 1, lastRow_(sh) - 1, 3).forEach(function (r) {
+    var n = String(r[0]).trim().toLowerCase(), f = /^gen/.test(n) ? 'gen' : /^miss/.test(n) ? 'mis' : /^faith/.test(n) ? 'fp' : '';
+    if (!f) return;
+    o[f] = Math.round((Number(String(r[1]).replace(/[^0-9.\-]/g, '')) || 0) * 100) / 100; any = true;
+    var d = r[2]; if (!(d instanceof Date) && String(d).trim()) d = new Date(d);
+    if (d instanceof Date && !isNaN(d) && !o.k) o.k = key_(d);
+  });
+  return any && o.k ? o : null;
+}
 function finCols_(sh) {
   var m = heads_(sh);
   return { w: m._w, date: col_(m, ['date']), type: col_(m, ['type']), cat: col_(m, ['category']), desc: col_(m, ['description']),
@@ -1007,9 +1031,9 @@ function finRead_() {
     if (String(r[0]).trim()) cats.income.push(String(r[0]).trim());
     if (String(r[1]).trim()) cats.expense.push(String(r[1]).trim());
   });
-  return { rows: rows, cats: cats };
+  return { rows: rows, cats: cats, open: finOpenRead_() };
 }
-// op: { t:'fin', put: [{ id, k, type, cat, desc, amt }], del: [id], cats: { income: [], expense: [] } }
+// op: { t:'fin', put: [{ id, k, type, cat, desc, amt }], del: [id], cats: { income: [], expense: [] }, open: { k, gen, mis, fp } }
 function writeFin_(me, op) {
   var sh = finSheet_(), c = finFileCols_(sh), cur = finRead_(), log = [], byId = {}, money = function (n) { return '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
   cur.rows.forEach(function (r) { byId[r.id] = r; });
@@ -1045,6 +1069,13 @@ function writeFin_(me, op) {
     });
     if (last >= 2) sh.getRange(2, 1, last - 1, c.w).clearContent();
     if (rows.length) sh.getRange(2, 1, rows.length, c.w).setValues(rows);
+  }
+  if (op.open && /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(op.open.k || ''))) {
+    var os = finOpenSheet_(true), lastO = os.getLastRow(), d0 = dateOf_(op.open.k);
+    var ov = FIN_FUNDS.map(function (f) { return [f[1], Math.round((Number(op.open[f[0]]) || 0) * 100) / 100, d0]; });
+    if (lastO >= 2) os.getRange(2, 1, lastO - 1, 3).clearContent();
+    os.getRange(2, 1, ov.length, 3).setValues(ov);
+    log.push('Finance: opening balance set for ' + Utilities.formatDate(d0, tz_(), 'MMM d, yyyy') + ' (' + ov.map(function (r) { return r[0] + ' ' + money(r[1]); }).join(', ') + ')');
   }
   if (op.cats) {
     var cs = finCatSheet_(), inc = (op.cats.income || []).map(String).filter(String), exp = (op.cats.expense || []).map(String).filter(String);

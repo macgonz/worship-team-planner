@@ -329,6 +329,7 @@
     <button class="dark" id="fnAddEx">+ Expense</button>
     <button id="fnReport">Report</button>
     <button id="fnCats">Categories</button>
+    <button id="fnOpen">Opening balance</button>
   </div>
   <div id="fnList"></div>
 </section>
@@ -514,6 +515,22 @@
       <label>Expenses<textarea id="fnCatEx" rows="8"></textarea></label>
     </div>
     <div class="sfoot"><button id="fnCatCancel">Cancel</button><button class="dark" id="fnCatSave">Save</button></div>
+  </div>
+</div>
+<div class="modal bs" id="fnOpModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fnOpTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="fnOpTitle">Opening balance</h2>
+    <p class="sub">The money each fund had on this date. Balances after it are worked out from your income and expenses. Put a minus sign (-) in front for a fund that is below zero.</p>
+    <div class="fnform">
+      <label>As of<input id="fnOpDate" type="date"></label>
+      <label>General<input id="fnOpGen" placeholder="0.00" autocomplete="off"></label>
+      <label>Missions<input id="fnOpMis" placeholder="0.00" autocomplete="off"></label>
+      <label>Faith Promise<input id="fnOpFp" placeholder="0.00" autocomplete="off"></label>
+    </div>
+    <p class="sub fnopnow" id="fnOpNow" aria-live="polite"></p>
+    <p class="fieldmsg" id="fnOpMsg" aria-live="polite"></p>
+    <div class="sfoot"><button id="fnOpCancel">Cancel</button><button class="dark" id="fnOpSave">Save</button></div>
   </div>
 </div>
 <div class="modal week" id="fnRModal" hidden>
