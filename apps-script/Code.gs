@@ -18,7 +18,9 @@ var SHEET_ID = '17N2hulnu-mWfvqjB-poVqqaiLfTbnRDj8HCWGgygiIg';
 function ss_() { return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID); }
 // A pop-up when run from the sheet; otherwise the message goes to the Execution log.
 function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
-var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance', surveys: 'Survey Uploads' };
+var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance' };
+// The Drive folder for survey uploads: one folder per survey inside it, and Pictures for pictures put in surveys.
+var SURVEY_FOLDER_ID = '104irHuVcleUSaUURGnVsv-bK9yBuOf71';
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -929,7 +931,7 @@ function writeFin_(me, op) {
 
 // "Survey Setup": one row per survey (its questions and settings are stored as text the app reads).
 // "Surveys": the answers, one row per answer. People with Survey in Extra tabs (and the Super User) make surveys.
-// Files people upload go to "Survey Uploads" in the app's Drive folder, one folder per survey.
+// Files people upload go to the survey uploads folder (SURVEY_FOLDER_ID), one folder per survey.
 var SURV_DEF_HEAD = ['Survey', 'Description', 'Status', 'Anonymous', 'Closes on', 'Made by', 'Made on', 'Questions (for the app)', 'ID'];
 var SURV_HEAD = ['Survey', 'Answered on', 'Name', 'Question', 'Answer', 'Survey ID', 'Response ID', 'Key'];
 // question types, like Google Forms (rating = the old 1 to 5 question)
@@ -1104,9 +1106,9 @@ function writeSurvey_(me, op) {
   }
   return [];
 }
-// a survey's own folder inside "Survey Uploads"
+// a survey's own folder inside the survey uploads folder
 function survFolder_(s) {
-  var up = subfolder_('surveys'), name = (s.title.replace(/[\\/:*?"<>|]+/g, '-') || 'Survey') + ' (' + s.id.slice(0, 6) + ')';
+  var up = DriveApp.getFolderById(SURVEY_FOLDER_ID), name = (s.title.replace(/[\\/:*?"<>|]+/g, '-') || 'Survey') + ' (' + s.id.slice(0, 6) + ')';
   var it = up.getFoldersByName(name);
   return it.hasNext() ? it.next() : up.createFolder(name);
 }
@@ -1132,7 +1134,7 @@ function survImg_(me, req) {
   var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 60);
   if (!/^image\//.test(mime) || !bytes.length) return { ok: false, error: 'Choose a picture.' };
   if (bytes.length > 5 * 1024 * 1024) return { ok: false, error: 'Pictures can be up to 5 MB.' };
-  var up = subfolder_('surveys'), it = up.getFoldersByName('Pictures'), dir = it.hasNext() ? it.next() : up.createFolder('Pictures');
+  var up = DriveApp.getFolderById(SURVEY_FOLDER_ID), it = up.getFoldersByName('Pictures'), dir = it.hasNext() ? it.next() : up.createFolder('Pictures');
   var f = dir.createFile(Utilities.newBlob(bytes, mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'picture'));
   try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
   catch (e) { return { ok: false, error: 'Drive would not share the picture. Paste a link to the picture instead.' }; }

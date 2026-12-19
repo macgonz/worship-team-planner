@@ -530,7 +530,7 @@
       return `<label class="chip ck"><input type="checkbox" data-q="kindsOn"${q.kinds.length ? ' checked' : ''}> Only allow some kinds of files</label>` +
         (q.kinds.length ? '<div class="svkinds">' + KINDS.map(([k, l]) => `<label class="chip ck"><input type="checkbox" data-kind="${k}"${q.kinds.includes(k) ? ' checked' : ''}> ${l}</label>`).join('') + '</div>' : '') +
         `<div class="svsr"><span>Most files</span><select data-f="maxn" data-num="1" aria-label="Most files">${[1, 5, 10].map(n => `<option${n === q.maxn ? ' selected' : ''}>${n}</option>`).join('')}</select><span>· 10 MB each</span></div>` +
-        '<p class="hint">Files are saved in Drive, in Survey Uploads, in a folder for this survey.</p>';
+        '<p class="hint">Files are saved in the church’s survey uploads folder in Drive, in a folder for this survey.</p>';
     }
     const ph = { text: 'Short answer', long: 'Long answer', date: 'Month, day, year', time: 'Time', yesno: 'Yes · No' }[t];
     return ph ? `<p class="svph">${ph}</p>` : '';
