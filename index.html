@@ -133,7 +133,7 @@
     <button id="segDays" aria-pressed="true">Sundays</button><button id="segWho" aria-pressed="false" data-need="admin">Who serves</button>
   </div>
   <div class="acts">
-    <button class="dark" id="msum">Share month</button>
+    <button class="dark" id="msum">Preview &amp; save</button>
     <details class="menu" id="smenu" data-need="full"><summary>More</summary>
       <div class="list">
         <button id="rebuildMonth">Rebuild month<small>Fills this month again. Changes you made by hand stay.</small></button>
@@ -262,6 +262,21 @@
   </div>
   <p class="note" data-need="local" data-w>Your team and schedule are saved in this browser. Use Save to Drive on the Sunday tab to keep a copy and open it on another device.</p>
   <p class="note" data-need="online" id="teamNote">The team comes from the Team tab of the spreadsheet. Changes here are saved there too.</p>
+</section>
+
+<section id="p-ssum" class="view" hidden>
+  <div class="shead">
+    <button class="arr" id="ssPrev" aria-label="Previous">‹</button>
+    <div class="hd"><h2 id="ssHead"></h2><small id="ssSub"></small></div>
+    <button class="arr" id="ssNext" aria-label="Next">›</button>
+  </div>
+  <div class="seg ssseg" role="group" aria-label="Show"><button id="ssW" aria-pressed="true">Week</button><button id="ssMo" aria-pressed="false">Month</button></div>
+  <p class="hstat" id="ssStat" role="status"></p>
+  <div class="acts">
+    <button class="dark" id="ssPv">Preview &amp; save</button>
+    <button id="ssShare">Share summary</button>
+  </div>
+  <div id="ssBody"></div>
 </section>
 
 <section id="p-prayer" class="view" hidden>

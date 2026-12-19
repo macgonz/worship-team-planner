@@ -1352,3 +1352,23 @@ a.mnf:hover{border-color:var(--acc)}
 .pmh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .pmvl{display:block;margin:14px 0 4px;font-weight:500}
 .pmvl input{display:block;width:100%;margin-top:6px}
+
+/* Sunday Summary */
+.ssseg{margin:12px auto 0}
+#ssBody .card{padding:12px 16px;margin-top:12px}
+.sswk{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:15px}
+.sswk dt{color:var(--mute);padding:7px 12px 7px 0;border-top:1px solid var(--line)}
+.sswk dd{margin:0;padding:7px 0;border-top:1px solid var(--line);text-align:right;font-weight:500}
+.sswk .g{grid-column:1/-1;border-top:0;padding:14px 0 2px;font-weight:600;color:var(--ink)}
+.sswk .g:first-child{padding-top:2px}
+.sswk dd.o,.ssg td.o{color:var(--warn)}
+.ssgw{padding:8px 10px!important;overflow-x:auto}
+.ssg{width:100%;border-collapse:collapse;font-size:13.5px;margin:0;table-layout:fixed}
+.ssg th,.ssg td{padding:6px 3px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ssg thead th{font-weight:500;color:var(--mute);font-size:12.5px}
+.ssg thead th:first-child,.ssg tbody th[scope=row]{width:82px}
+.ssg tbody th[scope=row]{color:var(--mute);font-weight:400}
+.ssg td{border-top:1px solid var(--line)}.ssg tbody th[scope=row]{border-top:1px solid var(--line)}
+.ssg tr.g th{padding-top:12px;font-weight:600;color:var(--ink)}
+.ssg td.i{font-style:italic}
+.ssg.c5{font-size:12px}.ssg.c5 thead th:first-child,.ssg.c5 tbody th[scope=row]{width:72px}

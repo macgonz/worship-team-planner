@@ -414,6 +414,7 @@ $('gen').onclick=()=>{const sn=JSON.stringify({sched,pins,outs,year});const y=+$
  toastAction('Built all '+DATES.length+' Sundays of '+year+'.'+(keep?' Changes you made by hand stayed.':''),'Undo',()=>{const o=JSON.parse(sn);year=o.year;DATES=sundays(year);restore(sn);save();all();toast('Undone.')},8000)};
 
 // month summary and week preview (modals)
+function monthTextOf(m){const s=month;month=m;const t=monthText();month=s;return t}
 function monthText(){const L=[fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up',''];
  inMonth().forEach(([d])=>{const day=ensure(key(d));L.push(fmt(d,{weekday:'short',month:'short',day:'numeric'}));WR.forEach(r=>L.push(r.name+': '+(day[r.id].filter(Boolean).join(', ')||'open')));L.push('')});return L.join('\n')}
 function inMonth(){return DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month)}
@@ -427,7 +428,7 @@ function openSum(){const ms=inMonth(),T=tallies(),who={},flags=[];
  const fl=[...new Set(flags)];$('pflag').innerHTML=fl.length?'<ul class="flag">'+fl.map(f=>`<li>${esc(f)}</li>`).join('')+'</ul>':'<p class="ok2">All set. Every slot filled, no conflicts.</p>';
  $('paway').innerHTML=rules.length?'<div class="chips">'+rules.map(g=>`<span>${esc(ruleText(g))}</span>`).join('')+'</div>':'<p class="sub">None.</p>';
  openModal('modal','pclose')}
-$('msum').onclick=openSum;$('pclose').onclick=()=>closeModal('modal');
+$('msum').onclick=()=>openPv('wm',month);$('pclose').onclick=()=>closeModal('modal');
 $('pcopy').onclick=async()=>{toast(await copyText(monthText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 $('ppdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.pdf',await schedulePdf([month],true));toast('PDF downloaded.')});
 $('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(safeName(fmt(new Date(year,month,1),{month:'long',year:'numeric'})+' worship line-up')+'.xlsx',await makeWorkbook(sheetTabs([month])));toast('File downloaded.')});
@@ -437,89 +438,110 @@ const PV_W=540,PV_S=2,SERIF='"Cormorant Garamond", Georgia, serif',SANS='Outfit,
 const VERSE={w:['Serve the LORD with gladness: come before his presence with singing.','Psalm 100:2'],
  t:['Train up a child in the way he should go: and when he is old, he will not depart from it.','Proverbs 22:6'],
  u:['I had rather be a doorkeeper in the house of my God.','Psalm 84:10'],
- s:['Preach the word; be instant in season, out of season.','2 Timothy 4:2']};
+ s:['Preach the word; be instant in season, out of season.','2 Timothy 4:2'],
+ sw:['Whatsoever ye do, do it heartily, as to the Lord.','Colossians 3:23']};
+VERSE.sm=VERSE.sw;VERSE.wm=VERSE.w;
 const pvLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal':r.n>1?r.name:r.tag;
 let logoImg=null;
 function loadLogo(){return logoImg||(logoImg=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='img/logo-mark.png'}))}
 // what goes on the picture
+// the groups of a Sunday as they go on a picture: one row per place
+const ALLG=[['Worship Speaker',SR],['Worship Team',WR],['Teaching',TR],['Ushers',UR]],WG=[['Worship Speaker',SR],['Worship Team',WR]];
+const slotLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal leader':r.id==='kids'?'Kids teacher':r.id==='juniors'?'Juniors teacher':r.one;
+const shortLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal':r.tag;
+const isInv=p=>!!p&&!team.speaker.includes(p);
+const daySpec=(i,G)=>{const d=DATES[i],day=ensure(key(d));
+ return {d,groups:G.map(([name,rs])=>({name,rows:rs.flatMap(r=>day[r.id].map(p=>({hero:r.id==='speaker',label:r.id==='speaker'?(isInv(p)?'Invited speaker':'Speaker'):shortLabel(r),p:p||''})))}))}};
+const moSub=(m,n)=>fmt(new Date(year,m,1),{month:'long',year:'numeric'})+' · '+plural(n,'Sunday');
 function pvSpec(kind,m){
- if(kind==='w'){const d=DATES[cur],day=ensure(key(d));
-  return {kind,title:'Sunday line-up',sub:fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime(),
-   rows:GROUPS[0].ids.map(id=>({label:pvLabel(RO(id)),names:day[id].map(p=>p||'')}))}}
- const D=DUTIES[kind],rs=D.rs;
- return {kind,title:D.title,sub:fmt(new Date(year,m,1),{month:'long',year:'numeric'}),
-  cols:rs.every(r=>r.n===1)?rs.map(r=>r.tag):null,
-  days:tIdx(m).map(i=>{const day=ensure(key(DATES[i]));return {d:DATES[i],cells:rs.flatMap(r=>day[r.id].map(p=>p||''))}})}}
+ if(kind==='w')return {kind,title:'Sunday line-up',sub:fmt(DATES[cur],{weekday:'long',month:'long',day:'numeric'})+' · '+serviceTime(),days:[daySpec(cur,WG)]};
+ if(kind==='sw')return {kind,title:'Sunday Summary',sub:fmt(DATES[m],{weekday:'long',month:'long',day:'numeric'})+' · '+serviceTime(),days:[daySpec(m,ALLG)]};
+ const ix=tIdx(m);
+ if(kind==='wm')return {kind,title:'Worship Team',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,WG))};
+ if(kind==='sm')return {kind,title:'Sunday Summary',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,ALLG))};
+ const D=DUTIES[kind];return {kind,title:D.k==='s'?'Worship Speaker':D.k==='t'?'Teaching':'Ushers',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,[[D.team,D.rs]]))}}
+// modern worship style: deep navy, a warm glow from the lighthouse corner, clean type, rounded cards.
+// One Sunday is a 4:5 portrait; a month is a row of Sunday cards.
 async function drawCard(sp){
- try{await Promise.all(['700 50px "Cormorant Garamond"','600 27px "Cormorant Garamond"','italic 600 21px "Cormorant Garamond"','600 12px Outfit','400 17px Outfit'].map(f=>document.fonts.load(f)))}catch(e){}
- const logo=await loadLogo(),[verse,ref]=VERSE[sp.kind];
- const cv=document.createElement('canvas');cv.width=PV_W*PV_S;cv.height=4000*PV_S;const c=cv.getContext('2d');c.scale(PV_S,PV_S);
- const ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'},M=30;
- const wrap=(t,maxW)=>{const out=[];let line='';t.split(' ').forEach(w=>{const tr=line?line+' '+w:w;if(line&&c.measureText(tr).width>maxW){out.push(line);line=w}else line=tr});if(line)out.push(line);return out};
- const fitSize=(t,font,size,min,maxW)=>{for(let z=size;z>min;z-=.5){c.font=font(z);if(c.measureText(t).width<=maxW)return z}c.font=font(min);return min};
- // header: measure first, then paint
- c.font='700 50px '+SERIF;const tl=wrap(sp.title,PV_W-M-150),HH=30+14+10+tl.length*51+8+22+30;
- const g=c.createLinearGradient(0,0,0,HH);g.addColorStop(0,'#152447');g.addColorStop(.62,'#1e3257');g.addColorStop(1,'#7a4a52');c.fillStyle=g;c.fillRect(0,0,PV_W,HH);
- const LX=PV_W-26-48,LY=HH/2;
- c.save();c.beginPath();c.rect(0,0,PV_W,HH);c.clip();c.fillStyle='rgba(248,179,128,.10)';
- for(let i=0;i<9;i++){const a=Math.PI*(1+(i+.5)/9),a2=a+Math.PI/9*.45;c.beginPath();c.moveTo(LX,LY);c.lineTo(LX+700*Math.cos(a),LY+700*Math.sin(a));c.lineTo(LX+700*Math.cos(a2),LY+700*Math.sin(a2));c.closePath();c.fill()}
- const gl=c.createRadialGradient(LX,LY,40,LX,LY,95);gl.addColorStop(0,'rgba(248,179,128,.45)');gl.addColorStop(1,'rgba(248,179,128,0)');c.fillStyle=gl;c.fillRect(LX-100,LY-100,200,200);c.restore();
- c.fillStyle='rgba(248,154,84,.5)';c.beginPath();c.arc(LX,LY,53,0,Math.PI*2);c.fill();
- c.fillStyle='#fff';c.beginPath();c.arc(LX,LY,48,0,Math.PI*2);c.fill();if(logo)c.drawImage(logo,LX-45,LY-45,90,90);
- c.textBaseline='alphabetic';c.textAlign='left';
- const kick=(settings.name||'Beacon of Hope Baptist Church').toUpperCase();ls(2);c.fillStyle='#f8b380';fitSize(kick,z=>'600 '+z+'px '+SANS,12,9,PV_W-M-150);c.fillText(kick,M,30+12);ls(0);
- let y=30+14+10;c.fillStyle='#fff';c.font='700 50px '+SERIF;tl.forEach(l=>{y+=51;c.fillText(l,M,y-10)});
- c.fillStyle='#e8ddd3';fitSize(sp.sub,z=>'400 '+z+'px '+SANS,18,13,PV_W-M-150);c.fillText(sp.sub,M,y+8+16);
- const band=c.createLinearGradient(0,0,PV_W,0);band.addColorStop(0,'#f89a54');band.addColorStop(.5,'#f8c37a');band.addColorStop(1,'#f89a54');c.fillStyle=band;c.fillRect(0,HH-6,PV_W,6);
- // body
- y=HH+10;const BW=PV_W-2*M,line=yy=>{c.fillStyle='#eef0f4';c.fillRect(M,yy,BW,1.5)};
- const nameStyle=p=>{c.fillStyle=p?'#152447':'#c0392b'};
- if(sp.rows){sp.rows.forEach((r,ri)=>{c.font='400 17px '+SANS;const lw=c.measureText(r.label).width,maxW=BW-lw-24;
-   const parts=r.names.map(p=>p||'Open'),font=z=>'700 '+z+'px '+SERIF;let z=fitSize(parts.join(', '),font,27,22,maxW),lines=[parts];
-   if(c.measureText(parts.join(', ')).width>maxW){c.font=font(z=24);lines=[];let cu=[];parts.forEach(p=>{const t=[...cu,p].join(', ');if(cu.length&&c.measureText(t).width>maxW){lines.push(cu);cu=[p]}else cu.push(p)});if(cu.length)lines.push(cu)}
-   const lh=z*1.15,h=Math.max(lines.length*lh,30)+26,top=y;
-   c.fillStyle='#6a7489';c.font='400 17px '+SANS;c.fillText(r.label,M,top+13+lh*.8);
-   lines.forEach((ln,li)=>{c.font=font(z);let xx=PV_W-M;c.textAlign='left';
-    const segs=ln.map((p,pi)=>p+(pi<ln.length-1||li<lines.length-1?',':''));const widths=segs.map(s=>c.measureText(s+' ').width);xx-=widths.reduce((a,b)=>a+b,0)-c.measureText(' ').width;
-    segs.forEach((s,si)=>{const open=ln[si]==='Open'&&!r.names.includes('Open');c.font=open?'italic 600 '+z+'px '+SERIF:font(z);nameStyle(!open);c.fillText(s,xx,top+13+lh*(li+.8));c.font=font(z);xx+=widths[si]})});
-   y=top+h;if(ri<sp.rows.length-1)line(y)})}
- else{const BX=M+70+14,n=sp.days.length?sp.days[0].cells.length:1,colW=(PV_W-M-BX-14*(n-1))/n,colX=j=>BX+j*(colW+14);
-  if(sp.cols){y+=4;ls(1.6);c.font='600 13px '+SANS;c.fillStyle='#d0661c';sp.cols.forEach((t,j)=>c.fillText(t.toUpperCase(),colX(j),y+16));ls(0);
-   y+=26;c.fillStyle='rgba(248,154,84,.55)';c.fillRect(M,y,BW,1.5);y+=2}
-  sp.days.forEach((dy,di)=>{const top=y,h=86,cy=top+h/2;
-   c.fillStyle='#fff3ea';c.beginPath();c.arc(M+31,cy,30,0,Math.PI*2);c.fill();c.strokeStyle='#f8b380';c.lineWidth=2;c.stroke();
-   c.textAlign='center';c.fillStyle='#152447';c.font='700 26px '+SERIF;c.fillText(String(dy.d.getDate()),M+31,cy);
-   ls(1.4);c.fillStyle='#d0661c';c.font='600 11px '+SANS;c.fillText(fmt(dy.d,{month:'short'}).toUpperCase(),M+31+.7,cy+20);ls(0);c.textAlign='left';
-   dy.cells.forEach((p,j)=>{const t=p||'Open',font=z=>(p?'700 ':'italic 600 ')+z+'px '+SERIF;fitSize(t,font,29,18,colW);nameStyle(!!p);c.fillText(t,colX(j),cy+10)});
-   y=top+h;if(di<sp.days.length-1)line(y)})}
- y+=14;
+ try{await Promise.all(['600 40px Outfit','500 14px Outfit','400 14px Outfit','italic 600 18px "Cormorant Garamond"'].map(f=>document.fonts.load(f)))}catch(e){}
+ const logo=await loadLogo(),[verse,ref]=VERSE[sp.kind]||VERSE.sw,MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+ const one=sp.days.length<=1,n=Math.max(1,sp.days.length),M=one?32:40,CW=240,GAP=14,W=one?PV_W:2*M+n*CW+(n-1)*GAP;
+ const cv=document.createElement('canvas');cv.width=W*PV_S;cv.height=3000*PV_S;const c=cv.getContext('2d');c.scale(PV_S,PV_S);
+ const ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'};
+ const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
+ const fit=(t,font,size,min,maxW)=>{for(let z=size;z>min;z-=.5){c.font=font(z);if(c.measureText(t).width<=maxW)return z}c.font=font(min);return min};
+ const card=(x,y,w,h)=>{rr(x,y,w,h,18);c.fillStyle='rgba(255,255,255,.055)';c.fill();c.strokeStyle='rgba(255,255,255,.09)';c.lineWidth=1;c.stroke()};
+ const warm=(x,y,w,h,r)=>{rr(x,y,w,h,r);const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#f8b380');g.addColorStop(1,'#e8693a');c.fillStyle=g;c.fill()};
+ const name=(t,x,y,size,maxW,col)=>{const font=z=>(t?'600 ':'italic 500 ')+z+'px '+SANS;fit(t||'Open',font,size,size*.6,maxW);c.fillStyle=t?(col||'#fff'):'#ff8f7a';c.fillText(t||'Open',x,y)};
+ const dot=(x,y)=>{c.fillStyle='#f89a54';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()};
+ const later=[];let y=M+18;
+ const kick=settings.name||'Beacon of Hope Baptist Church',big=one?46:56;
+ later.push(()=>{ls(1.2);c.fillStyle='#f8b380';fit(kick,z=>'500 '+z+'px '+SANS,13,10,W-2*M-60);c.fillText(kick,M,M+18);ls(0)});
+ y+=big+14;const ty=y;later.push(()=>{ls(-1);c.fillStyle='#fff';fit(sp.title,z=>'600 '+z+'px '+SANS,big,28,W-2*M);c.fillText(sp.title,M-2,ty);ls(0)});
+ y+=18;const cy=y;later.push(()=>{c.font='500 14px '+SANS;const w=c.measureText(sp.sub).width+28;rr(M,cy,w,32,16);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=1.2;c.stroke();c.fillStyle='#e9e4de';c.fillText(sp.sub,M+14,cy+21)});
+ y+=32+26;
+ if(one&&sp.days[0]){const BW=W-2*M,gs=sp.days[0].groups;
+  // the speaker first, in a warm card
+  gs.forEach(g=>g.rows.filter(r=>r.hero).forEach(r=>{const hy=y;later.push(()=>{warm(M,hy,BW,100,20);c.fillStyle='rgba(11,20,38,.7)';c.font='500 13px '+SANS;ls(1);c.fillText(r.label==='Speaker'?'Worship Speaker':r.label,M+22,hy+32);ls(0);name(r.p,M+22,hy+76,36,BW-44,'#0b1426')});y+=116}));
+  const rest=gs.map(g=>({name:g.name,rows:g.rows.filter(r=>!r.hero)})).filter(g=>g.rows.length);
+  const big2=rest.filter(g=>g.rows.length>4),small=rest.filter(g=>g.rows.length<=4);
+  const full=g=>{const cols=2,th=52+Math.ceil(g.rows.length/cols)*52+8,wy=y;later.push(()=>{card(M,wy,BW,th);dot(M+26,wy+30);c.fillStyle='#fff';c.font='600 17px '+SANS;c.fillText(g.name,M+38,wy+36);
+   const cw=(BW-44)/cols;g.rows.forEach((r,i)=>{const x=M+22+(i%cols)*cw,yy=wy+56+Math.floor(i/cols)*52;c.fillStyle='#93a0b8';c.font='400 12.5px '+SANS;c.fillText(r.label,x,yy+12);name(r.p,x,yy+36,19,cw-16)})});y+=th+16};
+  big2.forEach(full);
+  for(let i=0;i<small.length;i+=2){const pair=small.slice(i,i+2);if(pair.length===1){full(pair[0]);continue}
+   const hw=(BW-16)/2,sy=y,sh=52+Math.max(...pair.map(g=>g.rows.length))*52+4;
+   later.push(()=>pair.forEach((g,j)=>{const x=M+j*(hw+16);card(x,sy,hw,sh);dot(x+26,sy+30);c.fillStyle='#fff';c.font='600 17px '+SANS;c.fillText(g.name,x+38,sy+36);
+    g.rows.forEach((r,k)=>{const yy=sy+56+k*52;c.fillStyle='#93a0b8';c.font='400 12.5px '+SANS;c.fillText(r.label,x+22,yy+12);name(r.p,x+22,yy+36,19,hw-44)})}));y+=sh+16}
+  y+=12}
+ else if(!one){const gs0=sp.days[0].groups,hero=gs0.some(g=>g.rows.some(r=>r.hero)),rest0=gs0.map(g=>g.rows.filter(r=>!r.hero).length).filter(x=>x),heads=rest0.length>1;
+  let ch=78+(hero?74:0);rest0.forEach((k,gi)=>{ch+=(heads?(gi?38:30)+12:(gi?20:0))+k*27});ch+=24;const top=y;
+  sp.days.forEach((dy,j)=>{const x=M+j*(CW+GAP);later.push(()=>{card(x,top,CW,ch);
+   const dn=String(dy.d.getDate());c.fillStyle='#fff';c.font='600 40px '+SANS;ls(-1);c.fillText(dn,x+18,top+56);ls(0);const nw=c.measureText(dn).width;
+   c.fillStyle='#f8b380';c.font='500 13px '+SANS;ls(1.4);c.fillText(MON[dy.d.getMonth()],x+18+nw+12,top+54);ls(0);
+   let yy=top+78;
+   dy.groups.forEach(g=>g.rows.filter(r=>r.hero).forEach(r=>{warm(x+12,yy,CW-24,58,14);c.fillStyle='rgba(11,20,38,.7)';c.font='500 11px '+SANS;ls(.8);c.fillText(r.label,x+24,yy+21);ls(0);name(r.p,x+24,yy+45,18,CW-48,'#0b1426');yy+=74}));
+   dy.groups.map(g=>({name:g.name,rows:g.rows.filter(r=>!r.hero)})).filter(g=>g.rows.length).forEach((g,gi)=>{
+    if(heads){yy+=gi?38:30;c.fillStyle='#f8b380';c.font='500 11.5px '+SANS;ls(.8);c.fillText(g.name,x+18,yy);ls(0);yy+=8;c.fillStyle='rgba(255,255,255,.1)';c.fillRect(x+18,yy,CW-36,1);yy+=4}else yy+=gi?20:0;
+    g.rows.forEach(r=>{yy+=27;c.fillStyle='#93a0b8';c.font='400 12px '+SANS;c.textAlign='left';c.fillText(r.label,x+18,yy);c.textAlign='right';name(r.p,x+CW-18,yy,15,CW-36-74);c.textAlign='left'})})})});
+  y=top+ch+30}
  // the verse
- c.font='italic 600 21px '+SERIF;const vl=wrap('“'+verse+'”',PV_W-2*M-44),VH=20+vl.length*26+8+16+20;
- c.fillStyle='#152447';c.fillRect(0,y,PV_W,VH);
- c.save();c.translate(M,y+VH/2-15);c.scale(30/24,30/24);c.strokeStyle='#f8b380';c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(12,2);c.lineTo(12,22);c.moveTo(5,8);c.lineTo(19,8);c.stroke();c.restore();
- c.fillStyle='#e8ddd3';c.font='italic 600 21px '+SERIF;vl.forEach((l,i)=>c.fillText(l,M+44,y+20+20+i*26));
- ls(1.4);c.fillStyle='#f8b380';c.font='500 13px '+SANS;c.fillText(ref.toUpperCase(),M+44,y+20+vl.length*26+8+12);ls(0);
- y+=VH;
- // the picture is as tall as what is on it
- const out=document.createElement('canvas');out.width=PV_W*PV_S;out.height=Math.ceil(y*PV_S);const o=out.getContext('2d');
- o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(cv,0,0);return out}
+ const fy=y;y+=76;
+ later.push(()=>{c.fillStyle='rgba(255,255,255,.12)';c.fillRect(M,fy,W-2*M,1);
+  if(logo){c.save();c.beginPath();c.arc(M+20,fy+38,20,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.clip();c.drawImage(logo,M+1,fy+19,38,38);c.restore()}
+  c.fillStyle='#e9e4de';const vt='“'+verse+'”';fit(vt,z=>'italic 600 '+z+'px '+SERIF,18,12,W-2*M-56);c.fillText(vt,M+54,fy+36);
+  c.fillStyle='#f8b380';c.font='500 11.5px '+SANS;ls(1.2);c.fillText(ref,M+54,fy+56);ls(0)});
+ const H=Math.max(y,one?W*1.25:0);
+ c.textBaseline='alphabetic';c.textAlign='left';
+ const bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#101c36');bg.addColorStop(1,'#070d1a');c.fillStyle=bg;c.fillRect(0,0,W,H);
+ const LX=W-70,LY=60;c.fillStyle='rgba(248,179,128,.05)';
+ for(let i=0;i<10;i++){const a=Math.PI*(.5+(i+.5)/10),a2=a+Math.PI/10*.4;c.beginPath();c.moveTo(LX,LY);c.lineTo(LX+3000*Math.cos(a),LY+3000*Math.sin(a));c.lineTo(LX+3000*Math.cos(a2),LY+3000*Math.sin(a2));c.closePath();c.fill()}
+ const gl=c.createRadialGradient(LX,LY,0,LX,LY,420);gl.addColorStop(0,'rgba(248,154,84,.42)');gl.addColorStop(.5,'rgba(232,105,58,.12)');gl.addColorStop(1,'rgba(232,105,58,0)');c.fillStyle=gl;c.fillRect(0,0,W,H);
+ const gl2=c.createRadialGradient(40,H,0,40,H,500);gl2.addColorStop(0,'rgba(90,120,200,.16)');gl2.addColorStop(1,'rgba(90,120,200,0)');c.fillStyle=gl2;c.fillRect(0,0,W,H);
+ later.forEach(f=>f());
+ const out=document.createElement('canvas');out.width=W*PV_S;out.height=Math.ceil(H*PV_S);out.getContext('2d').drawImage(cv,0,0);return out}
 let PV={kind:'w',m:0},pvTok=0;
-const pvTitle=()=>PV.kind==='w'?'Sunday preview':DUTIES[PV.kind].title+' · month preview';
-function renderPv(){const tok=++pvTok,sp=pvSpec(PV.kind,PV.m);
+const PVWK={w:1,sw:1};
+const pvTitle=()=>({w:'Sunday preview',sw:'Sunday Summary · Sunday preview',sm:'Sunday Summary · month preview',wm:'Worship Team · month preview'})[PV.kind]||({s:'Worship Speaker',t:'Teaching',u:'Ushers'})[PV.kind]+' · month preview';
+function renderPv(){const tok=++pvTok,sp=pvSpec(PV.kind,PV.m),[lo,hi]=navRange();
  $('wtitle').textContent=pvTitle();
- if(PV.kind==='w'){const [lo,hi]=navRange();$('wdate').textContent=fmt(DATES[cur],{month:'short',day:'numeric',year:'numeric'});$('wprev').disabled=cur<=lo;$('wnext').disabled=cur>=hi;
+ if(PVWK[PV.kind]){const i=PV.kind==='w'?cur:PV.m;$('wdate').textContent=fmt(DATES[i],{month:'short',day:'numeric',year:'numeric'});$('wprev').disabled=i<=lo;$('wnext').disabled=i>=hi;
   $('wprev').setAttribute('aria-label','Previous Sunday');$('wnext').setAttribute('aria-label','Next Sunday')}
- else{$('wdate').textContent=fmt(new Date(year,PV.m,1),{month:'short',year:'numeric'});$('wprev').disabled=PV.m<=0;$('wnext').disabled=PV.m>=11;
+ else{const ms=pvMonths();$('wdate').textContent=fmt(new Date(year,PV.m,1),{month:'short',year:'numeric'});$('wprev').disabled=PV.m<=ms[0];$('wnext').disabled=PV.m>=ms[ms.length-1];
   $('wprev').setAttribute('aria-label','Previous month');$('wnext').setAttribute('aria-label','Next month')}
  drawCard(sp).then(cv=>{if(tok!==pvTok)return;cv.setAttribute('role','img');cv.setAttribute('aria-label',sp.title+', '+sp.sub);$('wpage').replaceChildren(cv)})}
+// months the person can see: a member sees the coming Sunday's month on the Worship Team and the summary
+const pvMonths=()=>{if(limitedView()&&(PV.kind==='wm'||PV.kind==='sm')){const [lo,hi]=navRange();return [...new Set(DATES.slice(lo,hi+1).map(d=>d.getMonth()))]}return [0,1,2,3,4,5,6,7,8,9,10,11]};
 function openPv(kind,m){PV={kind,m:m||0};renderPv();openModal('wmodal','wclose')}
 $('wsum').onclick=()=>openPv('w');
 $('wclose').onclick=()=>closeModal('wmodal');
-$('wprev').onclick=()=>{if(PV.kind==='w')goSunday(cur-1);else PV.m=Math.max(0,PV.m-1);renderPv()};
-$('wnext').onclick=()=>{if(PV.kind==='w')goSunday(cur+1);else PV.m=Math.min(11,PV.m+1);renderPv()};
-const pvText=()=>PV.kind==='w'?weekText():dutyText(DUTIES[PV.kind],PV.m);
+const pvStep=st=>{const [lo,hi]=navRange();if(PV.kind==='w')goSunday(cur+st);else if(PV.kind==='sw')PV.m=Math.max(lo,Math.min(hi,PV.m+st));else{const ms=pvMonths();PV.m=Math.max(ms[0],Math.min(ms[ms.length-1],PV.m+st))}renderPv()};
+$('wprev').onclick=()=>pvStep(-1);
+$('wnext').onclick=()=>pvStep(1);
+const pvText=()=>PV.kind==='w'?weekText():PV.kind==='sw'||PV.kind==='sm'?sumText(PV.kind,PV.m):PV.kind==='wm'?monthTextOf(PV.m):dutyText(DUTIES[PV.kind],PV.m);
 $('wcopy').onclick=async()=>{toast(await copyText(pvText())?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
-const pvFile=()=>PV.kind==='w'?safeName((settings.name||'BHBC')+' line-up '+key(DATES[cur])):safeName((settings.name||'BHBC')+' '+DUTIES[PV.kind].title.toLowerCase()+' '+year+'-'+pad2(PV.m+1));
+const pvFile=()=>{const n=settings.name||'BHBC';
+ if(PV.kind==='w')return safeName(n+' line-up '+key(DATES[cur]));if(PV.kind==='sw')return safeName(n+' Sunday summary '+key(DATES[PV.m]));
+ return safeName(n+' '+({sm:'Sunday summary',wm:'worship team',s:'worship speaker',t:'teaching',u:'ushers'})[PV.kind]+' '+year+'-'+pad2(PV.m+1))};
 async function pvPdf(){const cv=await drawCard(pvSpec(PV.kind,PV.m));await loadPdf();const {jsPDF}=window.jspdf;
  const w=cv.width/PV_S*1.1,h=cv.height/PV_S*1.1,doc=new jsPDF({unit:'pt',format:[w,h],orientation:w>h?'landscape':'portrait'});
  doc.addImage(cv.toDataURL('image/jpeg',.94),'JPEG',0,0,w,h);return doc.output('blob')}
@@ -830,7 +852,39 @@ $('taCancel').onclick=()=>closeModal('tamodal');
 $('taGo').onclick=()=>{if(!dutyEdit(TA.D))return;const sn=snap(),r=taRun(taOpts());save();closeModal('tamodal');all();withUndo('Assigned '+plural(r.ch.length,'place')+'.',sn)};
 
 // ---------- start ----------
-function all(){renderSunday();renderMonth();renderTeam();renderTeaching();renderMe()}
+// ---------- Sunday Summary: every schedule but the prayer meeting, a Sunday or a month at a time ----------
+let ssK='w',ssI=null,ssM=null;
+const ssMonths=()=>{const [lo,hi]=navRange();return [...new Set(DATES.slice(lo,hi+1).map(d=>d.getMonth()))]};
+function renderSummary(){if(!$('p-ssum')||!DATES.length)return;const [lo,hi]=navRange();
+ if(ssI==null||ssI<lo||ssI>hi)ssI=Math.max(lo,Math.min(hi,cur));
+ const ms=ssMonths();if(ssM==null||!ms.includes(ssM))ssM=ms.includes(DATES[ssI].getMonth())?DATES[ssI].getMonth():ms[0];
+ $('ssW').setAttribute('aria-pressed',String(ssK==='w'));$('ssMo').setAttribute('aria-pressed',String(ssK==='m'));
+ let idx;
+ if(ssK==='w'){idx=[ssI];const d=DATES[ssI],day=ensure(key(d));
+  $('ssHead').textContent=fmt(d,{weekday:'short',month:'short',day:'numeric'});$('ssSub').textContent=fmt(d,{year:'numeric'})+' · '+serviceTime()+' service';
+  $('ssPrev').disabled=ssI<=lo;$('ssNext').disabled=ssI>=hi;
+  $('ssBody').innerHTML='<div class="card"><dl class="sswk">'+ALLG.map(([g,rs])=>`<dt class="g">${g}</dt>`+rs.flatMap(r=>day[r.id].map(p=>`<dt>${slotLabel(r)}</dt><dd class="${p?'':'o'}">${p?esc(p)+(r.id==='speaker'&&isInv(p)?' <span class="pill a">Invited</span>':''):'Open'}</dd>`)).join('')).join('')+'</dl></div>'}
+ else{idx=tIdx(ssM).filter(i=>i>=lo&&i<=hi);
+  $('ssHead').textContent=fmt(new Date(year,ssM,1),{month:'long',year:'numeric'});$('ssSub').textContent=plural(idx.length,'Sunday');
+  $('ssPrev').disabled=ssM<=ms[0];$('ssNext').disabled=ssM>=ms[ms.length-1];
+  const days=idx.map(i=>ensure(key(DATES[i])));
+  $('ssBody').innerHTML=`<div class="card ssgw"><table class="ssg${idx.length>4?' c5':''}"><thead><tr><th scope="col"><span class="vh">Role</span></th>${idx.map(i=>`<th scope="col">${dayStr(DATES[i])}</th>`).join('')}</tr></thead><tbody>`+
+   ALLG.map(([g,rs])=>`<tr class="g"><th colspan="${idx.length+1}" scope="rowgroup">${g}</th></tr>`+rs.flatMap(r=>Array.from({length:r.n},(_,j)=>`<tr><th scope="row">${esc(r.tag)}</th>${days.map(day=>{const p=day[r.id][j];return `<td class="${p?'':'o'}${r.id==='speaker'&&isInv(p)?' i':''}" title="${esc(p||'Open')}">${p?esc(p):'Open'}</td>`}).join('')}</tr>`)).join('')).join('')+'</tbody></table></div>'}
+ let tot=0,fil=0;idx.forEach(i=>{const day=ensure(key(DATES[i]));ROLES.forEach(r=>day[r.id].forEach(p=>{tot++;if(p)fil++}))});
+ $('ssStat').textContent=tot?(fil===tot?'Every place is filled':fil+' of '+tot+' places filled'):'No Sundays';$('ssStat').className='hstat'+(tot&&fil===tot?' ok':' w')}
+function sumText(kind,x){const line=(i)=>{const d=DATES[i],day=ensure(key(d));
+  return [fmt(d,{weekday:'long',month:'long',day:'numeric'}),...ALLG.flatMap(([g,rs])=>['*'+g+'*',...rs.map(r=>slotLabel(r)+': '+(day[r.id].filter(Boolean).join(', ')||'open'))])].join('\n')};
+ const n=settings.name||'Beacon of Hope Baptist Church';
+ if(kind==='sw')return n+' · Sunday summary\n'+serviceTime()+' service\n\n'+line(x);
+ return n+' · Sunday summary · '+fmt(new Date(year,x,1),{month:'long',year:'numeric'})+'\n\n'+tIdx(x).map(line).join('\n\n')}
+$('ssW').onclick=()=>{ssK='w';renderSummary()};$('ssMo').onclick=()=>{ssK='m';renderSummary()};
+$('ssPrev').onclick=()=>{if(ssK==='w')ssI--;else ssM--;if(ssK==='w')ssM=DATES[ssI].getMonth();renderSummary()};
+$('ssNext').onclick=()=>{if(ssK==='w')ssI++;else ssM++;if(ssK==='w')ssM=DATES[ssI].getMonth();renderSummary()};
+$('ssPv').onclick=()=>openPv(ssK==='w'?'sw':'sm',ssK==='w'?ssI:ssM);
+$('ssShare').onclick=async()=>{const text=sumText(ssK==='w'?'sw':'sm',ssK==='w'?ssI:ssM);
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+ toast(await copyText(text)?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
+function all(){renderSunday();renderMonth();renderTeam();renderTeaching();renderMe();renderSummary()}
 
 // ---------- Me: my Sundays (this week, this month) ----------
 window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
@@ -866,7 +920,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

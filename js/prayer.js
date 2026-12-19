@@ -421,35 +421,40 @@
 
   /* ---------- share: picture of the month (like the printed schedules) ---------- */
   // a different colour for each month: header pills stay the same, the cells change
-  const MCOL = ['#f8c08a', '#f6b0a6', '#a9dcae', '#a9c7f3', '#f7e08e', '#c3b5e6', '#a6dcd6', '#f9cfa3', '#e2b2c8', '#bfe0a9', '#c9d8f5', '#f0a8a8'];
-  const PILL = { date: '#2f6fd6', speaker: '#1e3257', focus: '#12928f', song: '#7a46c4', leaders: '#d23f3f' };
   const PW = 1754, PH = 1240;
   let logo = null;
   const getLogo = () => logo || (logo = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo-mark.png'; }));
+  // modern worship style, like the Schedules reports: deep navy, a warm glow, rounded cards
   async function draw() {
-    try { await Promise.all(['400 30px Outfit', '600 30px Outfit', '700 60px Outfit'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
+    try { await Promise.all(['400 30px Outfit', '500 30px Outfit', '600 30px Outfit'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
     const im = await getLogo(), ks = monthSlots();
     const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; const c = cv.getContext('2d');
     const F = (w, s) => w + ' ' + s + 'px Outfit, system-ui, sans-serif', M = 70;
-    c.fillStyle = '#fff'; c.fillRect(0, 0, PW, PH);
-    // title, underlined, logo at the top right
-    const title = fmt(mon, { month: 'long', year: 'numeric' }).toUpperCase();
-    c.fillStyle = '#1e2a40'; c.font = F('700', 66); c.textBaseline = 'alphabetic'; c.fillText(title, M, 120);
-    const tw = c.measureText(title).width; c.fillRect(M, 134, tw, 6);
-    c.fillStyle = '#56647a'; c.font = F('600', 28); c.fillText('Wednesday Prayer Meeting · ' + (settings.name || 'Beacon of Hope Baptist Church'), M, 186);
-    if (im) c.drawImage(im, PW - M - 150, 40, 150, 150);
+    const ls = v => { if ('letterSpacing' in c) c.letterSpacing = v + 'px'; };
+    const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+    // background: navy, light rays and a warm glow from the top right
+    const bg = c.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, '#101c36'); bg.addColorStop(1, '#070d1a'); c.fillStyle = bg; c.fillRect(0, 0, PW, PH);
+    const LX = PW - 150, LY = 115; c.fillStyle = 'rgba(248,179,128,.05)';
+    for (let i = 0; i < 10; i++) { const a = Math.PI * (.5 + (i + .5) / 10), a2 = a + Math.PI / 10 * .4; c.beginPath(); c.moveTo(LX, LY); c.lineTo(LX + 3000 * Math.cos(a), LY + 3000 * Math.sin(a)); c.lineTo(LX + 3000 * Math.cos(a2), LY + 3000 * Math.sin(a2)); c.closePath(); c.fill(); }
+    const gl = c.createRadialGradient(LX, LY, 0, LX, LY, 700); gl.addColorStop(0, 'rgba(248,154,84,.42)'); gl.addColorStop(.5, 'rgba(232,105,58,.12)'); gl.addColorStop(1, 'rgba(232,105,58,0)'); c.fillStyle = gl; c.fillRect(0, 0, PW, PH);
+    // church, title, month chip, logo
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    ls(2); c.fillStyle = '#f8b380'; c.font = F('500', 24); c.fillText(settings.name || 'Beacon of Hope Baptist Church', M, 82); ls(0);
+    ls(-1.5); c.fillStyle = '#fff'; c.font = F('600', 64); c.fillText('Wednesday Prayer Meeting', M - 3, 156); ls(0);
+    const mt = fmt(mon, { month: 'long', year: 'numeric' }); c.font = F('500', 24); const mw = c.measureText(mt).width + 44;
+    rr(M, 178, mw, 46, 23); c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e9e4de'; c.fillText(mt, M + 22, 209);
+    if (im) { c.save(); c.beginPath(); c.arc(LX, LY, 66, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(im, LX - 62, LY - 62, 124, 124); c.restore(); }
     // columns
     const withSp = ks.some(k => !blank(get(k).speaker));
     const cols = [['date', 'Date', 1], ...(withSp ? [['speaker', 'PM Speaker', 1]] : []), ['focus', 'Prayer Focus', 1.15], ['song', 'Song Leader', 1], ['leaders', 'Prayer Leaders', 1.9]];
     const gap = 16, tot = cols.reduce((a, x) => a + x[2], 0), avail = PW - 2 * M - gap * (cols.length - 1);
     let x = M; cols.forEach(col => { col.x = x; col.w = avail * col[2] / tot; x += col.w + gap; });
-    const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-    const HY = 226, HH = 64;
+    const HY = 262, HH = 52;
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    cols.forEach(col => { c.fillStyle = PILL[col[0]]; rr(col.x, HY, col.w, HH, 32); c.fill(); c.fillStyle = '#fff'; c.font = F('700', 30); c.fillText(col[1], col.x + col.w / 2, HY + HH / 2 + 1); });
+    cols.forEach(col => { rr(col.x, HY, col.w, HH, 26); c.fillStyle = 'rgba(255,255,255,.08)'; c.fill(); ls(1); c.fillStyle = '#f8b380'; c.font = F('500', 24); c.fillText(col[1], col.x + col.w / 2, HY + HH / 2 + 1); ls(0); });
     // rows
-    const top = HY + HH + 18, bottom = PH - 70, n = Math.max(ks.length, 1);
-    const rh = Math.min(150, (bottom - top - (n - 1) * 14) / n), bg = MCOL[mon.getMonth()];
+    const top = HY + HH + 16, bottom = PH - 80, n = Math.max(ks.length, 1);
+    const rh = Math.min(150, (bottom - top - (n - 1) * 14) / n);
     const fit = (t, w, size, min, weight) => { for (let z = size; z >= min; z -= 1) { c.font = F(weight, z); if (c.measureText(t).width <= w - 28) return z; } return min; };
     const wrapText = (t, w, size) => { // up to two lines
       c.font = F('600', size); if (c.measureText(t).width <= w - 28) return [t];
@@ -460,27 +465,30 @@
     ks.forEach((k, i) => {
       const d = dOf(k), day = get(k), y = top + i * (rh + 14);
       cols.forEach(col => {
-        c.fillStyle = bg; rr(col.x, y, col.w, rh, 18); c.fill();
+        const isDate = col[0] === 'date';
+        rr(col.x, y, col.w, rh, 20);
+        if (isDate) { const g = c.createLinearGradient(col.x, y, col.x + col.w, y + rh); g.addColorStop(0, '#f8b380'); g.addColorStop(1, '#e8693a'); c.fillStyle = g; c.fill(); }
+        else { c.fillStyle = 'rgba(255,255,255,.055)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 1.5; c.stroke(); }
         let main, sub = '';
-        if (col[0] === 'date') { main = fmt(d, { month: 'long', day: 'numeric' }); sub = day.note || (d.getDay() !== 3 ? fmt(d, { weekday: 'long' }) : ''); }
+        if (isDate) { main = fmt(d, { month: 'long', day: 'numeric' }); sub = day.note || (d.getDay() !== 3 ? fmt(d, { weekday: 'long' }) : ''); }
         else if (col[0] === 'leaders') { const L = day.leaders.filter(p => !blank(p)); main = L.length && L.every(isNone) ? 'NONE' : L.filter(p => !isNone(p)).join(', '); }
         else main = day[col[0]];
         main = blank(main) ? '—' : String(main).trim();
-        c.fillStyle = '#1e2a40';
-        const size = Math.min(40, rh * .32);
+        c.fillStyle = isDate ? '#0b1426' : '#fff';
+        const size = Math.min(38, rh * .31);
         if (col[0] === 'leaders') {
           const lines = wrapText(main, col.w, size), lh = size * 1.2;
           lines.forEach((ln, li) => { c.font = F('600', fit(ln, col.w, size, 20, '600')); c.fillText(ln, col.x + col.w / 2, y + rh / 2 + (li - (lines.length - 1) / 2) * lh); });
         } else {
-          c.font = F(col[0] === 'date' ? '700' : '600', fit(main, col.w, size, 20, col[0] === 'date' ? '700' : '600'));
+          c.font = F('600', fit(main, col.w, size, 20, '600'));
           c.fillText(main, col.x + col.w / 2, y + rh / 2 - (sub ? size * .35 : 0));
-          if (sub) { c.font = F('600', Math.min(26, size * .65)); c.fillStyle = '#5b2a10'; c.fillText(sub, col.x + col.w / 2, y + rh / 2 + size * .62); }
+          if (sub) { c.font = F('500', Math.min(24, size * .62)); c.fillStyle = 'rgba(11,20,38,.72)'; c.fillText(sub, col.x + col.w / 2, y + rh / 2 + size * .62); }
         }
       });
     });
-    c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#56647a'; c.font = F('400', 22);
-    c.fillText(settings.name || 'Beacon of Hope Baptist Church', M, PH - 30);
-    c.textAlign = 'right'; c.fillText('Made ' + fmt(new Date(), { month: 'short', day: 'numeric', year: 'numeric' }), PW - M, PH - 30);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#93a0b8'; c.font = F('400', 22);
+    c.fillText('“Pray without ceasing.” 1 Thessalonians 5:17', M, PH - 34);
+    c.textAlign = 'right'; c.fillText('Made ' + fmt(new Date(), { month: 'short', day: 'numeric', year: 'numeric' }), PW - M, PH - 34);
     return cv;
   }
   let tok = 0;
