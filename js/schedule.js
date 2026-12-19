@@ -446,7 +446,7 @@ let logoImg=null;
 function loadLogo(){return logoImg||(logoImg=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='img/logo-mark.png'}))}
 // what goes on the picture
 // the groups of a Sunday as they go on a picture: one row per place
-const ALLG=[['Worship Speaker',SR],['Worship Team',WR],['Teaching',TR],['Ushers',UR]],WG=[['Worship Speaker',SR],['Worship Team',WR]];
+const ALLG=[['Worship Speaker',SR],['Worship Team',WR],['Teaching',TR],['Ushers',UR]],WG=[['Worship Team',WR]];
 const slotLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal leader':r.id==='kids'?'Kids teacher':r.id==='juniors'?'Juniors teacher':r.one;
 const shortLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal':r.tag;
 const isInv=p=>!!p&&!team.speaker.includes(p);
@@ -454,18 +454,19 @@ const daySpec=(i,G)=>{const d=DATES[i],day=ensure(key(d));
  return {d,groups:G.map(([name,rs])=>({name,rows:rs.flatMap(r=>day[r.id].map(p=>({hero:r.id==='speaker',label:r.id==='speaker'?(isInv(p)?'Invited speaker':'Speaker'):shortLabel(r),p:p||''})))}))}};
 const moSub=(m,n)=>fmt(new Date(year,m,1),{month:'long',year:'numeric'})+' · '+plural(n,'Sunday');
 function pvSpec(kind,m){
- if(kind==='w')return {kind,title:'Sunday line-up',sub:fmt(DATES[cur],{weekday:'long',month:'long',day:'numeric'})+' · '+serviceTime(),days:[daySpec(cur,WG)]};
+ if(kind==='w')return {kind,big:true,title:'Sunday line-up',sub:fmt(DATES[cur],{weekday:'long',month:'long',day:'numeric'})+' · '+serviceTime(),days:[daySpec(cur,WG)]};
  if(kind==='sw')return {kind,title:'Sunday Summary',sub:fmt(DATES[m],{weekday:'long',month:'long',day:'numeric'})+' · '+serviceTime(),days:[daySpec(m,ALLG)]};
  const ix=tIdx(m);
- if(kind==='wm')return {kind,title:'Worship Team',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,WG))};
+ if(kind==='wm')return {kind,big:true,title:'Worship Team',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,WG))};
  if(kind==='sm')return {kind,title:'Sunday Summary',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,ALLG))};
- const D=DUTIES[kind];return {kind,title:D.k==='s'?'Worship Speaker':D.k==='t'?'Teaching':'Ushers',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,[[D.team,D.rs]]))}}
+ const D=DUTIES[kind];return {kind,list:true,title:D.k==='s'?'Worship Speaker':D.k==='t'?'Teaching':'Ushers',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,[[D.team,D.rs]]))}}
 // modern worship style: deep navy, a warm glow from the lighthouse corner, clean type, rounded cards.
 // One Sunday is a 4:5 portrait; a month is a row of Sunday cards.
 async function drawCard(sp){
  try{await Promise.all(['600 40px Outfit','500 14px Outfit','400 14px Outfit','italic 600 18px "Cormorant Garamond"'].map(f=>document.fonts.load(f)))}catch(e){}
  const logo=await loadLogo(),[verse,ref]=VERSE[sp.kind]||VERSE.sw,MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
- const one=sp.days.length<=1,n=Math.max(1,sp.days.length),M=one?32:40,CW=240,GAP=14,W=one?PV_W:2*M+n*CW+(n-1)*GAP;
+ const one=sp.days.length<=1||sp.list,n=Math.max(1,sp.days.length),M=one?32:40,CW=sp.big?290:240,GAP=14,W=one?PV_W:2*M+n*CW+(n-1)*GAP;
+ const RH=sp.big?64:52,LZ=sp.big?15:12.5,NZ=sp.big?25:19,MRH=sp.big?35:27,MLZ=sp.big?14.5:12,MNZ=sp.big?20:15,LBW=sp.big?96:74;
  const cv=document.createElement('canvas');cv.width=W*PV_S;cv.height=3000*PV_S;const c=cv.getContext('2d');c.scale(PV_S,PV_S);
  const ls=v=>{if('letterSpacing' in c)c.letterSpacing=v+'px'};
  const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
@@ -480,13 +481,26 @@ async function drawCard(sp){
  y+=big+14;const ty=y;later.push(()=>{ls(-1);c.fillStyle='#fff';fit(sp.title,z=>'600 '+z+'px '+SANS,big,28,W-2*M);c.fillText(sp.title,M-2,ty);ls(0)});
  y+=18;const cy=y;later.push(()=>{c.font='500 14px '+SANS;const w=c.measureText(sp.sub).width+28;rr(M,cy,w,32,16);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=1.2;c.stroke();c.fillStyle='#e9e4de';c.fillText(sp.sub,M+14,cy+21)});
  y+=32+26;
- if(one&&sp.days[0]){const BW=W-2*M,gs=sp.days[0].groups;
+ if(sp.list){const BW=W-2*M;
+  // one row per Sunday, going down: the date in a warm square, then the names
+  sp.days.forEach(dy=>{const rows=dy.groups.flatMap(g=>g.rows),LH=40,rh=Math.max(92,32+rows.length*LH),top=y;
+   later.push(()=>{card(M,top,BW,rh);
+    const sq=64,sx=M+16,sy=top+(rh-sq)/2;warm(sx,sy,sq,sq,16);
+    c.textAlign='center';c.fillStyle='#0b1426';c.font='600 28px '+SANS;c.fillText(String(dy.d.getDate()),sx+sq/2,sy+34);
+    ls(1.2);c.font='500 11px '+SANS;c.fillStyle='rgba(11,20,38,.75)';c.fillText(MON[dy.d.getMonth()],sx+sq/2+.6,sy+52);ls(0);c.textAlign='left';
+    const x0=sx+sq+20,y0=top+(rh-rows.length*LH)/2;
+    rows.forEach((r,k)=>{const yy=y0+k*LH+LH/2+8;c.fillStyle='#93a0b8';c.font='400 15px '+SANS;c.textAlign='left';c.fillText(r.label,x0,yy);
+     c.font='400 15px '+SANS;const lw=c.measureText(r.label).width;c.textAlign='right';name(r.p,M+BW-20,yy+2,rows.length===1?30:24,BW-(x0-M)-lw-40);c.textAlign='left';
+     if(k<rows.length-1){c.fillStyle='rgba(255,255,255,.08)';c.fillRect(x0,y0+(k+1)*LH,M+BW-20-x0,1)}})});
+   y+=rh+12});
+  y+=18}
+ else if(one&&sp.days[0]){const BW=W-2*M,gs=sp.days[0].groups;
   // the speaker first, in a warm card
   gs.forEach(g=>g.rows.filter(r=>r.hero).forEach(r=>{const hy=y;later.push(()=>{warm(M,hy,BW,100,20);c.fillStyle='rgba(11,20,38,.7)';c.font='500 13px '+SANS;ls(1);c.fillText(r.label==='Speaker'?'Worship Speaker':r.label,M+22,hy+32);ls(0);name(r.p,M+22,hy+76,36,BW-44,'#0b1426')});y+=116}));
   const rest=gs.map(g=>({name:g.name,rows:g.rows.filter(r=>!r.hero)})).filter(g=>g.rows.length);
   const big2=rest.filter(g=>g.rows.length>4),small=rest.filter(g=>g.rows.length<=4);
-  const full=g=>{const cols=2,th=52+Math.ceil(g.rows.length/cols)*52+8,wy=y;later.push(()=>{card(M,wy,BW,th);dot(M+26,wy+30);c.fillStyle='#fff';c.font='600 17px '+SANS;c.fillText(g.name,M+38,wy+36);
-   const cw=(BW-44)/cols;g.rows.forEach((r,i)=>{const x=M+22+(i%cols)*cw,yy=wy+56+Math.floor(i/cols)*52;c.fillStyle='#93a0b8';c.font='400 12.5px '+SANS;c.fillText(r.label,x,yy+12);name(r.p,x,yy+36,19,cw-16)})});y+=th+16};
+  const full=g=>{const cols=2,th=56+Math.ceil(g.rows.length/cols)*RH+8,wy=y;later.push(()=>{card(M,wy,BW,th);dot(M+26,wy+30);c.fillStyle='#fff';c.font='600 17px '+SANS;c.fillText(g.name,M+38,wy+36);
+   const cw=(BW-44)/cols;g.rows.forEach((r,i)=>{const x=M+22+(i%cols)*cw,yy=wy+56+Math.floor(i/cols)*RH;c.fillStyle='#93a0b8';c.font='400 '+LZ+'px '+SANS;c.fillText(r.label,x,yy+LZ);name(r.p,x,yy+LZ+NZ+8,NZ,cw-16)})});y+=th+16};
   big2.forEach(full);
   for(let i=0;i<small.length;i+=2){const pair=small.slice(i,i+2);if(pair.length===1){full(pair[0]);continue}
    const hw=(BW-16)/2,sy=y,sh=52+Math.max(...pair.map(g=>g.rows.length))*52+4;
@@ -494,7 +508,7 @@ async function drawCard(sp){
     g.rows.forEach((r,k)=>{const yy=sy+56+k*52;c.fillStyle='#93a0b8';c.font='400 12.5px '+SANS;c.fillText(r.label,x+22,yy+12);name(r.p,x+22,yy+36,19,hw-44)})}));y+=sh+16}
   y+=12}
  else if(!one){const gs0=sp.days[0].groups,hero=gs0.some(g=>g.rows.some(r=>r.hero)),rest0=gs0.map(g=>g.rows.filter(r=>!r.hero).length).filter(x=>x),heads=rest0.length>1;
-  let ch=78+(hero?74:0);rest0.forEach((k,gi)=>{ch+=(heads?(gi?38:30)+12:(gi?20:0))+k*27});ch+=24;const top=y;
+  let ch=78+(hero?74:0);rest0.forEach((k,gi)=>{ch+=(heads?(gi?38:30)+12:(gi?20:0))+k*MRH});ch+=24;const top=y;
   sp.days.forEach((dy,j)=>{const x=M+j*(CW+GAP);later.push(()=>{card(x,top,CW,ch);
    const dn=String(dy.d.getDate());c.fillStyle='#fff';c.font='600 40px '+SANS;ls(-1);c.fillText(dn,x+18,top+56);ls(0);const nw=c.measureText(dn).width;
    c.fillStyle='#f8b380';c.font='500 13px '+SANS;ls(1.4);c.fillText(MON[dy.d.getMonth()],x+18+nw+12,top+54);ls(0);
@@ -502,7 +516,7 @@ async function drawCard(sp){
    dy.groups.forEach(g=>g.rows.filter(r=>r.hero).forEach(r=>{warm(x+12,yy,CW-24,58,14);c.fillStyle='rgba(11,20,38,.7)';c.font='500 11px '+SANS;ls(.8);c.fillText(r.label,x+24,yy+21);ls(0);name(r.p,x+24,yy+45,18,CW-48,'#0b1426');yy+=74}));
    dy.groups.map(g=>({name:g.name,rows:g.rows.filter(r=>!r.hero)})).filter(g=>g.rows.length).forEach((g,gi)=>{
     if(heads){yy+=gi?38:30;c.fillStyle='#f8b380';c.font='500 11.5px '+SANS;ls(.8);c.fillText(g.name,x+18,yy);ls(0);yy+=8;c.fillStyle='rgba(255,255,255,.1)';c.fillRect(x+18,yy,CW-36,1);yy+=4}else yy+=gi?20:0;
-    g.rows.forEach(r=>{yy+=27;c.fillStyle='#93a0b8';c.font='400 12px '+SANS;c.textAlign='left';c.fillText(r.label,x+18,yy);c.textAlign='right';name(r.p,x+CW-18,yy,15,CW-36-74);c.textAlign='left'})})})});
+    g.rows.forEach(r=>{yy+=MRH;c.fillStyle='#93a0b8';c.font='400 '+MLZ+'px '+SANS;c.textAlign='left';c.fillText(r.label,x+18,yy);c.textAlign='right';name(r.p,x+CW-18,yy,MNZ,CW-36-LBW);c.textAlign='left'})})})});
   y=top+ch+30}
  // the verse
  const fy=y;y+=76;
