@@ -14,7 +14,8 @@
   const kOf = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   const iso = k => { const d = dOf(k); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
   const kind = m => /pdf/.test(m) ? 'pdf' : /^image\//.test(m) ? 'img' : 'doc';
-  const link = f => 'https://drive.google.com/file/d/' + encodeURIComponent(f.fid) + '/view';
+  // uc?export=… opens the file straight from its public link; the /file/d/…/view page makes phones ask which Google account to use.
+  const link = f => 'https://drive.google.com/uc?export=' + (/^image\/|pdf/.test(f.mime || '') ? 'view' : 'download') + '&id=' + encodeURIComponent(f.fid);
   const to64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
   const OK_TYPE = f => /^application\/pdf$|^image\/|msword|wordprocessingml/.test(f.type) || /\.(pdf|docx?)$/i.test(f.name);
   const mimeOf = f => f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : /\.docx$/i.test(f.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword');

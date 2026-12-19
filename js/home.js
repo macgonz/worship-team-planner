@@ -49,11 +49,10 @@
       if (o.g === 'w' && o.i != null) go = `<button class="herogo" data-go="${o.i}">View schedule</button>`;
       else if (o.g === 't' || o.g === 'u' || o.g === 's') go = `<button class="herogo" data-duty="${o.g}" data-k="${o.k}">View schedule</button>`;
       else if (o.g === 'p') go = canSched() ? '<a class="herogo" href="#prayer">View schedule</a>' : '';
-      const foc = o.g === 'p' && o.focus && !/^none$/i.test(o.focus) ? `<p class="herofoc">Prayer focus: ${esc(o.focus)}</p>` : '';
       const cant = o.g !== 'p' && !ro2 ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
       return `<section class="hero" aria-label="Your next serving"><p class="herolbl">Your next serving</p><div class="herotop">` +
         `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3><p>${esc(soon(o.k) + ' · ' + subOf(o))}</p>${foc}</div></div>${go}${cant}</section>`;
+        `<div class="herox"><h3>${esc(o.what)}</h3><p>${esc(soon(o.k) + ' · ' + subOf(o))}</p></div></div>${go}${cant}</section>`;
     };
     const row = (o, n) => {
       const d = dOf(o.k), past = d < t, isNext = !hero && n === nextI, sn = isNext ? soon(o.k) : '';

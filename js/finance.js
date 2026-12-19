@@ -118,7 +118,7 @@
   function drawFiles() {
     $('fnFiles').innerHTML = E.files.map((f, i) => {
       const size = !f.file ? '' : f.file.size < 102400 ? Math.max(1, Math.round(f.file.size / 1024)) + ' KB' : (f.file.size / 1048576).toFixed(1) + ' MB';
-      const nm = f.fid ? `<a class="mnf ${kindOf(f.mime)}" href="https://drive.google.com/file/d/${encodeURIComponent(f.fid)}/view" target="_blank" rel="noopener">${esc(f.name)}</a>` : `<span class="mnf ${kindOf(f.mime)}">${esc(f.name)}</span>`;
+      const nm = f.fid ? `<a class="mnf ${kindOf(f.mime)}" href="https://drive.google.com/uc?export=${/^image\/|pdf/.test(f.mime || '') ? 'view' : 'download'}&id=${encodeURIComponent(f.fid)}" target="_blank" rel="noopener">${esc(f.name)}</a>` : `<span class="mnf ${kindOf(f.mime)}">${esc(f.name)}</span>`;
       return `<div class="mnfl">${nm}<small>${size}</small><button class="linkb" data-i="${i}" type="button" aria-label="Remove ${esc(f.name)}">Remove</button></div>`;
     }).join('');
     $('fnUp').hidden = E.files.length >= MAXF;

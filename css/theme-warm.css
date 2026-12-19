@@ -112,3 +112,7 @@ button.dark,.acts .dark,.btnlink,.menu summary{background:var(--wine);border-col
 .msi.open,.msi.nx{background:transparent}
 .g-s{--g:light-dark(#A24E86,#e39ac9)}
 .chip,.legend button{border-width:1px}
+
+/* Also serving: one line of detail per row */
+.msx{min-width:0}
+.msx b,.msx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
