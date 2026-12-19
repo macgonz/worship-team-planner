@@ -18,7 +18,7 @@ var SHEET_ID = '17N2hulnu-mWfvqjB-poVqqaiLfTbnRDj8HCWGgygiIg';
 function ss_() { return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID); }
 // A pop-up when run from the sheet; otherwise the message goes to the Execution log.
 function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
-var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance' };
+var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance', surveys: 'Survey Uploads' };
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -93,6 +93,8 @@ function handle_(req) {
     case 'save': return save_(me, req.ops || []);
     case 'password': return changePassword_(me, req);
     case 'file': return saveFile_(me, req);
+    case 'svfile': return survFile_(me, req);
+    case 'svimg': return survImg_(me, req);
     case 'admin': return admin_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
@@ -609,6 +611,7 @@ function subfolder_(kind) {
 
 function saveFile_(me, req) {
   var kind = req.folder;
+  if (kind === 'surveys') return { ok: false, error: 'Survey files are saved with the survey answers.' };
   if (kind === 'finance') { if (!canFin_(me)) return { ok: false, error: 'Only Finance can save to the Finance folder.' }; }
   else if (me.access === 'user' && !(kind === 'lineups' && canPM_(me))) return { ok: false, error: 'Only admins can save files to the shared folder.' };
   if (kind === 'backups' && !isFull_(me.access)) return { ok: false, error: 'Only Full Access admins can save backups.' };
@@ -924,11 +927,19 @@ function writeFin_(me, op) {
 
 /* ===================== Surveys ===================== */
 
-// "Survey Setup": one row per survey (its questions are stored as text the app reads).
+// "Survey Setup": one row per survey (its questions and settings are stored as text the app reads).
 // "Surveys": the answers, one row per answer. People with Survey in Extra tabs (and the Super User) make surveys.
+// Files people upload go to "Survey Uploads" in the app's Drive folder, one folder per survey.
 var SURV_DEF_HEAD = ['Survey', 'Description', 'Status', 'Anonymous', 'Closes on', 'Made by', 'Made on', 'Questions (for the app)', 'ID'];
 var SURV_HEAD = ['Survey', 'Answered on', 'Name', 'Question', 'Answer', 'Survey ID', 'Response ID', 'Key'];
-var Q_TYPES = ['text', 'long', 'one', 'many', 'rating', 'yesno'];
+// question types, like Google Forms (rating = the old 1 to 5 question)
+var Q_TYPES = ['text', 'long', 'one', 'many', 'drop', 'file', 'scale', 'stars', 'grid1', 'gridm', 'date', 'time', 'yesno', 'rating'];
+// items that are not questions
+var B_TYPES = ['title', 'image', 'video', 'section'];
+var CHOICE_T = ['one', 'many', 'drop', 'scale', 'stars', 'grid1', 'gridm', 'yesno', 'rating'];
+var FILE_KINDS = { image: /^image\//, pdf: /^application\/pdf$/, doc: /(msword|wordprocessing|opendocument\.text|text\/plain|rtf|google-apps\.document)/,
+  sheet: /(excel|spreadsheet|csv)/, slide: /(powerpoint|presentation)/, audio: /^audio\//, video: /^video\// };
+var FILE_MAX = 10 * 1024 * 1024;
 function canSurvey_(me) { return me.access === 'super' || (me.tabs || []).indexOf('survey') >= 0; }
 function survSheet_(name, head, hide) {
   var ss = ss_(), sh = ss.getSheetByName(name);
@@ -956,50 +967,114 @@ function survDefs_() {
     by: col_(m, ['made by']), on: col_(m, ['made on']), qs: col_(m, ['questions*']), id: col_(m, ['id']) };
   if (last >= 2) vals_(sh, 2, 1, last - 1, m._w).forEach(function (r, i) {
     var g = function (x) { return x ? r[x - 1] : ''; }, id = String(g(c.id)).trim(); if (!id) return;
-    var qs = []; try { qs = JSON.parse(String(g(c.qs)) || '[]'); } catch (e) { qs = []; }
+    var raw = []; try { raw = JSON.parse(String(g(c.qs)) || '[]'); } catch (e) { raw = []; }
     var cl = g(c.closes);
     out.push({ row: i + 2, id: id, title: String(g(c.title)).trim(), desc: String(g(c.desc)).trim(), open: !/^clos/i.test(String(g(c.status)).trim()),
-      anon: g(c.anon) === true || /^(yes|true)$/i.test(String(g(c.anon))), closes: cl instanceof Date ? key_(cl) : '', by: String(g(c.by)), qs: qs });
+      anon: g(c.anon) === true || /^(yes|true)$/i.test(String(g(c.anon))), closes: cl instanceof Date ? key_(cl) : '', by: String(g(c.by)),
+      qs: Array.isArray(raw) ? raw : (raw.qs || []), set: Array.isArray(raw) ? {} : (raw.set || {}) });
   });
   return { list: out, cols: c, sh: sh };
 }
+// the sheet turns typed dates and times into real ones; give them back as 2026-12-26 and 08:30
+function survVal_(v) {
+  if (!(v instanceof Date)) return String(v);
+  return v.getFullYear() < 1901 ? Utilities.formatDate(v, tz_(), 'HH:mm') : Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
+}
 function survAnswers_() {
   var sh = ansSheet_(), last = lastRow_(sh), rows = [];
-  if (last >= 2) vals_(sh, 2, 1, last - 1, SURV_HEAD.length).forEach(function (r) {
-    rows.push({ on: r[1] instanceof Date ? r[1].toISOString() : String(r[1]), name: String(r[2]), q: String(r[3]), a: String(r[4]), sid: String(r[5]), rid: String(r[6]), key: String(r[7]) });
+  if (last >= 2) vals_(sh, 2, 1, last - 1, SURV_HEAD.length).forEach(function (r, i) {
+    rows.push({ row: i + 2, on: r[1] instanceof Date ? r[1].toISOString() : String(r[1]), name: String(r[2]), q: String(r[3]), a: survVal_(r[4]), sid: String(r[5]), rid: String(r[6]), key: String(r[7]) });
   });
   return rows;
 }
 // open = not closed, and the close date (if any) not passed
 function survOpen_(s) { if (!s.open) return false; if (!s.closes) return true; var t = new Date(); t.setHours(0, 0, 0, 0); return dateOf_(s.closes) >= t; }
+// answers grouped into responses: { rid: { name, on, key, a: { question: answer } } }, in the order they came
+function survResp_(s, ans) {
+  var resp = {}, order = [];
+  ans.forEach(function (a) {
+    if (a.sid !== s.id) return;
+    var r = resp[a.rid];
+    if (!r) { r = resp[a.rid] = { name: s.anon ? '' : a.name, on: a.on, key: a.key, a: {} }; order.push(a.rid); }
+    r.a[a.q] = a.a;
+  });
+  return order.map(function (k) { return resp[k]; });
+}
 function surveysFor_(me, b) {
   var defs = b ? b.survDefs : survDefs_().list, ans = b ? b.survAns : survAnswers_(), done = {};
   ans.forEach(function (a) { done[a.sid + '|' + a.key] = 1; });
-  var mine = function (s) { return !!done[s.id + '|' + survKey_(s.id, me.user)]; };
-  var out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(function (s) {
-    return { id: s.id, title: s.title, desc: s.desc, anon: s.anon, closes: s.closes, qs: s.qs }; }) };
+  var keyOf = function (s) { return survKey_(s.id, me.user); };
+  var mine = function (s) { return !!done[s.id + '|' + keyOf(s)]; };
+  var pub = function (s) { return { id: s.id, title: s.title, desc: s.desc, anon: s.anon, closes: s.closes, qs: s.qs, set: s.set || {} }; };
+  var out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(pub) };
+  // surveys you answered that let you change your answer, see the results or answer again
+  out.done = defs.filter(function (s) { var t = s.set || {}; return survOpen_(s) && mine(s) && (t.edit || t.summary || t.multi); }).map(function (s) {
+    var o = pub(s), rs = survResp_(s, ans), k = keyOf(s);
+    if (s.set.edit) { var m = rs.filter(function (r) { return r.key === k; }).pop(); o.mine = m ? m.a : {}; }
+    if (s.set.summary) {
+      // everyone's picks for the choice questions; written answers stay with the survey makers
+      var keep = {};
+      s.qs.forEach(function (q) { if (CHOICE_T.indexOf(q.type) >= 0) { keep[q.q] = 1; (q.rows || []).forEach(function (rw) { keep[q.q + ' [' + rw + ']'] = 1; }); } });
+      o.sum = rs.map(function (r) { var a = {}; Object.keys(r.a).forEach(function (x) { if (keep[x]) a[x] = r.a[x]; }); return { a: a }; });
+    }
+    return o;
+  });
   if (canSurvey_(me)) {
     out.edit = true;
     out.all = defs.map(function (s) {
-      var resp = {};
-      ans.filter(function (a) { return a.sid === s.id; }).forEach(function (a) {
-        var r = resp[a.rid] = resp[a.rid] || { name: s.anon ? '' : a.name, on: a.on, a: {} };
-        r.a[a.q] = a.a;
-      });
-      return { id: s.id, title: s.title, desc: s.desc, open: s.open, isOpen: survOpen_(s), anon: s.anon, closes: s.closes, by: s.by, qs: s.qs,
-        resp: Object.keys(resp).map(function (k) { return resp[k]; }) };
+      return { id: s.id, title: s.title, desc: s.desc, open: s.open, isOpen: survOpen_(s), anon: s.anon, closes: s.closes, by: s.by, qs: s.qs, set: s.set || {},
+        resp: survResp_(s, ans).map(function (r) { return { name: r.name, on: r.on, a: r.a }; }) };
     });
   }
   return out;
 }
+function str_(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
+function strs_(a, n, len) { return (Array.isArray(a) ? a : []).map(function (o) { return str_(o, len || 150); }).filter(String).slice(0, n); }
 function cleanQs_(qs) {
-  return (qs || []).slice(0, 40).map(function (q, i) {
-    var t = Q_TYPES.indexOf(q.type) >= 0 ? q.type : 'text';
-    return { id: String(q.id || ('q' + (i + 1))).slice(0, 30), type: t, q: String(q.q || '').trim().slice(0, 300), req: !!q.req,
-      opts: (t === 'one' || t === 'many') ? (q.opts || []).map(function (o) { return String(o).trim().slice(0, 120); }).filter(String).slice(0, 20) : [] };
-  }).filter(function (q) { return q.q; });
+  var out = [], ids = {};
+  (Array.isArray(qs) ? qs : []).slice(0, 120).forEach(function (q, i) {
+    if (!q || typeof q !== 'object') return;
+    var t = (Q_TYPES.indexOf(q.type) >= 0 || B_TYPES.indexOf(q.type) >= 0) ? q.type : 'text';
+    var id = str_(q.id, 30) || ('q' + (i + 1)); while (ids[id]) id += 'x'; ids[id] = 1;
+    var o = { id: id, type: t, q: str_(q.q, 300) };
+    if (str_(q.desc, 1)) o.desc = str_(q.desc, 1000);
+    if (t === 'image') { o.url = /^https:\/\/[^\s"'<>]+$/.test(String(q.url || '')) ? str_(q.url, 600) : ''; if (o.url) out.push(o); return; }
+    if (t === 'video') { o.yt = /^[\w-]{11}$/.test(String(q.yt || '')) ? String(q.yt) : ''; if (o.yt) out.push(o); return; }
+    if (t === 'section') { o.after = str_(q.after, 30); out.push(o); return; }
+    if (t === 'title') { if (o.q || o.desc) out.push(o); return; }
+    if (!o.q) return;
+    o.req = !!q.req;
+    if (t === 'one' || t === 'many' || t === 'drop') {
+      o.opts = strs_(q.opts, 60);
+      if (t !== 'drop' && q.other) o.other = true;
+      if (q.shuffle) o.shuffle = true;
+      if (t !== 'many' && q.go && typeof q.go === 'object') {
+        var g = {}; o.opts.concat(o.other ? ['__other'] : []).forEach(function (k) { if (q.go[k]) g[k] = str_(q.go[k], 30); });
+        if (Object.keys(g).length) o.go = g;
+      }
+    }
+    if (t === 'grid1' || t === 'gridm') { o.rows = strs_(q.rows, 30); o.cols = strs_(q.cols, 15); }
+    if (t === 'scale') { o.min = +q.min === 0 ? 0 : 1; o.max = Math.max(2, Math.min(10, Math.round(+q.max || 5))); o.lo = str_(q.lo, 50); o.hi = str_(q.hi, 50); }
+    if (t === 'stars') o.max = Math.max(3, Math.min(10, Math.round(+q.max || 5)));
+    if (t === 'file') { o.kinds = strs_(q.kinds, 8, 10).filter(function (k) { return FILE_KINDS[k]; }); o.maxn = [1, 5, 10].indexOf(+q.maxn) >= 0 ? +q.maxn : 1; }
+    if (q.valid && typeof q.valid === 'object' && (t === 'text' || t === 'long' || t === 'many')) {
+      var v = q.valid; o.valid = { k: str_(v.k, 12), op: str_(v.op, 12), a: str_(v.a, 150), b: str_(v.b, 150), msg: str_(v.msg, 150) };
+    }
+    out.push(o);
+  });
+  // "go to" must name a section in this survey, or the end
+  var secs = { submit: 1 }; out.forEach(function (q) { if (q.type === 'section') secs[q.id] = 1; });
+  out.forEach(function (q) {
+    if (q.go) { Object.keys(q.go).forEach(function (k) { if (!secs[q.go[k]]) delete q.go[k]; }); if (!Object.keys(q.go).length) delete q.go; }
+    if (q.type === 'section' && q.after && !secs[q.after]) q.after = '';
+  });
+  return out;
 }
-// op: { t:'survey', put: { id, title, desc, anon, closes, qs, open } } or { t:'survey', del: id } or { t:'survey', id, open: true|false }
+function cleanSet_(s) {
+  s = s || {};
+  return { multi: !!s.multi, edit: !!s.edit, progress: s.progress !== false, shuffle: !!s.shuffle, summary: !!s.summary, thanks: str_(s.thanks, 300) };
+}
+// op: { t:'survey', put: { id, title, desc, anon, closes, qs, set, open } } or { t:'survey', del: id } or { t:'survey', id, open: true|false }
 function writeSurvey_(me, op) {
   var D = survDefs_(), sh = D.sh, c = D.cols, find = function (id) { return D.list.filter(function (s) { return s.id === id; })[0]; };
   if (op.del) {
@@ -1009,11 +1084,13 @@ function writeSurvey_(me, op) {
   if (op.put) {
     var p = op.put, id = String(p.id || '').slice(0, 60); if (!id) return [];
     var qs = cleanQs_(p.qs), title = String(p.title || '').trim().slice(0, 150) || 'Survey', was = find(id);
+    var json = JSON.stringify({ qs: qs, set: cleanSet_(p.set) });
+    if (json.length > 49000) throw new Error('This survey is too long to save. Remove some questions or choices.');
     var row = was ? sh.getRange(was.row, 1, 1, sh.getLastColumn()).getValues()[0] : Array(Math.max(sh.getLastColumn(), SURV_DEF_HEAD.length)).fill('');
     var set = function (col, v) { if (col) row[col - 1] = v; };
     set(c.title, title); set(c.desc, String(p.desc || '').trim().slice(0, 1000)); set(c.status, p.open === false ? 'Closed' : 'Open');
     set(c.anon, p.anon ? 'Yes' : 'No'); set(c.closes, /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(p.closes || '')) ? dateOf_(p.closes) : '');
-    set(c.qs, JSON.stringify(qs)); set(c.id, id);
+    set(c.qs, json); set(c.id, id);
     if (!was) { set(c.by, me.name); set(c.on, new Date()); }
     var r = was ? was.row : sh.getLastRow() + 1;
     sh.getRange(r, 1, 1, row.length).setValues([row]);
@@ -1027,28 +1104,107 @@ function writeSurvey_(me, op) {
   }
   return [];
 }
-// op: { t:'answer', id, a: { questionId: answer } }. Returns a log line, or '' when not allowed (closed, or already answered).
+// a survey's own folder inside "Survey Uploads"
+function survFolder_(s) {
+  var up = subfolder_('surveys'), name = (s.title.replace(/[\\/:*?"<>|]+/g, '-') || 'Survey') + ' (' + s.id.slice(0, 6) + ')';
+  var it = up.getFoldersByName(name);
+  return it.hasNext() ? it.next() : up.createFolder(name);
+}
+// req: { id: survey, qid: question, name, mime, data (base64) }. Saves one file someone is sending with their answers.
+function survFile_(me, req) {
+  var s = survDefs_().list.filter(function (x) { return x.id === req.id; })[0];
+  if (!s || !survOpen_(s)) return { ok: false, error: 'This survey is closed.' };
+  var q = s.qs.filter(function (x) { return x.id === req.qid && x.type === 'file'; })[0];
+  if (!q) return { ok: false, error: 'This question doesn’t take files.' };
+  var bytes = Utilities.base64Decode(req.data || '');
+  if (!bytes.length) return { ok: false, error: 'That file is empty.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  var mime = str_(req.mime, 120) || 'application/octet-stream';
+  if (q.kinds && q.kinds.length && !q.kinds.some(function (k) { return FILE_KINDS[k].test(mime); })) return { ok: false, error: 'This question doesn’t take that kind of file.' };
+  var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'file';
+  if (!s.anon) name = me.name + ' - ' + name;
+  var f = survFolder_(s).createFile(Utilities.newBlob(bytes, mime, name));
+  return { ok: true, fid: f.getId(), name: f.getName() };
+}
+// req: { name, mime, data }. A picture a survey maker puts in a survey: anyone with the link can see it.
+function survImg_(me, req) {
+  if (!canSurvey_(me)) return { ok: false, error: 'Only people who make surveys can add pictures.' };
+  var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 60);
+  if (!/^image\//.test(mime) || !bytes.length) return { ok: false, error: 'Choose a picture.' };
+  if (bytes.length > 5 * 1024 * 1024) return { ok: false, error: 'Pictures can be up to 5 MB.' };
+  var up = subfolder_('surveys'), it = up.getFoldersByName('Pictures'), dir = it.hasNext() ? it.next() : up.createFolder('Pictures');
+  var f = dir.createFile(Utilities.newBlob(bytes, mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'picture'));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+  catch (e) { return { ok: false, error: 'Drive would not share the picture. Paste a link to the picture instead.' }; }
+  return { ok: true, url: 'https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w1200' };
+}
+// one answer, cleaned for its question type
+function survClean_(s, q, v) {
+  var t = q.type, has = function (x) { return (q.opts || []).indexOf(x) >= 0; };
+  if (t === 'many') {
+    var arr = (Array.isArray(v) ? v : []).map(function (x) { return str_(x, 300); }).filter(String), other = '';
+    if (q.other) other = arr.filter(function (x) { return !has(x); })[0] || '';
+    return arr.filter(has).concat(other ? [other] : []).join(', ');
+  }
+  v = str_(Array.isArray(v) ? '' : v, 2000);
+  if (t === 'one') return has(v) || (q.other && v) ? v.slice(0, 300) : '';
+  if (t === 'drop') return has(v) ? v : '';
+  if (t === 'yesno') return /^(yes|no)$/i.test(v) ? (v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()) : '';
+  if (t === 'rating') return /^[1-5]$/.test(v) ? +v : '';
+  if (t === 'scale') return /^\d+$/.test(v) && +v >= q.min && +v <= q.max ? +v : '';
+  if (t === 'stars') return /^\d+$/.test(v) && +v >= 1 && +v <= q.max ? +v : '';
+  if (t === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  if (t === 'time') return /^\d{2}:\d{2}$/.test(v) ? v : '';
+  return v;
+}
+// op: { t:'answer', id, a: { questionId: answer }, change: true when changing an answer already sent }.
+// Returns a log line, or '' when not allowed (closed, already answered, or changing is off).
 function answer_(me, op) {
   var s = survDefs_().list.filter(function (x) { return x.id === op.id; })[0];
   if (!s || !survOpen_(s)) return '';
-  var key = survKey_(s.id, me.user);
-  if (survAnswers_().some(function (a) { return a.sid === s.id && a.key === key; })) return '';
+  var set = s.set || {}, key = survKey_(s.id, me.user), all = survAnswers_();
+  var prev = all.filter(function (a) { return a.sid === s.id && a.key === key; });
+  if (op.change) { if (!set.edit || !prev.length) return ''; }
+  else if (prev.length && !set.multi) return '';
   var a = op.a || {}, now = new Date(), rid = Utilities.getUuid().slice(0, 13), rows = [];
+  var put = function (q, v) { rows.push([s.title, s.anon ? dateOf_(key_(now)) : now, s.anon ? '' : me.name, q, v, s.id, rid, key]); };
+  var folder = null, lastRid = prev.length ? prev[prev.length - 1].rid : '';
   s.qs.forEach(function (q) {
+    if (B_TYPES.indexOf(q.type) >= 0) return;
     var v = a[q.id];
-    if (Array.isArray(v)) v = v.map(String).filter(function (x) { return q.opts.indexOf(x) >= 0; }).join(', ');
-    else v = String(v == null ? '' : v).trim().slice(0, 2000);
-    if (q.type === 'one' && v && q.opts.indexOf(v) < 0) v = '';
-    if (q.type === 'rating') v = /^[1-5]$/.test(v) ? +v : '';
-    if (q.type === 'yesno') v = /^(yes|no)$/i.test(v) ? (v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()) : '';
-    // anonymous: no name, and only the day (an exact time could show who it was)
-    rows.push([s.title, s.anon ? dateOf_(key_(now)) : now, s.anon ? '' : me.name, q.q, v, s.id, rid, key]);
+    if (q.type === 'grid1' || q.type === 'gridm') {
+      v = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+      (q.rows || []).forEach(function (rw) {
+        var x = v[rw], ok = function (c) { return (q.cols || []).indexOf(String(c)) >= 0; };
+        put(q.q + ' [' + rw + ']', q.type === 'gridm' ? (Array.isArray(x) ? x.map(String).filter(ok).join(', ') : '') : (ok(x) ? String(x) : ''));
+      });
+      return;
+    }
+    if (q.type === 'file') {
+      if (op.change && v === 'keep') { var old = prev.filter(function (p) { return p.rid === lastRid && p.q === q.q; })[0]; put(q.q, old ? old.a : ''); return; }
+      var links = [];
+      (Array.isArray(v) ? v : []).slice(0, q.maxn || 1).forEach(function (fid) {
+        try {
+          var f = DriveApp.getFileById(String(fid)), ps = f.getParents();
+          folder = folder || survFolder_(s);
+          if (ps.hasNext() && ps.next().getId() === folder.getId()) links.push(f.getUrl());
+        } catch (e) { /* not one of this survey's files */ }
+      });
+      put(q.q, links.join('\n'));
+      return;
+    }
+    put(q.q, survClean_(s, q, v));
   });
   if (!rows.length) return '';
   var sh = ansSheet_();
+  if (op.change) {
+    // replace the last answer sent; rows go from the bottom so the row numbers stay right
+    prev.filter(function (p) { return p.rid === lastRid; }).map(function (p) { return p.row; }).sort(function (x, y) { return y - x; })
+      .forEach(function (r) { sh.deleteRow(r); });
+  }
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, SURV_HEAD.length).setValues(rows);
   if (s.anon) { bump_(); return 'anon'; }
-  return 'Answered the survey: ' + s.title;
+  return (op.change ? 'Changed their answers to the survey: ' : 'Answered the survey: ') + s.title;
 }
 
 /* ===================== calendar ===================== */

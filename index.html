@@ -544,45 +544,79 @@
     </div>
   </div>
 </div>
-<div class="modal bs svmodal" id="svEdit" hidden>
+<div class="modal bs svmodal svedit" id="svEdit" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svETitle">
     <div class="grab" aria-hidden="true"></div>
-    <h2 id="svETitle">New survey</h2>
-    <label for="svTitle">Title</label>
-    <input id="svTitle" autocomplete="off" placeholder="e.g. Church retreat 2027">
-    <label for="svDesc">Description (optional)</label>
-    <textarea id="svDesc" rows="2" placeholder="What it’s for, and anything people should know"></textarea>
-    <div class="svopts">
-      <label class="chip ck"><input type="checkbox" id="svAnon"> Anonymous (names aren’t saved)</label>
-      <label class="svclose">Closes on (optional)<input type="date" id="svCloses"></label>
+    <div class="svetop"><h2 id="svETitle">New survey</h2><button type="button" class="svib" id="svEPrev" aria-label="Preview"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button></div>
+    <div class="svetabs" id="svETabs" role="tablist" aria-label="Survey parts"><button type="button" role="tab" data-tab="q" aria-selected="true">Questions</button><button type="button" role="tab" data-tab="s" aria-selected="false" tabindex="-1">Settings</button></div>
+    <div id="svEQ">
+      <div class="svq svtop">
+        <input id="svTitle" class="svqq big" autocomplete="off" placeholder="Survey title" aria-label="Survey title" maxlength="150">
+        <textarea id="svDesc" class="svqd" rows="2" placeholder="Description (optional)" aria-label="Description" maxlength="1000"></textarea>
+      </div>
+      <div id="svQs"></div>
     </div>
-    <h3 class="sech">Questions</h3>
-    <div id="svQs"></div>
-    <button id="svAddQ">+ Add question</button>
+    <div id="svES" hidden>
+      <div class="svset">
+        <label class="svsr2"><span>Anonymous<small>Names aren’t saved with answers</small></span><input type="checkbox" class="svsw" id="svAnon"></label>
+        <label class="svsr2"><span>One answer per person<small>Turn off to let people send more than one</small></span><input type="checkbox" class="svsw" id="svOne" checked></label>
+        <label class="svsr2"><span>Let people change their answer<small>From their Me tab, while the survey is open</small></span><input type="checkbox" class="svsw" id="svEditA"></label>
+        <label class="svsr2"><span>Show progress bar<small>When the survey has sections</small></span><input type="checkbox" class="svsw" id="svProg" checked></label>
+        <label class="svsr2"><span>Shuffle question order<small>Inside each section</small></span><input type="checkbox" class="svsw" id="svShuf"></label>
+        <label class="svsr2"><span>See results after answering<small>Charts of the choice questions, from their Me tab</small></span><input type="checkbox" class="svsw" id="svSum"></label>
+        <label class="svsr2 col" for="svCloses"><span>Closes on (optional)</span><input type="date" id="svCloses"></label>
+        <label class="svsr2 col" for="svThanks"><span>Thank-you message</span><textarea id="svThanks" rows="2" maxlength="300" placeholder="Your answers were sent."></textarea></label>
+      </div>
+    </div>
     <p class="fieldmsg" id="svEMsg" aria-live="polite"></p>
-    <div class="sfoot"><button id="svECancel">Cancel</button><button class="dark" id="svESave">Publish</button></div>
+    <div class="sfoot svefoot">
+      <div class="svrail" id="svRail" role="toolbar" aria-label="Add to the survey">
+        <button type="button" data-add="q" aria-label="Add question" title="Add question"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M8 12h8"/></svg></button>
+        <button type="button" data-add="imp" aria-label="Import questions" title="Import questions"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
+        <button type="button" data-add="title" aria-label="Add title and description" title="Add title and description"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>
+        <button type="button" data-add="image" aria-label="Add picture" title="Add picture"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM21 15l-5-5L5 21"/></svg></button>
+        <button type="button" data-add="video" aria-label="Add video" title="Add video"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM17 10l5-3v10l-5-3"/></svg></button>
+        <button type="button" data-add="section" aria-label="Add section" title="Add section"><svg class="svi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 14h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></svg></button>
+      </div>
+      <button id="svECancel">Cancel</button><button class="dark" id="svESave">Publish</button></div>
+  </div>
+  <div class="svpop" id="svPop" role="menu" hidden></div>
+</div>
+<div class="modal bs svmodal" id="svImp" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svITitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="svITitle">Import questions</h2>
+    <label for="svISel">From survey</label>
+    <select id="svISel"></select>
+    <div id="svIList" class="svilist"></div>
+    <div class="sfoot"><button id="svICancel">Cancel</button><button class="dark" id="svIAdd">Add questions</button></div>
   </div>
 </div>
 <div class="modal bs svmodal" id="svAnswer" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svATitle">
     <div class="grab" aria-hidden="true"></div>
-    <p class="eyebrow">Survey</p>
+    <p class="eyebrow" id="svAKind">Survey</p>
     <h2 id="svATitle"></h2>
     <p class="sub" id="svADesc"></p>
     <p class="hint" id="svANote"></p>
+    <div class="svprog" id="svAProg" hidden><i></i></div>
+    <p class="hint" id="svAPage" hidden></p>
     <form id="svForm" onsubmit="return false"></form>
+    <div id="svADone" hidden></div>
     <p class="fieldmsg" id="svAMsg" aria-live="polite"></p>
-    <div class="sfoot"><button id="svALater">Later</button><button class="dark" id="svASend">Send answers</button></div>
+    <div class="sfoot"><button id="svALater">Later</button><button id="svABack" hidden>Back</button><button class="dark" id="svASend">Send</button></div>
   </div>
 </div>
 <div class="modal bs svmodal" id="svResults" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="svRTitle">
     <div class="grab" aria-hidden="true"></div>
-    <p class="eyebrow">Results</p>
+    <p class="eyebrow">Answers</p>
     <h2 id="svRTitle"></h2>
     <p class="sub" id="svRSub"></p>
+    <label class="svsr2 svacc" id="svRAccW"><span>Accepting answers</span><input type="checkbox" class="svsw" id="svRAcc"></label>
+    <div class="svetabs" id="svRTabs" role="tablist" aria-label="Show answers by"><button type="button" role="tab" data-v="sum" aria-selected="true">Summary</button><button type="button" role="tab" data-v="q" aria-selected="false" tabindex="-1">Question</button><button type="button" role="tab" data-v="p" aria-selected="false" tabindex="-1">Person</button></div>
     <div id="svRes"></div>
-    <div class="sfoot"><button id="svRCopy">Copy results</button><button class="pri" id="svRClose">Close</button></div>
+    <div class="sfoot"><button id="svRCsv">Export</button><button id="svRCopy">Copy</button><button class="pri" id="svRClose">Close</button></div>
   </div>
 </div>
 <div class="modal bs" id="clView" hidden>
