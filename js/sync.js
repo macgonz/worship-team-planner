@@ -58,6 +58,8 @@
       session = { token: j.token, name: j.name, access: j.access, tabs: j.tabs || [] };
       store(SKEY, session); try { localStorage.setItem(LASTUSER, user); } catch (e2) { /* storage off */ }
       hideLogin();
+      // every log-in starts on the Me tab
+      if (location.hash !== '#me') history.replaceState(null, '', location.pathname + location.search + '#me');
       const w = waiters; waiters = [];
       if (!w.length) { location.reload(); return; } // logged in again after the session ended
       w.forEach(f => f(session));

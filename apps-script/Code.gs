@@ -23,6 +23,8 @@ var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups'
 var SURVEY_FOLDER_ID = '104irHuVcleUSaUURGnVsv-bK9yBuOf71';
 // The Drive folder for minutes of meetings uploaded on the Meetings tab.
 var MINUTES_FOLDER_ID = '1REXk7RvRo3O1q8MKRNbxrrhvJkXahfws';
+// The Drive folder for files (receipts and the like) attached to Finance income and expenses.
+var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -103,6 +105,7 @@ function handle_(req) {
     case 'svfile': return survFile_(me, req);
     case 'svimg': return survImg_(me, req);
     case 'minfile': return minFile_(me, req);
+    case 'finfile': return finFile_(me, req);
     case 'pushsub': return pushSub_(me, req);
     case 'pushunsub': return pushUnsub_(me, req);
     case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, text: nt.text }; }
@@ -858,7 +861,7 @@ function pmSeed_() {
 
 // "Finance" tab: one row per income or expense, in Thai Baht. "Finance Categories": the categories to pick from.
 // Only people with Finance in Extra tabs (and the Super User) can read or change them.
-var FIN_HEAD = ['Date', 'Type', 'Category', 'Description', 'Amount (THB)', 'Added by', 'Changed on', 'ID'];
+var FIN_HEAD = ['Date', 'Type', 'Category', 'Description', 'Amount (THB)', 'Added by', 'Changed on', 'ID', 'Files', 'Files (for the app)'];
 var FIN_CATS = { income: ['Tithes', 'Offerings', 'Love gifts', 'Other income'],
   expense: ['Rent', 'Utilities', 'Honorarium', 'Food and fellowship', 'Ministry supplies', 'Transportation', 'Events', 'Gifts', 'Other expenses'] };
 function canFin_(me) { return me.access === 'super' || (me.tabs || []).indexOf('finance') >= 0; }
@@ -869,7 +872,7 @@ function finSheet_() {
     sh.getRange(1, 1, 1, FIN_HEAD.length).setValues([FIN_HEAD]); header_(sh, FIN_HEAD.length);
     sh.getRange('A2:A').setNumberFormat('ddd mmm d, yyyy'); sh.getRange('E2:E').setNumberFormat('#,##0.00');
     sh.getRange('G2:G').setNumberFormat('mmm d, yyyy h:mm am/pm');
-    sh.setColumnWidth(1, 150); sh.setColumnWidth(3, 170); sh.setColumnWidth(4, 320); sh.setColumnWidth(5, 120); sh.hideColumns(8);
+    sh.setColumnWidth(1, 150); sh.setColumnWidth(3, 170); sh.setColumnWidth(4, 320); sh.setColumnWidth(5, 120); sh.hideColumns(8); sh.hideColumns(10);
   }
   return sh;
 }
@@ -887,7 +890,38 @@ function finCatSheet_() {
 function finCols_(sh) {
   var m = heads_(sh);
   return { w: m._w, date: col_(m, ['date']), type: col_(m, ['type']), cat: col_(m, ['category']), desc: col_(m, ['description']),
-    amt: col_(m, ['amount*']), by: col_(m, ['added by']), on: col_(m, ['changed on']), id: col_(m, ['id']) };
+    amt: col_(m, ['amount*']), by: col_(m, ['added by']), on: col_(m, ['changed on']), id: col_(m, ['id']),
+    files: col_(m, ['files']), fj: col_(m, ['files (for the app)']) };
+}
+// sheets made before files could be attached get the two columns at the end
+function finFileCols_(sh) {
+  var c = finCols_(sh);
+  if (c.files && c.fj) return c;
+  var w = sh.getLastColumn(), add = [];
+  if (!c.files) add.push('Files'); if (!c.fj) add.push('Files (for the app)');
+  sh.getRange(1, w + 1, 1, add.length).setValues([add]); header_(sh, w + add.length);
+  c = finCols_(sh); if (c.fj) sh.hideColumns(c.fj);
+  return c;
+}
+var FIN_MIME = /^(application\/pdf|image\/|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml|spreadsheetml)|application\/vnd\.ms-excel)/;
+// req: { name, mime, data (base64) }. A receipt or other file for an income or expense entry.
+function finFile_(me, req) {
+  if (!canFin_(me)) return { ok: false, error: 'Only people with Finance can attach files.' };
+  var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 120);
+  if (!bytes.length) return { ok: false, error: 'That file is empty.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  if (!FIN_MIME.test(mime)) return { ok: false, error: 'Attach a PDF, a picture, or a Word or Excel file.' };
+  var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'Receipt';
+  var f = DriveApp.getFolderById(FIN_FILES_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, name));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return { ok: true, fid: f.getId(), name: f.getName() };
+}
+function finFileOk_(fid) {
+  try {
+    var f = DriveApp.getFileById(fid), ps = f.getParents();
+    while (ps.hasNext()) if (ps.next().getId() === FIN_FILES_FOLDER_ID) { try { f.setTrashed(false); } catch (e) {} return true; } // back from Undo
+  } catch (e) {}
+  return false;
 }
 function finRead_() {
   var sh = finSheet_(), c = finCols_(sh), last = lastRow_(sh), rows = [];
@@ -896,7 +930,8 @@ function finRead_() {
     if (!(d instanceof Date) || isNaN(d)) return;
     var g = function (x) { return x ? r[x - 1] : ''; }, amt = Number(String(g(c.amt)).replace(/[^0-9.\-]/g, '')) || 0;
     var type = /^inc|^in$|cash in/i.test(String(g(c.type)).trim()) ? 'income' : 'expense';
-    rows.push({ id: String(g(c.id) || ('row' + (i + 2))), k: key_(d), type: type, cat: String(g(c.cat)).trim(), desc: String(g(c.desc)).trim(), amt: Math.abs(amt) });
+    var files = []; if (c.fj) try { files = JSON.parse(g(c.fj) || '[]'); } catch (e) {}
+    rows.push({ id: String(g(c.id) || ('row' + (i + 2))), k: key_(d), type: type, cat: String(g(c.cat)).trim(), desc: String(g(c.desc)).trim(), amt: Math.abs(amt), files: files });
   });
   var cs = finCatSheet_(), cats = { income: [], expense: [] };
   if (lastRow_(cs) >= 2) vals_(cs, 2, 1, lastRow_(cs) - 1, 2).forEach(function (r) {
@@ -907,15 +942,20 @@ function finRead_() {
 }
 // op: { t:'fin', put: [{ id, k, type, cat, desc, amt }], del: [id], cats: { income: [], expense: [] } }
 function writeFin_(me, op) {
-  var sh = finSheet_(), c = finCols_(sh), cur = finRead_(), log = [], byId = {}, money = function (n) { return '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+  var sh = finSheet_(), c = finFileCols_(sh), cur = finRead_(), log = [], byId = {}, money = function (n) { return '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
   cur.rows.forEach(function (r) { byId[r.id] = r; });
   var changed = false, now = new Date(), touched = {};
-  (op.del || []).forEach(function (id) { if (byId[id]) { log.push('Finance: removed ' + byId[id].desc + ' ' + money(byId[id].amt)); delete byId[id]; changed = true; } });
+  (op.del || []).forEach(function (id) { if (byId[id]) { log.push('Finance: removed ' + byId[id].desc + ' ' + money(byId[id].amt)); (byId[id].files || []).forEach(function (f) { minTrash_(f.fid); }); delete byId[id]; changed = true; } });
   (op.put || []).forEach(function (x) {
     if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(x.k || '')) || !x.id) return;
     var r = { id: String(x.id).slice(0, 60), k: x.k, type: x.type === 'income' ? 'income' : 'expense', cat: String(x.cat || '').trim().slice(0, 60),
-      desc: String(x.desc || '').trim().slice(0, 200), amt: Math.round(Math.abs(Number(x.amt) || 0) * 100) / 100 };
-    var was = byId[r.id];
+      desc: String(x.desc || '').trim().slice(0, 200), amt: Math.round(Math.abs(Number(x.amt) || 0) * 100) / 100,
+      files: (Array.isArray(x.files) ? x.files : []).slice(0, 5).map(function (f) { return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) }; }).filter(function (f) { return f.fid; }) };
+    var was = byId[r.id], had = {};
+    ((was && was.files) || []).forEach(function (f) { had[f.fid] = 1; });
+    r.files = r.files.filter(function (f) { return had[f.fid] || finFileOk_(f.fid); }); // only files in the Finance files folder
+    var keepF = {}; r.files.forEach(function (f) { keepF[f.fid] = 1; });
+    ((was && was.files) || []).forEach(function (f) { if (!keepF[f.fid]) minTrash_(f.fid); });
     if (was && JSON.stringify(was) === JSON.stringify(r)) return;
     log.push('Finance: ' + (was ? 'changed ' : 'added ') + (r.type === 'income' ? 'income ' : 'expense ') + (r.desc || r.cat) + ' ' + money(r.amt));
     byId[r.id] = r; touched[r.id] = 1; changed = true;
@@ -929,6 +969,8 @@ function writeFin_(me, op) {
       if (old) row = old.slice();
       row[c.date - 1] = dateOf_(r.k); row[c.type - 1] = r.type === 'income' ? 'Income' : 'Expense'; row[c.cat - 1] = r.cat;
       row[c.desc - 1] = r.desc; row[c.amt - 1] = r.amt; row[c.id - 1] = r.id;
+      row[c.files - 1] = (r.files || []).map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n');
+      row[c.fj - 1] = (r.files || []).length ? JSON.stringify(r.files) : '';
       if (touched[r.id] || !old) { row[c.by - 1] = me.name; row[c.on - 1] = now; }
       return row;
     });

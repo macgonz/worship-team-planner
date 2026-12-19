@@ -452,6 +452,10 @@
       <label class="wide">Category<select id="fnCat"></select></label>
       <label class="wide">Description<input type="text" id="fnDesc" autocomplete="off" placeholder="e.g. Mothers’ Day gifts"></label>
     </div>
+    <p class="mnh">Files <span class="sub">(optional, like a receipt)</span></p>
+    <div id="fnFiles"></div>
+    <label class="mnup" id="fnUp"><input type="file" id="fnPick" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" multiple hidden>⇧ Attach file</label>
+    <p class="hint">PDF, photos, Word or Excel. Up to 5 files, 10 MB each.</p>
     <p class="fieldmsg" id="fnMsg" aria-live="polite"></p>
     <div class="sfoot"><button class="ghostwarn" id="fnDel">Delete</button><button id="fnCancel">Cancel</button><button class="dark" id="fnSave">Save</button></div>
   </div>
@@ -472,6 +476,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fnRTitle">
     <div class="wtop">
       <div><h2 id="fnRTitle">Report</h2><p class="sub" id="fnRSub">Slides, 16:9. The PDF, JPG and PowerPoint look exactly like this.</p></div>
+      <div class="seg3" id="fnRKind" role="group" aria-label="Which report"><button type="button" data-k="gen" aria-pressed="true">One month</button><button type="button" data-k="mis" aria-pressed="false">Missions</button><button type="button" data-k="fp" aria-pressed="false">Faith Promise</button></div>
       <div class="wnav"><button id="fnRPrev" aria-label="Previous">&larr;</button><span id="fnRLabel"></span><button id="fnRNext" aria-label="Next">&rarr;</button></div>
     </div>
     <div class="a4wrap"><div class="fnslides" id="fnSlides"></div></div>

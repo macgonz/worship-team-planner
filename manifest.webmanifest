@@ -3,7 +3,7 @@
   "short_name": "BHBC Portal",
   "description": "Beacon of Hope Baptist Church worship team: Sunday line-ups, team, and meeting notes.",
   "id": "./",
-  "start_url": "./#sunday",
+  "start_url": "./#me",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
