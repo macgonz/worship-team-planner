@@ -55,7 +55,7 @@
       const cant = o.g !== 'p' && !ro2 ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
       return `<section class="hero" aria-label="Your next serving"><p class="herolbl">Your next serving</p><div class="herotop">` +
         `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3><p>${esc(soon(o.k) + ' · ' + subOf(o))}</p></div></div>${go}${cant}</section>`;
+        `<div class="herox"><h3>${esc(o.what)}</h3>${[soon(o.k), ...linesOf(o)].map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${go}${cant}</section>`;
     };
     const row = (o, n) => {
       const d = dOf(o.k), past = d < t, isNext = !hero && n === nextI, sn = isNext ? soon(o.k) : '';
