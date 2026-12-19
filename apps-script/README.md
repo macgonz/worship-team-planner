@@ -122,5 +122,9 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 
 - The **Schedule** tab has a **Speaker** column after the Usher columns, and the **Team** tab a **Speaker** checkbox column. On a sheet set up before Worship Speaker, the script adds both the first time it runs after the redeploy, ticks Ivan, Jeff, Mark Dexter, Jel and DJ (adding a Team row for anyone not there yet), and leaves every existing line-up as it was.
 - Any name can go in the Speaker column (an invited speaker); the dropdown lists the ticked speakers.
+
+## Prayer Meeting, January to March 2027
+
+The first time the script runs after the redeploy, it writes the January to March 2027 meetings from the printed schedules into the **Prayer Meeting Schedule** tab, replacing what was there for those months (a meeting on another date in those months, such as March 24, is removed; March 26 is Good Friday). A PM speaker already set for that week stays. It runs only once, so later changes made in the app or the sheet are kept.
 - Full Access, the Super User and the Worship Team admin can change speakers from the app. Everyone sees every speaker.
 

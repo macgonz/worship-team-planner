@@ -80,6 +80,7 @@ function doPost(e) {
 function handle_(req) {
   if (req.action === 'login') ensureTabsCol_();
   speakerSetup_();
+  pmImport27_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
@@ -812,7 +813,7 @@ function pmRead_() {
 // the lists of who can do each part, from the Prayer Meeting tab
 // nicknames on the Prayer Meeting tab, and the Display Name they stand for
 var PM_ALIAS = { 'chacha': 'Chacha', 'cha cha': 'Chacha', 'emmie': 'Emme', 'neng': 'Neneng', 'mac': 'Macel', 'yvon': 'Yvonne',
-  'anthony': 'Mark Anthony', 'nay tita': 'Tita', 'mel': 'Melcris', 'mec': 'Melcah' };
+  'anthony': 'Mark Anthony', 'nay tita': 'Tita', 'mel': 'Melcris', 'mec': 'Melcah', 'lisha': 'Licia', 'lishia': 'Licia' };
 function pmLists_() {
   var sh = ss_().getSheetByName(T_PM), out = { focus: [], song: [], leaders: [], speaker: [] };
   if (!sh || lastRow_(sh) < 2) return out;
@@ -886,7 +887,7 @@ var PM_SEED = [
   ['2027-1-6', '', 'Aldave Family', 'CJ', ['Chacha', 'Justine', 'Ces']],
   ['2027-1-13', '', 'Ancheta Family', 'Lorie', ['Venus', 'Jessa', 'Hydee']],
   ['2027-1-20', '', 'Bailes Family', 'Erica', ['Claire', 'Vhie', 'Marvin']],
-  ['2027-1-27', '', 'Bem', 'John Fred', ['Macel', 'Lisha', 'Emme']],
+  ['2027-1-27', '', 'Bem', 'John Fred', ['Macel', 'Licia', 'Emme']],
   ['2027-2-3', '', 'Beth', 'Dulce', ['Mike', 'Neneng', 'Alice']],
   ['2027-2-10', '', 'Bheb', 'Macel', ['Sila', 'Jane', 'Judith']],
   ['2027-2-17', '', 'Bobong', 'Yvonne', ['Joycel', 'Melcris', 'Mark Anthony']],
@@ -903,6 +904,26 @@ function pmSeed_() {
   var sh = pmSheet_();
   if (sh.getLastRow() < 2) writePM_({ days: PM_SEED.map(function (r) { return { k: r[0], note: r[1], focus: r[2], song: r[3], speaker: '', leaders: r[4] }; }) });
   pr.setProperty('pmSeeded', '1');
+}
+
+// once: January to March 2027 from the printed schedules replace what is on the tab for those months.
+// A PM speaker already set for that week stays.
+function pmImport27_() {
+  if (MEMO_.pm27) return; MEMO_.pm27 = 1;
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('pm27') === '1' || !ss_().getSheetByName(T_SCHED)) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    if (pr.getProperty('pm27') === '1') return;
+    var pm = pmRead_(), from = dateOf_('2027-1-1'), to = dateOf_('2027-3-31'), week = function (k) { return Math.floor((dateOf_(k) - dateOf_('2026-12-27')) / 6048e5 + 0.01); }; // weeks from Sunday
+    var old = Object.keys(pm.days).filter(function (k) { var d = dateOf_(k); return d >= from && d <= to; });
+    var spk = {}; old.forEach(function (k) { var s = pm.days[k].speaker; if (s && s !== 'NONE') spk[week(k)] = s; });
+    var keys = PM_SEED.map(function (r) { return r[0]; });
+    var days = old.filter(function (k) { return keys.indexOf(k) < 0; }).map(function (k) { return { k: k, del: true }; });
+    PM_SEED.forEach(function (r) { days.push({ k: r[0], note: r[1], focus: r[2], song: r[3], speaker: spk[week(r[0])] || '', leaders: r[4] }); });
+    writePM_({ days: days });
+    pr.setProperty('pm27', '1'); pr.setProperty('pmSeeded', '1'); bump_();
+  } finally { lock.releaseLock(); }
 }
 
 /* ===================== Finance ===================== */

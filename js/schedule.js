@@ -216,10 +216,17 @@ function pickFor(r,i,T,used,prev){const d=DATES[i],k=key(d);
 function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k]?JSON.parse(JSON.stringify(sched[k])):{},day={},used=new Map();
  const ids=only?(Array.isArray(only)?only:[only]):null,inIds=id=>!ids||ids.includes(id);
  const roles=ROLES.filter(r=>inIds(r.id)).sort((a,b)=>(b.id==='speaker')-(a.id==='speaker')||(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
- if(ids)ROLES.forEach(r=>{if(!inIds(r.id))(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
+ // the speaker comes first: filling speakers ignores the other roles, which then make room (followSpeaker)
+ if(ids)ROLES.forEach(r=>{if(!inIds(r.id)&&!inIds('speaker'))(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
  roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;const was=used.has(p);useAdd(used,p,r.id);if(!pinCounted)addT(T,r.id,p,i,was)}}});
  roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){let p='';if(r.id==='rehearsal'){const v={};ROLES.forEach(x=>v[x.id]=!inIds(x.id)?(old[x.id]||[]):(day[x.id]||[]));p=prefRL(v)}p=p||pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
- const out={};ROLES.forEach(r=>out[r.id]=!inIds(r.id)?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out}
+ const out={};ROLES.forEach(r=>out[r.id]=!inIds(r.id)?(old[r.id]||Array(r.n).fill('')):day[r.id]);sched[k]=out;
+ if(ids&&inIds('speaker'))followSpeaker(i)}
+// Worship Speaker is the main schedule: whoever speaks comes off any other part that Sunday, and the best fit takes it
+function followSpeaker(i){const k=key(DATES[i]),day=ensure(k),sp=day.speaker[0],out=[];if(!sp)return out;const T=tallies();
+ ROLES.forEach(x=>{if(x.id==='speaker')return;day[x.id].forEach((p,j)=>{if(p!==sp)return;day[x.id][j]='';delete pins[k+'|'+x.id+'|'+j];
+  const used=new Map();ROLES.forEach(y=>day[y.id].forEach(q=>{if(q)useAdd(used,q,y.id)}));
+  const q=pickFor(x,i,T,used);day[x.id][j]=q;if(q)addT(T,x.id,q,i,used.has(q));out.push({r:x,j,p:q})})});return out}
 const dayStr=d=>fmt(d,{month:'short',day:'numeric'});
 // after a change by hand: redo one role for the rest of that month (past Sundays and slots set by hand stay)
 function resolveMonth(rid,m,keep){
@@ -308,15 +315,17 @@ function undoTo(sn){restore(sn);save();all();toast('Undone.')}
 function withUndo(msg,sn){toastAction(msg,'Undo',()=>undoTo(sn),8000)}
 function candidates(rid,j){const i=cur,d=DATES[i],k=key(d),day=ensure(k),r=RO(rid),was=day[rid][j],T=tallies();
  const on=new Set();ROLES.forEach(x=>day[x.id].forEach((p,jj)=>{if(p&&!(x.id===rid&&jj===j))on.add(p)}));
- const list=team[rid].filter(p=>p!==was).map(p=>{let no='';
+ // the Worship Team follows the speaker: whoever speaks that Sunday isn't offered for any other part
+ const list=team[rid].filter(p=>p!==was&&(rid==='speaker'||!day.speaker.includes(p))).map(p=>{let no='';
   const where=ROLES.find(x=>(x.id===rid||!okPair(x.id,rid))&&day[x.id].some((q,jj)=>q===p&&!(x.id===rid&&jj===j)));
   const also=ROLES.find(x=>x.id!==rid&&okPair(x.id,rid)&&day[x.id].includes(p));
-  if(where)no=rid==='speaker'&&where.id!==rid?'On '+GNAME[grpOf(where.id)]+' this Sunday ('+where.one.toLowerCase()+'). Picking them takes them off it.':where.id==='speaker'?'Speaking this Sunday':'Already '+(where.id===rid?'on this Sunday':where.one.toLowerCase()+' this Sunday');
+  const moves=rid==='speaker'&&where&&where.id!==rid; // the team makes room for the speaker
+  if(where&&!moves)no='Already '+(where.id===rid?'on this Sunday':where.one.toLowerCase()+' this Sunday');
   else if(isAway(p,d))no='Away on this date';
   else if(isOut(k,p))no='Said they can’t make it';
   else{const q=clashWith(p,on);if(q)no='Kept apart from '+q+', who is on';else no=limitWhy(p,d,T,rid,!!also)}
   const m=T.mon[p+'|'+d.getMonth()]||0,y=T.tot[p]||0,adj=T.wk[p]&&(T.wk[p].has(i-1)||T.wk[p].has(i+1));
-  const why=(also?'Also '+also.one.toLowerCase()+' this Sunday · ':'')+(m?'Serves '+plural(m,'time')+' this month':'Not serving yet this month')+' · '+y+' this year'+(adj?' · also on a Sunday next to this one':'');
+  const why=(moves?GNAME[grpOf(where.id)]+' this Sunday ('+where.one.toLowerCase()+'); someone else takes that part · ':'')+(also?'Also '+also.one.toLowerCase()+' this Sunday · ':'')+(m?'Serves '+plural(m,'time')+' this month':'Not serving yet this month')+' · '+y+' this year'+(adj?' · also on a Sunday next to this one':'');
   return {p,no,why,s:score(r,i,T,p)}});
  const ok=list.filter(x=>!x.no).sort((a,b)=>a.s-b.s),no=list.filter(x=>x.no);
  return {was,ok,no,inv:was&&!team[rid].includes(was)?was:''}}
@@ -330,13 +339,12 @@ function openReplace(rid,j){const r=RO(rid),d=DATES[cur],c=candidates(rid,j);
   (rid==='speaker'?`<label class="opt inv"><input type="radio" name="rp" value="${esc(c.inv)}" data-inv ${c.inv&&R.pick===c.inv?'checked':''}><span class="av emp" aria-hidden="true">+</span><span class="ot"><b>Invited speaker</b><small>Someone not on the speakers list</small><input type="text" id="rInv" maxlength="60" autocomplete="off" placeholder="Name, e.g. Ptr. Samuel Lee" aria-label="Invited speaker’s name" value="${esc(c.inv)}"></span></label>`:'')+
   `<label class="opt"><input type="radio" name="rp" value="" ${R.pick===''?'checked':''}><span class="av emp" aria-hidden="true">–</span><span class="ot"><b>Leave open</b><small>Nobody for now</small></span></label>`+
   (team[rid].length<=1&&!c.was?'':'');
- $('rOutRow').hidden=!c.was;$('rOut').checked=true;$('rOutL').textContent=c.was?c.was+' can’t make it this Sunday':'';
- $('rBal').checked=true;$('rBalL').textContent='Re-balance '+fmt(d,{month:'long'})+' '+r.one.toLowerCase()+' turns';
+ $('rOutRow').hidden=!c.was;$('rOut').checked=false;$('rOutL').textContent=c.was?c.was+' can’t make it this Sunday':'';
+ $('rBal').checked=false;$('rBalL').textContent='Re-balance '+fmt(d,{month:'long'})+' '+r.one.toLowerCase()+' turns';
  replaceRefresh();openModal('rmodal','rOk')}
 function applyReplace(){const k=key(DATES[cur]),day=ensure(k),{rid,j,was,pick}=R;
  day[rid][j]=pick;if(pick)pins[k+'|'+rid+'|'+j]=true;else delete pins[k+'|'+rid+'|'+j];
- // the speaker comes off any other part they had that Sunday (that place is left open to fill)
- if(rid==='speaker'&&pick)ROLES.forEach(x=>{if(x.id!==rid)day[x.id].forEach((p,jj)=>{if(p===pick){day[x.id][jj]='';delete pins[k+'|'+x.id+'|'+jj]}})});
+ R.follow=rid==='speaker'&&pick?followSpeaker(cur):[];
  if(outs[k]&&pick)outs[k]=outs[k].filter(p=>p!==pick);
  if(was&&was!==pick&&$('rOut').checked&&!Object.values(day).flat().includes(was))(outs[k]=outs[k]||[]).includes(was)||(outs[k]=outs[k]||[]).push(was);
  if(outs[k]&&!outs[k].length)delete outs[k];
@@ -354,8 +362,8 @@ $('rOpts').addEventListener('input',e=>{if(e.target.id!=='rInv')return;const ra=
 $('rOpts').addEventListener('click',e=>{if(e.target.id==='rInv'){const ra=document.querySelector('#rOpts input[data-inv]');if(!ra.checked){ra.checked=true;replaceRefresh()}}});$('rBal').onchange=replaceRefresh;$('rOut').onchange=replaceRefresh;
 $('rCancel').onclick=()=>closeModal('rmodal');
 $('rOk').onclick=()=>{if(document.querySelector('#rOpts input[data-inv]:checked')&&!R.pick){$('rInv').focus();toast('Type the invited speaker’s name.');return}
- const sn=snap(),{was,pick,rid}=R,r=RO(rid),off=rid==='speaker'&&pick?ROLES.find(x=>x.id!==rid&&ensure(key(DATES[cur]))[x.id].includes(pick)):null;const ch=applyReplace();save();closeModal('rmodal');all();
- withUndo((pick?(was?pick+' replaces '+was+'.':pick+' fills the '+r.one.toLowerCase()+' slot.'):'Slot left open.')+(off?' '+pick+' is off '+off.one.toLowerCase()+' that Sunday; that place is open.':'')+(ch.length?' Also changed: '+ch.join('; ')+'.':''),sn)};
+ const sn=snap(),{was,pick,rid}=R,r=RO(rid);const ch=applyReplace(),fo=R.follow||[];save();closeModal('rmodal');all();
+ withUndo((pick?(was?pick+' replaces '+was+'.':pick+' fills the '+r.one.toLowerCase()+' slot.'):'Slot left open.')+fo.map(f=>' '+(f.p?f.p+' takes '+pick+'’s place as '+f.r.one.toLowerCase()+'.':pick+' is off '+f.r.one.toLowerCase()+'; that place is open.')).join('')+(ch.length?' Also changed: '+ch.join('; ')+'.':''),sn)};
 
 // ---------- Sunday actions ----------
 $('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);WR.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));Object.keys(pins).forEach(x=>{if(x.startsWith(k+'|')&&WIDS.includes(x.split('|')[1]))delete pins[x]});save();all();withUndo('Sunday cleared.',sn)};
@@ -794,13 +802,13 @@ Object.values(DUTIES).forEach(D=>{
  E(D,'mAuto').onclick=()=>openTA(D,'month');if(!D.noYear)E(D,'yAuto').onclick=()=>openTA(D,'year')});
 // auto assign: fill the coming Sundays of a month or the year with whoever served least and can make it
 function taRun(o){const D=o.D,ids=D.ids,idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon[D.k]),before={},tmp=[];
- idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=ids.map(r=>day[r].slice());
+ idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=ROLES.map(r=>day[r.id].slice());
   ids.forEach(r=>day[r].forEach((p,j)=>{const pk=k+'|'+r+'|'+j;if(!p)return;
    if(isPin(k,r,j)){if(!o.keep){delete pins[pk];day[r][j]=''}return}
    if(o.redo)day[r][j]='';else{pins[pk]=true;tmp.push(pk)}}))}); // filled places stay: held like names set by hand while filling
  const rl0=roleLim;roleLim=Object.assign({},roleLim);ids.forEach(r=>{if(o.max)roleLim[r]=o.max;else delete roleLim[r]});
  try{const T=tallies();idx.forEach(i=>fillDay(i,T,ids,null,true))}finally{roleLim=rl0;tmp.forEach(pk=>delete pins[pk])}
- const ch=[];idx.forEach(i=>{const k=key(DATES[i]),day=sched[k];ids.forEach((r,n)=>day[r].forEach((p,j)=>{const was=before[k][n][j]||'';if(p!==was)ch.push(dayStr(DATES[i])+' '+RO(r).tag+': '+(was||'Open')+' → '+(p||'Open'))}))});
+ const ch=[];idx.forEach(i=>{const k=key(DATES[i]),day=sched[k];ROLES.forEach((r,n)=>day[r.id].forEach((p,j)=>{const was=before[k][n][j]||'';if(p!==was)ch.push(dayStr(DATES[i])+' '+r.tag+': '+(was||'Open')+' → '+(p||'Open'))}))});
  return {ch,n:idx.length}}
 const taOpts=()=>({D:TA.D,scope:TA.scope,keep:$('taKeep').checked,redo:$('taRedo').checked,max:+$('taMax').value||0});
 function openTA(D,scope){TA={D,scope};$('taMonth').textContent=fmt(new Date(year,tMon[D.k],1),{month:'long',year:'numeric'});$('taYear').textContent='All of '+year;
