@@ -1375,3 +1375,4 @@ a.mnf:hover{border-color:var(--acc)}
 .ssg td.i{font-style:italic}
 .ssg.c5{font-size:12px}.ssg.c5 thead th:first-child,.ssg.c5 tbody th[scope=row]{width:72px}
 .fnopnow{margin:10px 0 0}
+@media(max-width:380px){header.app .kicker{font-size:11px;letter-spacing:0}}
