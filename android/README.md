@@ -4,7 +4,8 @@ A small Android app that opens the BHBCapp site full screen, using Chrome undern
 
 - Package: `com.bhbc.bhbcapp`
 - Opens: `https://macgonz.github.io/worship-team-planner/` (set in `app/build.gradle`)
-- Download: `downloads/BHBCapp-1.0.apk` in this repository, or from the site at `/downloads/BHBCapp-1.0.apk`
+- Download: `downloads/BHBCapp-1.1.apk` in this repository, or from the site at `/downloads/BHBCapp-1.1.apk`. It installs over 1.0 and keeps the log-in.
+- Notices: from 1.1, notices from the site (new minutes, new surveys) show as BHBCapp's own, with its icon and a dot on the app icon. Android 13 and newer asks once to allow them.
 
 The app shows the live site, so changes to the site reach the app without a new APK. Build a new APK only to change the name, icon, address, or version.
 

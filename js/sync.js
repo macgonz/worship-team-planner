@@ -69,7 +69,9 @@
   function logout(expired) {
     const t = session && session.token;
     session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache'); localStorage.removeItem('bhbc-pm'); localStorage.removeItem('bhbc-fin'); localStorage.removeItem('bhbc-surv'); localStorage.removeItem('bhbc-cal');
-    if (t && !expired) call('logout', { token: t }).catch(() => {});
+    const ep = localStorage.getItem('bhbc-push-ep'); localStorage.removeItem('bhbc-push-who');
+    try { if (window.caches) caches.delete('bhbc-auth'); } catch (e) { /* no cache storage */ }
+    if (t && !expired) call('logout', Object.assign({ token: t }, ep ? { endpoint: ep } : {})).catch(() => {});
     if (expired) showLogin('Please log in again.'); else location.reload();
   }
 
@@ -80,6 +82,7 @@
 
   window.BHBC = {
     get online() { return !!apiUrl(); },
+    get apiUrl() { return apiUrl(); },
     get me() { return session; },
     call, ready, logout, saveToDrive, showLogin,
     setMe(m) { if (session && m) { session.name = m.name; session.access = m.access; session.tabs = m.tabs || []; store(SKEY, session); } }

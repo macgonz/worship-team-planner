@@ -414,7 +414,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.22';
+const APP_VERSION = '3.23';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
@@ -461,3 +461,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 }
+
+/* What is new on the Me tab (surveys to answer, new minutes): the red dot on Me, and the number on the
+   home-screen icon where the phone shows one (iPhone Home Screen app, installed app on a computer). */
+window.BHBC_NOTE = (function () {
+  const n = {};
+  function update() {
+    const total = Object.keys(n).reduce((s, k) => s + n[k], 0), tab = document.getElementById('t-me');
+    if (tab) { tab.classList.toggle('svdot', total > 0); tab.setAttribute('aria-label', total ? 'Me, ' + total + ' new' : 'Me'); }
+    try { if (total && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { /* no badges here */ }
+    return total;
+  }
+  return { set(k, v) { n[k] = v || 0; return update(); }, get total() { return Object.keys(n).reduce((s, k) => s + n[k], 0); } };
+})();

@@ -64,9 +64,7 @@
   /* ---------- Me tab: surveys to answer, and ones you answered ---------- */
   function renderMe() {
     const box = $('meSurvey');
-    const n = me() ? sv.todo.length : 0, tab = $('t-me');
-    tab.classList.toggle('svdot', n > 0);
-    tab.setAttribute('aria-label', n ? 'Me, ' + plural(n, 'survey') + ' to answer' : 'Me');
+    BHBC_NOTE.set('surv', me() ? sv.todo.length : 0);
     if (!me()) { box.innerHTML = ''; return; }
     box.innerHTML = sv.todo.map(s =>
       `<div class="card svnote"><div class="svnb"><p class="eyebrow">New survey</p><b>${esc(s.title)}</b>` +

@@ -79,7 +79,11 @@ function handle_(req) {
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
-    case 'logout': endSession_(req.token); return { ok: true };
+    case 'logout': {
+      // this phone stops getting the person's notices
+      if (req.endpoint) { var who = session_(req.token); if (who) pushUnsub_(who, req); }
+      endSession_(req.token); return { ok: true };
+    }
   }
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
@@ -99,6 +103,9 @@ function handle_(req) {
     case 'svfile': return survFile_(me, req);
     case 'svimg': return survImg_(me, req);
     case 'minfile': return minFile_(me, req);
+    case 'pushsub': return pushSub_(me, req);
+    case 'pushunsub': return pushUnsub_(me, req);
+    case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, text: nt.text }; }
     case 'admin': return admin_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
@@ -392,7 +399,8 @@ function readAll_() {
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
-  return [ver_(), fv, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(',')].join('|');
+  var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
+  return [ver_(), fv, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
   var b = base_(), d = b.all;
@@ -401,7 +409,8 @@ function loadFor_(me) {
   if (canFin_(me)) d.fin = b.fin;
   d.surveys = surveysFor_(me, b);
   d.cal = calFor_(me, b);
-  if (canMinView_(me)) d.minutes = b ? b.mins : minRead_();
+  if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
+  try { d.vapid = vapid_().pub; } catch (e) { /* no notices without the key */ }
   if (me.access === 'user') {
     // Users see the whole line-up for this month only (the month of the coming Sunday);
     // other months show only their own turns.
@@ -427,12 +436,15 @@ function loadFor_(me) {
 /* ===================== saving ===================== */
 
 function save_(me, ops) {
-  var lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock(), res, pushAll = false, pushMine = false;
   lock.waitLock(25000);
   try {
     var log = [], rejected = 0, cells = [], outOps = [], info = {};
     ops.forEach(function (op) {
-      if (op.t === 'cell') {
+      if (op.t === 'minseen') {
+        if (!canMinView_(me)) { rejected++; return; }
+        markMinSeen_(me, op.ids, base_()); pushMine = true;
+      } else if (op.t === 'cell') {
         var ok = isFull_(me.access) || (EDIT[me.access] || []).indexOf(op.r) >= 0;
         if (ok) cells.push(op); else rejected++;
       } else if (op.t === 'out') {
@@ -462,13 +474,13 @@ function save_(me, ops) {
         log.push('Saved meeting summary: ' + (op.title || 'Team meeting'));
       } else if (op.t === 'survey') {
         if (!canSurvey_(me)) { rejected++; return; }
-        log = log.concat(writeSurvey_(me, op));
+        var sl = writeSurvey_(me, op); log = log.concat(sl); if (sl.length) pushAll = true;
       } else if (op.t === 'answer') {
-        var r = answer_(me, op);
+        var r = answer_(me, op); pushMine = true;
         if (!r) rejected++; else if (r !== 'anon') log.push(r); // anonymous answers are not in the change log
       } else if (op.t === 'min') {
         if (!canMinEdit_(me)) { rejected++; return; }
-        log = log.concat(writeMin_(me, op));
+        var ml = writeMin_(me, op); log = log.concat(ml); if (ml.length) pushAll = true;
       } else if (op.t === 'fin') {
         if (!canFin_(me)) { rejected++; return; }
         log = log.concat(writeFin_(me, op));
@@ -489,8 +501,11 @@ function save_(me, ops) {
       ls.getRange(2, 1, lines.length, 3).setValues(lines.map(function (t) { return [now, me.name, t]; }));
     }
     var v = log.length ? bump_() : ver_();
-    return { ok: true, ver: v, rejected: rejected, info: info };
+    res = { ok: true, ver: v, rejected: rejected, info: info };
   } finally { lock.releaseLock(); }
+  // phone notices, after the lock so other saves don't wait; a failure here never undoes the save
+  try { if (pushAll) res.pushed = pushNew_(me); else if (pushMine) noteMine_(me); } catch (e) { console.error('push: ' + e); }
+  return res;
 }
 
 function writeCells_(cells) {
@@ -1287,6 +1302,160 @@ function writeMin_(me, op) {
   if (j >= 0) sh.getRange(j + 2, 1, 1, 8).setValues([row]);
   else sh.getRange(Math.max(last, 1) + 1, 1, 1, 8).setValues([row]);
   return ['Minutes: ' + (j >= 0 ? 'changed ' : 'added ') + title + ' (' + fmtD(x.k) + ')'];
+}
+
+/* ===================== Phone notifications (Web Push) ===================== */
+// The script sends an empty push to each phone that turned notices on. The phone then asks the script
+// (action 'notes') what is new and shows it. Pushes are signed with the church's own key (VAPID, ES256),
+// made once and kept in the script properties, so no outside account is needed.
+var PUSH_SUB = 'https://macgonz.github.io/worship-team-planner/'; // who is sending, as push services ask
+var MIN_NEW_DAYS = 30;
+
+// P-256 curve arithmetic with BigInt
+var EC_ = (function () {
+  var B = function (h) { return BigInt('0x' + h); };
+  var P = B('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  var N = B('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  var G = [B('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+  var Z = BigInt(0), ONE = BigInt(1), TWO = BigInt(2), THREE = BigInt(3), FOUR = BigInt(4), EIGHT = BigInt(8);
+  function mod(a, m) { var r = a % m; return r < Z ? r + m : r; }
+  function inv(a, m) {
+    var lm = ONE, hm = Z, low = mod(a, m), high = m;
+    while (low > ONE) { var q = high / low, nm = hm - lm * q, nw = high - low * q; hm = lm; lm = nm; high = low; low = nw; }
+    return mod(lm, m);
+  }
+  // Jacobian coordinates [X, Y, Z]; null is the point at infinity
+  function dbl(p) {
+    if (!p || p[1] === Z) return null;
+    var X = p[0], Y = p[1], Zz = p[2], YY = mod(Y * Y, P), S = mod(FOUR * X * YY, P), ZZ = mod(Zz * Zz, P);
+    var M = mod(THREE * (X - ZZ) * (X + ZZ), P), X3 = mod(M * M - TWO * S, P);
+    return [X3, mod(M * (S - X3) - EIGHT * YY * YY, P), mod(TWO * Y * Zz, P)];
+  }
+  function add(p, q) {
+    if (!p) return q; if (!q) return p;
+    var Z1Z1 = mod(p[2] * p[2], P), Z2Z2 = mod(q[2] * q[2], P);
+    var U1 = mod(p[0] * Z2Z2, P), U2 = mod(q[0] * Z1Z1, P), S1 = mod(p[1] * q[2] * Z2Z2, P), S2 = mod(q[1] * p[2] * Z1Z1, P);
+    if (U1 === U2) return S1 === S2 ? dbl(p) : null;
+    var H = mod(U2 - U1, P), R = mod(S2 - S1, P), HH = mod(H * H, P), HHH = mod(H * HH, P), V = mod(U1 * HH, P);
+    var X3 = mod(R * R - HHH - TWO * V, P);
+    return [X3, mod(R * (V - X3) - S1 * HHH, P), mod(H * p[2] * q[2], P)];
+  }
+  function mul(k, pt) {
+    var r = null, q = [pt[0], pt[1], ONE];
+    while (k > Z) { if (k & ONE) r = add(r, q); q = dbl(q); k >>= ONE; }
+    if (!r) return null;
+    var zi = inv(r[2], P), zi2 = mod(zi * zi, P);
+    return [mod(r[0] * zi2, P), mod(r[1] * zi2 * zi, P)];
+  }
+  return { P: P, N: N, G: G, mod: mod, inv: inv, mul: mul };
+})();
+function bytesOf_(x) { return x.map(function (b) { return b & 255; }); }     // Apps Script bytes are -128..127
+function sbytes_(a) { return a.map(function (b) { return b > 127 ? b - 256 : b; }); }
+function big_(a) { var h = ''; bytesOf_(a).forEach(function (b) { h += (b < 16 ? '0' : '') + b.toString(16); }); return BigInt('0x' + (h || '0')); }
+function b32_(n) { var h = n.toString(16); while (h.length < 64) h = '0' + h; var out = []; for (var i = 0; i < 64; i += 2) out.push(parseInt(h.substr(i, 2), 16)); return out; }
+function b64u_(a) { return Utilities.base64EncodeWebSafe(sbytes_(a)).replace(/=+$/, ''); }
+function hmac_(key, msg) { return bytesOf_(Utilities.computeHmacSha256Signature(sbytes_(msg), sbytes_(key))); }
+function sha_(s) { return bytesOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
+
+// the church's push key: made once
+function vapid_() {
+  if (MEMO_.vapid) return MEMO_.vapid;
+  var pr = PropertiesService.getScriptProperties(), d = pr.getProperty('vapidD'), pub = pr.getProperty('vapidPub');
+  if (!d || !pub) {
+    var seed = sha_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now());
+    var dn = EC_.mod(big_(seed), EC_.N - BigInt(1)) + BigInt(1), Q = EC_.mul(dn, EC_.G);
+    d = dn.toString(16); pub = b64u_([4].concat(b32_(Q[0]), b32_(Q[1])));
+    pr.setProperty('vapidD', d); pr.setProperty('vapidPub', pub);
+  }
+  return (MEMO_.vapid = { d: BigInt('0x' + d), pub: pub });
+}
+// ES256 signature (deterministic k, RFC 6979), as the 64-byte r||s
+function es256_(msg, d) {
+  var N = EC_.N, h = sha_(msg), e = EC_.mod(big_(h), N), x = b32_(d), hb = b32_(e);
+  var V = [], K = [], i; for (i = 0; i < 32; i++) { V.push(1); K.push(0); }
+  K = hmac_(K, V.concat([0], x, hb)); V = hmac_(K, V);
+  K = hmac_(K, V.concat([1], x, hb)); V = hmac_(K, V);
+  for (;;) {
+    V = hmac_(K, V); var k = big_(V);
+    if (k > BigInt(0) && k < N) {
+      var R = EC_.mul(k, EC_.G), r = EC_.mod(R[0], N);
+      var s = EC_.mod(EC_.inv(k, N) * (e + r * d), N);
+      if (r > BigInt(0) && s > BigInt(0)) return b32_(r).concat(b32_(s));
+    }
+    K = hmac_(K, V.concat([0])); V = hmac_(K, V);
+  }
+}
+function vapidJwt_(aud) {
+  var c = CacheService.getScriptCache(), key = 'vj_' + sha_(aud).slice(0, 8).join('.'), hit = c.get(key);
+  if (hit) return hit;
+  var enc = function (o) { return Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8).replace(/=+$/, ''); };
+  var body = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH_SUB });
+  var jwt = body + '.' + b64u_(es256_(body, vapid_().d));
+  c.put(key, jwt, 11 * 3600);
+  return jwt;
+}
+
+// where each person's phones receive pushes: script property p_<user> = [endpoint, ...]
+var PUSH_HOST = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|mozilla\.com|mozaws\.net|notify\.windows\.com)\//i;
+function subsOf_(user) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('p_' + user) || '[]'); } catch (e) { return []; } }
+function setSubs_(user, list) { var pr = PropertiesService.getScriptProperties(); if (list.length) pr.setProperty('p_' + user, JSON.stringify(list.slice(-5))); else pr.deleteProperty('p_' + user); }
+function pushSub_(me, req) {
+  var ep = String(req.endpoint || '');
+  if (!PUSH_HOST.test(ep) || ep.length > 1000) return { ok: false, error: 'This browser’s notice service isn’t supported.' };
+  // one phone belongs to one person: take it off anyone else who used it before
+  accessRows_().forEach(function (a) { if (a.user !== me.user) { var l = subsOf_(a.user); if (l.indexOf(ep) >= 0) setSubs_(a.user, l.filter(function (x) { return x !== ep; })); } });
+  var mine = subsOf_(me.user).filter(function (x) { return x !== ep; }); mine.push(ep); setSubs_(me.user, mine);
+  PropertiesService.getScriptProperties().setProperty('pn_' + me.user, String(notes_(me).n));
+  return { ok: true };
+}
+function pushUnsub_(me, req) { setSubs_(me.user, subsOf_(me.user).filter(function (x) { return x !== req.endpoint; })); return { ok: true }; }
+
+// minutes a person has seen: script property ms_<user> = [id, ...]
+function minSeen_(user) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ms_' + user) || '[]'); } catch (e) { return []; } }
+function markMinSeen_(me, ids, b) {
+  var have = {}; (b.mins || []).forEach(function (m) { have[m.id] = 1; });
+  var seen = minSeen_(me.user).concat((ids || []).map(String)).filter(function (id, i, a) { return have[id] && a.indexOf(id) === i; });
+  PropertiesService.getScriptProperties().setProperty('ms_' + me.user, JSON.stringify(seen));
+}
+function minNew_(u, b, seen) {
+  if (!canMinView_(u)) return [];
+  var cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - MIN_NEW_DAYS);
+  return (b.mins || []).filter(function (m) { return m.on && dateOf_(m.on) >= cut && m.by !== u.name && seen.indexOf(m.id) < 0; })
+    .sort(function (x, y) { return dateOf_(y.on) - dateOf_(x.on); });
+}
+// what is new on a person's Me tab: new minutes and surveys to answer
+function notes_(u, b) {
+  b = b || base_();
+  var mins = minNew_(u, b, minSeen_(u.user)), todo = surveysFor_(u, b).todo || [];
+  var items = mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; })
+    .concat(todo.map(function (s) { return 'New survey: ' + s.title + '. Tap to answer.'; }));
+  var n = items.length;
+  return { n: n, text: n ? items[0] + (n > 1 ? ' (and ' + (n - 1) + ' more)' : '') : '' };
+}
+// after a change: anyone whose count went up gets a push. The person who made the change only has their count noted.
+function pushNew_(me) {
+  var pr = PropertiesService.getScriptProperties(), b = base_(), reqs = [], who = [];
+  accessRows_().forEach(function (u) {
+    var subs = subsOf_(u.user); if (!subs.length) return;
+    var n = notes_(u, b).n, was = +(pr.getProperty('pn_' + u.user) || 0);
+    if (n !== was) pr.setProperty('pn_' + u.user, String(n));
+    if (n <= was || u.user === me.user) return;
+    subs.forEach(function (ep) {
+      var aud = ep.match(/^https:\/\/[^\/]+/)[0];
+      reqs.push({ url: ep, method: 'post', payload: '', muteHttpExceptions: true,
+        headers: { Authorization: 'vapid t=' + vapidJwt_(aud) + ', k=' + vapid_().pub, TTL: '86400', Urgency: 'high', Topic: 'bhbc-new' } });
+      who.push([u.user, ep]);
+    });
+  });
+  if (!reqs.length) return 0;
+  var res = UrlFetchApp.fetchAll(reqs);
+  res.forEach(function (r, i) { var c = r.getResponseCode(); if (c === 404 || c === 410) setSubs_(who[i][0], subsOf_(who[i][0]).filter(function (x) { return x !== who[i][1]; })); });
+  return reqs.length;
+}
+// only the acting person's count, after they answer a survey or see minutes (so a later new thing pushes again)
+function noteMine_(me) {
+  if (!subsOf_(me.user).length) return;
+  PropertiesService.getScriptProperties().setProperty('pn_' + me.user, String(notes_(me).n));
 }
 
 /* ===================== calendar ===================== */

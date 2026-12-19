@@ -1336,3 +1336,7 @@ a.mnf:hover{border-color:var(--acc)}
 @media(max-width:420px){.mncard{gap:10px;padding:12px}.mnacts{flex-direction:column}}
 .modal.bs label.mnup{margin:8px 0 0;font-size:15px}
 .modal.bs label.mnup[hidden]{display:none}
+/* New minutes card on the Me tab */
+.mnnb{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+.mnnb .linkb{font-size:14px;min-height:32px}
+.svnote .pushx{font-size:14px;min-height:32px}
