@@ -37,7 +37,8 @@ var ROLES = [
   { id: 'rehearsal', team: 'Rehearsal leader', one: 'Rehearsal leader', n: 1 },
   { id: 'kids', team: 'Kids teacher', one: 'Kids teacher', n: 1 },
   { id: 'juniors', team: 'Juniors teacher', one: 'Juniors teacher', n: 1 },
-  { id: 'ushers', team: 'Usher', one: 'Usher', n: 2 }
+  { id: 'ushers', team: 'Usher', one: 'Usher', n: 2 },
+  { id: 'speaker', team: 'Speaker', one: 'Speaker', n: 1 } // Worship Speaker: may be on the Worship Team, never on the same Sunday
 ];
 var WT = ['lead', 'guitar', 'bass', 'piano', 'cajon', 'singers', 'rehearsal'];
 // What each kind of admin may change on the line-up.
@@ -48,7 +49,7 @@ var OWN = { ss: TEACH, us: ['ushers'] };
 var DUTIES = [TEACH, ['ushers']];
 function isFull_(a) { return a === 'full' || a === 'super'; }
 
-var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
+var EDIT = { full: null, super: null, wt: WT.concat(['speaker']), ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
@@ -78,6 +79,7 @@ function doPost(e) {
 
 function handle_(req) {
   if (req.action === 'login') ensureTabsCol_();
+  speakerSetup_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
@@ -421,7 +423,7 @@ function loadFor_(me) {
     var next = Object.keys(d.sched).map(dateOf_).filter(function (x) { return x >= now; }).sort(function (a, b) { return a - b; })[0] || now;
     var y = next.getFullYear(), m = next.getMonth();
     // teachers and ushers see their whole schedule (the Month and Year pages of Teaching and Ushers)
-    var mine = [];
+    var mine = ['speaker']; // everyone sees who speaks
     DUTIES.forEach(function (ids) { if (ids.some(function (r) { return (d.team[r] || []).indexOf(me.name) >= 0; })) mine = mine.concat(ids); });
     Object.keys(d.sched).forEach(function (k) {
       var dt = dateOf_(k);
@@ -529,10 +531,56 @@ function writeCells_(cells) {
     if (was !== now) log.push(Utilities.formatDate(dateOf_(op.k), tz_(), 'EEE MMM d') + ' · ' + label_(op.r, op.j) + ': ' + (was || 'open') + ' → ' + (now || 'open'));
   });
   if (added) data.sort(function (a, b) { return a[0] - b[0]; });
-  data.forEach(function (r, i) { r[width - 2] = '=IF(COUNTBLANK(B' + (i + 2) + ':O' + (i + 2) + ')=0,"✓ All set",COUNTBLANK(B' + (i + 2) + ':O' + (i + 2) + ')&" open")'; });
+  data.forEach(function (r, i) { r[width - 2] = statusF_(i + 2); });
   if (data.length) sh.getRange(2, 1, data.length, width).setValues(data);
   if (added) styleSchedule_(sh);
   return log;
+}
+
+// the Status cell of a Schedule row: how many places are still open
+function statusF_(row) {
+  var rg = 'B' + row + ':' + colL_(slotIds_().length + 1) + row;
+  return '=IF(COUNTBLANK(' + rg + ')=0,"✓ All set",COUNTBLANK(' + rg + ')&" open")';
+}
+function colL_(n) { var s = ''; while (n) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - 1 - m) / 26; } return s; }
+
+/* Worship Speaker, added to a sheet set up before it existed: a Speaker column on the Schedule tab (after the
+   Usher columns), a Speaker checkbox column on the Team tab with the church's speakers ticked, and its dropdown list. Runs once. */
+var SPEAKERS = ['Ivan', 'Jeff', 'Mark Dexter', 'Jel', 'DJ'];
+function speakerSetup_() {
+  if (MEMO_.spk) return; MEMO_.spk = 1;
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('spk') === '1') return;
+  var ss = ss_(), sc = ss.getSheetByName(T_SCHED), tm = ss.getSheetByName(T_TEAM);
+  if (!sc || !tm) return; // not set up yet: setting up makes these columns
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    if (pr.getProperty('spk') === '1') return;
+    var at = slotIds_().length + 1; // the Speaker column of the Schedule tab
+    if (String(sc.getRange(1, at).getValue()).trim().toLowerCase() !== 'speaker') {
+      sc.insertColumnBefore(at); sc.getRange(1, at).setValue('Speaker');
+      var last = sc.getLastRow();
+      for (var row = 2; row <= last; row++) if (sc.getRange(row, 1).getValue() instanceof Date) sc.getRange(row, at + 1).setValue(statusF_(row));
+    }
+    var m = heads_(tm), c = col_(m, ['speaker']), nameC = col_(m, ['display name', 'name']), userC = col_(m, ['user name', 'username', 'user']);
+    if (!c && nameC) {
+      c = m._w + 1; tm.getRange(1, c).setValue('Speaker');
+      var tl = tm.getLastRow(), names = tl > 1 ? tm.getRange(2, nameC, tl - 1, 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); }) : [];
+      SPEAKERS.forEach(function (n) {
+        var i = names.indexOf(n.toLowerCase()), row = i >= 0 ? i + 2 : 0;
+        if (!row) { row = 2 + names.length; names.push(n.toLowerCase()); tm.getRange(row, nameC).setValue(n); if (userC) tm.getRange(row, userC).setValue(n.toLowerCase()); }
+        tm.getRange(row, c).setValue(true);
+      });
+      styleTeam_(tm, Math.max(names.length + 20, 60));
+    }
+    var li = ss.getSheetByName(T_LISTS), ri = ROLES.length;
+    if (li && c && nameC) {
+      li.getRange(1, ri).setValue('Speaker');
+      li.getRange(2, ri).setFormula('=IFERROR(SORT(FILTER(Team!' + colL_(nameC) + '2:' + colL_(nameC) + ',Team!' + colL_(c) + '2:' + colL_(c) + '=TRUE)),"")');
+    }
+    styleSchedule_(sc);
+    pr.setProperty('spk', '1'); delete MEMO_.sheets; bump_();
+  } finally { lock.releaseLock(); }
 }
 
 function label_(r, j) {
@@ -1807,6 +1855,7 @@ function setupSheet() {
       for (var r = 1; r < v.length; r++) { var n = String(v[r][c]).trim(); if (n) { team[id].push(n); if (order.indexOf(n) < 0) order.push(n); } }
     });
   }
+  SPEAKERS.forEach(function (n) { team.speaker.push(n); if (order.indexOf(n) < 0) order.push(n); });
   var access = [];
   if (oldData) oldData.getDataRange().getValues().slice(1).forEach(function (r) {
     var n = String(r[0]).trim(); if (n) access.push([n.toLowerCase(), n, String(r[1]).trim() || 'User', String(r[3]).trim(), '', '']);
@@ -1831,7 +1880,7 @@ function setupSheet() {
 
   // Team
   var tm = ss.insertSheet(T_TEAM, 1);
-  tm.getRange(1, 1, 1, 16).setValues([['User Name', 'Display Name'].concat(ROLES.map(function (r) { return r.team; }), ['Max a month', 'Max a year', 'Away dates', 'Notes'])]);
+  tm.getRange(1, 1, 1, ROLES.length + 6).setValues([['User Name', 'Display Name'].concat(ROLES.map(function (r) { return r.team; }), ['Max a month', 'Max a year', 'Away dates', 'Notes'])]);
   var rows = order.map(function (n) { return [n.toLowerCase(), n].concat(ROLES.map(function (r) { return team[r.id].indexOf(n) >= 0; }), ['', '', '', '']); });
   if (rows.length) tm.getRange(2, 1, rows.length, 16).setValues(rows);
   styleTeam_(tm, Math.max(rows.length + 20, 60));
@@ -1943,8 +1992,8 @@ function styleSchedule_(sh) {
     R().whenFormulaSatisfied('=AND($A2<>"",B2="")').setBackground(RED).setRanges([names]).build(),
     R().whenFormulaSatisfied("=AND(B2<>\"\",COUNTIFS(INDIRECT(\"'Can''t make it'!A:A\"),$A2,INDIRECT(\"'Can''t make it'!B:B\"),B2)>0)").setBackground(AMBER).setRanges([names]).build(),
     // someone in two roles (the rehearsal leader may also be on the Worship Team)
-    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)<>11,COUNTIF($B2:$J2,B2)+COUNTIF($L2:$O2,B2)>1)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
-    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)=11,COUNTIF($L2:$O2,B2)>0)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
+    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)<>11,COUNTIF($B2:$J2,B2)+COUNTIF($L2:$P2,B2)>1)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
+    R().whenFormulaSatisfied('=AND(B2<>"",COLUMN(B2)=11,COUNTIF($L2:$P2,B2)>0)').setBackground(RED).setFontColor('#b42318').setRanges([names]).build(),
     R().whenFormulaSatisfied('=AND($A2<>"",ISODD(MONTH($A2)))').setBackground(BAND).setRanges([body]).build(),
     R().whenTextStartsWith('✓').setFontColor('#1d7a4a').setRanges([sh.getRange(2, width - 1, rows, 1)]).build()
   ]);

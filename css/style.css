@@ -352,6 +352,7 @@ main .wrap>.view{max-width:820px;margin-inline:auto}
 .pill.cur{background:var(--wine);color:#fff}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;align-items:center}
 .acts>button{display:inline-flex;align-items:center;gap:8px}
+.acts>button[hidden]{display:none}
 .acts .menu summary{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .dmsg:empty{display:none}
 .dmsg{font-size:14px;margin:6px 0 0}
@@ -1343,3 +1344,8 @@ a.mnf:hover{border-color:var(--acc)}
 .mnnb{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
 .mnnb .linkb{font-size:14px;min-height:32px}
 .svnote .pushx{font-size:14px;min-height:32px}
+/* Worship Speaker */
+.spkline{text-align:center;color:var(--mute);font-size:14px;margin:2px 0 10px}
+.spkline b{font-weight:600;color:var(--ink)}
+.opt.inv input[type=text]{display:block;width:100%;margin-top:8px}
+.tln .lrl .pill{margin-left:6px;vertical-align:1px}

@@ -305,7 +305,8 @@ function showSheetLink(el, url, lead) {
 // Four tabs. Schedules and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
 const TABS = [
   ['me', [['', [['me', 'Me']]]]],
-  ['schedules', [['Worship', [['sunday', 'Sunday'], ['month', 'Month'], ['team', 'Team']]],
+  ['schedules', [['Worship Speaker', [['smonth', 'Month'], ['steam', 'Team']]],
+    ['Worship Team', [['sunday', 'Sunday'], ['month', 'Month'], ['team', 'Team']]],
     ['Teaching', [['tmonth', 'Month'], ['tyear', 'Year'], ['tteam', 'Team']]],
     ['Ushers', [['umonth', 'Month'], ['uyear', 'Year'], ['uteam', 'Team']]],
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]]]],
@@ -313,8 +314,8 @@ const TABS = [
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['', [['admin', 'People']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
-// the Team pages of Worship, Teaching and Ushers share one page on screen
-const PAGE = { tteam: 'team', uteam: 'team' };
+// the Team pages of Worship Speaker, Worship Team, Teaching and Ushers share one page on screen
+const PAGE = { tteam: 'team', uteam: 'team', steam: 'team' };
 const tabOf = v => (TABS.find(t => t[1].some(s => s[1].some(x => x[0] === v))) || [v])[0];
 const secOf = v => { for (const t of TABS) for (const s of t[1]) if (s[1].some(x => x[0] === v)) return s; return null; };
 // which pages this person may open (set by the schedule code once we know who is logged in)
@@ -336,7 +337,8 @@ $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-t
 // Phones: Schedules and Officers open a menu of their sections above the tab bar.
 // line icons in the tab bar's style; praying hands from Phosphor Icons (MIT, vendor/licenses)
 const SECICON = {
-  Worship: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  'Worship Speaker': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>',
+  'Worship Team': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
   Teaching: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>',
   Ushers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   'Prayer Meeting': '<svg viewBox="0 0 256 256" fill="currentColor"><path d="M238.15,177.18l-35.53-35.53L166.45,22.3A25.75,25.75,0,0,0,128,8,25.75,25.75,0,0,0,89.55,22.3L53.38,141.65,17.85,177.18a20,20,0,0,0,0,28.28l32.69,32.69a20,20,0,0,0,28.28,0l48.29-48.28c.31-.31.6-.62.89-.94.29.32.58.63.89.94l48.29,48.28a20,20,0,0,0,28.28,0l32.69-32.69A20,20,0,0,0,238.15,177.18ZM64.68,218.35l-27-27,11-11,27,27ZM116,158.75a19.85,19.85,0,0,1-5.86,14.14L92.68,190.35l-27-27,6.83-6.83a11.94,11.94,0,0,0,3-5l37-122.23a1.78,1.78,0,0,1,3.48.52Zm47.5,31.78-17.64-17.64A19.85,19.85,0,0,1,140,158.75v-129a1.78,1.78,0,0,1,3.48-.52l37,122.23a11.94,11.94,0,0,0,3,5l7.6,7.6Zm27.82,27.82-10.85-10.84,27.63-26.44,10.25,10.25Z"/></svg>',
@@ -414,7 +416,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.24';
+const APP_VERSION = '3.25';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

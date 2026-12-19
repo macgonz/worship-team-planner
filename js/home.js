@@ -1,4 +1,4 @@
-/* Me tab, the home page: My schedule (my next 2 times serving, View all for every planned date: Worship, Teaching, Ushers, Prayer Meeting), surveys to answer, then everything coming up
+/* Me tab, the home page: My schedule (my next 2 times serving, View all for every planned date: Speaker, Worship, Teaching, Ushers, Prayer Meeting), surveys to answer, then everything coming up
    (Sundays, Wednesday prayer meetings, church events, linked calendars) in date order, with my part marked.
    Draws from schedule.js (BHBC_ME, BHBC_SUN), prayer.js (BHBC_PM) and calendar.js (BHBC_CAL). */
 'use strict';
@@ -25,7 +25,7 @@
     $('meHi').textContent = 'Hi, ' + who.trim();
     // my schedule: everything planned from the start of this month on, every group I serve in. Folded, it shows only the next 2.
     const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear() + 3, 0, 0);
-    const G = { w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'wtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
+    const G = { s: 'Speaker', w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
     const its = [];
     (BHBC_ME.days ? BHBC_ME.days(a, b) : []).forEach(s => {
       [...new Set(s.roles.map(r => r.g))].forEach(g => its.push({ k: s.k, g, i: s.i, out: s.out, why: s.why, mates: s.mates,
@@ -39,7 +39,7 @@
     $('meSub').textContent = ahead.length ? 'You serve ' + plural(ahead.length, 'more time') + (thisM(lastD) ? ' this month.' : ' through ' + endM + '.') : 'You’re not on an upcoming schedule yet.';
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
     const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : n < 14 ? 'Next week' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
-    const subOf = o => o.g === 'w' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
+    const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
       : ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean).join(' · ');
     msItems = its;
     const row = (o, n) => {
@@ -48,7 +48,7 @@
       let acts = '';
       if (!past) {
         if (o.g === 'w' && o.i != null) acts += `<button class="dark" data-go="${o.i}">See line-up</button>`;
-        if (o.g === 't' || o.g === 'u') acts += `<button class="dark" data-duty="${o.g}" data-k="${o.k}">See the month</button>`;
+        if (o.g === 't' || o.g === 'u' || o.g === 's') acts += `<button class="dark" data-duty="${o.g}" data-k="${o.k}">See the month</button>`;
         if (o.g === 'p') acts += canSched() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`;
         if (o.g !== 'p' && !ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
       }

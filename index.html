@@ -105,6 +105,7 @@
     <button class="arr" id="nextSun" aria-label="Next Sunday">›</button>
   </div>
   <p class="hstat" id="hstat" role="status"></p>
+  <p class="spkline" id="spkLine" hidden></p>
   <div class="acts">
     <button class="dark" id="shareSun">Share line-up</button>
     <details class="menu dots" id="sunMore"><summary aria-label="More actions">⋯</summary>
@@ -150,6 +151,23 @@
     <div class="card pad"><h3>This month</h3><p class="sub">Sundays served in this month.</p><div class="loads" id="mLoads"></div></div>
     <div class="card pad"><h3>Whole year</h3><p class="sub">Even bars mean a fair year.</p><div class="loads" id="loads"></div></div>
   </div>
+</section>
+
+<!-- Worship Speaker: one speaker a Sunday, Month and Team pages -->
+<section id="p-smonth" class="view" hidden>
+  <div class="shead">
+    <button class="arr" id="smPrev" aria-label="Previous month">‹</button>
+    <div class="hd"><h2 id="smHead"></h2><small>Sunday speakers</small></div>
+    <button class="arr" id="smNext" aria-label="Next month">›</button>
+  </div>
+  <p class="hstat" id="smStat" role="status"></p>
+  <div class="acts">
+    <button class="pri" id="smAuto" hidden>Auto assign…</button>
+    <button class="dark" id="smPv" hidden>Preview &amp; save</button>
+    <button id="smShare">Share month</button>
+  </div>
+  <p class="hint tapnote" id="smNote" hidden>Tap a name to change it. Pick “Invited speaker” for a guest.</p>
+  <div id="smDays" class="card ulist tdays"></div>
 </section>
 
 <!-- Teaching: the Sunday school teachers' line-up, by month and by year -->

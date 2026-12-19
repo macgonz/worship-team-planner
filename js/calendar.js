@@ -178,7 +178,7 @@
       ['Repeats', o.rep ? o.rep + (o.ev.until ? ' until ' + fmt(dOf(o.ev.until), { month: 'short', day: 'numeric', year: 'numeric' }) : '') : ''],
       ['Where', o.p], ['Notes', o.n], ['You', o.mine && o.mine.length ? o.mine.join(', ') : ''], ['Added by', o.ev && o.ev.by]];
     $('clVBody').innerHTML = '<dl class="cldl">' + rows.filter(r => r[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>' +
-      (o.kind === 'sun' ? '<p class="hint">See the line-up in the Worship tab.</p>' : o.kind === 'pm' ? '<p class="hint">See who leads in the Schedules tab (if you have it) or on your Me tab.</p>' : '');
+      (o.kind === 'sun' ? '<p class="hint">See the line-up in Schedules › Worship Team.</p>' : o.kind === 'pm' ? '<p class="hint">See who leads in the Schedules tab (if you have it) or on your Me tab.</p>' : '');
     $('clVEdit').hidden = !(cal.can && o.kind === 'church');
     openModal('clView', 'clVClose');
   }

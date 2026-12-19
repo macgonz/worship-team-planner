@@ -118,3 +118,9 @@ The **Access** tab has an **Extra tabs** column (the script adds it, after the l
 - Attached files are saved in the Finance files folder (`FIN_FILES_FOLDER_ID` in Code.gs), shared as view-only by link. Removing a file from an entry, or deleting the entry, moves the file to the Drive trash (Undo brings it back).
 - Reports: **One month** or **One week** (Sunday to Saturday) leaves out Missions and Faith Promise and shows the totals, income and expenses by category, then every expense. **Missions** and **Faith Promise** show the period, the year so far, the monthly average and a month-by-month chart. Save as PDF, JPG (one per slide) or PowerPoint, or to the **Finance** folder in Drive.
 
+## Worship Speaker
+
+- The **Schedule** tab has a **Speaker** column after the Usher columns, and the **Team** tab a **Speaker** checkbox column. On a sheet set up before Worship Speaker, the script adds both the first time it runs after the redeploy, ticks Ivan, Jeff, Mark Dexter, Jel and DJ (adding a Team row for anyone not there yet), and leaves every existing line-up as it was.
+- Any name can go in the Speaker column (an invited speaker); the dropdown lists the ticked speakers.
+- Full Access, the Super User and the Worship Team admin can change speakers from the app. Everyone sees every speaker.
+

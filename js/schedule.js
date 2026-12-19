@@ -11,6 +11,7 @@ const ICON={
  ushers:'<path d="M4 21V9l8-6 8 6v12"/><path d="M10 21v-6h4v6"/>',
  kids:'<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M9 21l3-6 3 6"/>',
  juniors:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
+ speaker:'<path d="M4 6h11a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H10l-4 4v-4H4z"/><path d="M8 9.5h6M8 12h4"/>',
  rehearsal:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3.5H9zM9 11h6M9 15h4"/>'
 };
 const svg=(id,s)=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>`;
@@ -25,11 +26,15 @@ const ROLES=[
  {id:'rehearsal',name:'Rehearsal leader',one:'Rehearsal leader',tag:'Rehearsal',verb:'leads rehearsal',n:1},
  {id:'kids',name:'Kids teachers',one:'Kids teacher',tag:'Kids',verb:'teaches the kids',n:1},
  {id:'juniors',name:'Juniors teachers',one:'Juniors teacher',tag:'Juniors',verb:'teaches the juniors',n:1},
- {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2}];
+ {id:'ushers',name:'Ushers',one:'Usher',tag:'Usher',verb:'ushers',n:2},
+ {id:'speaker',name:'Speaker',one:'Speaker',tag:'Speaker',verb:'speaks',n:1}];
 // Worship shows the worship team; the Sunday school teachers and the ushers each have their own section (Teaching, Ushers).
 const GROUPS=[{name:'Worship Team',ids:['lead','guitar','bass','piano','cajon','singers','rehearsal']}];
-const TEACH=['kids','juniors'],USH=['ushers'],DUTY=[...TEACH,...USH];
-const WR=ROLES.filter(r=>!DUTY.includes(r.id)),TR=ROLES.filter(r=>TEACH.includes(r.id)),UR=ROLES.filter(r=>USH.includes(r.id)),WIDS=WR.map(r=>r.id);
+// Worship Speaker: one speaker a Sunday. A speaker may also be on the Worship Team, but never on the same Sunday.
+const TEACH=['kids','juniors'],USH=['ushers'],SPK=['speaker'],DUTY=[...TEACH,...USH,...SPK];
+const WR=ROLES.filter(r=>!DUTY.includes(r.id)),TR=ROLES.filter(r=>TEACH.includes(r.id)),UR=ROLES.filter(r=>USH.includes(r.id)),SR=ROLES.filter(r=>SPK.includes(r.id)),WIDS=WR.map(r=>r.id);
+const grpOf=id=>TEACH.includes(id)?'t':USH.includes(id)?'u':SPK.includes(id)?'s':'w';
+const GNAME={w:'Worship Team',t:'Teaching',u:'Ushers',s:'Worship Speaker'};
 // The rehearsal leader may also hold one Worship Team role on the same Sunday. Every other role is one per person per Sunday.
 const WT=['lead','guitar','bass','piano','cajon','singers'];
 const okPair=(a,b)=>(a==='rehearsal'&&WT.includes(b))||(b==='rehearsal'&&WT.includes(a));
@@ -55,7 +60,7 @@ const isOut=(k,p)=>(outs[k]||[]).includes(p);
 // ---------- who is using the app ----------
 // With a spreadsheet connected, people log in. Full Access changes everything; the other admins change only their own rows;
 // Users see their own Sundays, and the whole line-up for the month of the coming Sunday.
-const EDITS={wt:[...WT,'rehearsal'],ss:['kids','juniors'],us:['ushers'],user:[]};
+const EDITS={wt:[...WT,'rehearsal','speaker'],ss:['kids','juniors'],us:['ushers'],user:[]};
 const ACCESS_LABEL={super:'Super User',full:'Full Access',wt:'Worship Team admin',ss:'Sunday School Teachers admin',us:'Usher admin',user:'Member'};
 let readOnly=false,outWhy={};
 const ON=()=>!!(window.BHBC&&BHBC.online);
@@ -210,7 +215,7 @@ function pickFor(r,i,T,used,prev){const d=DATES[i],k=key(d);
 // only = a role id, or a list of role ids (the other roles stay as they are)
 function fillDay(i,T,only,prev,pinCounted){const d=DATES[i],k=key(d),old=sched[k]?JSON.parse(JSON.stringify(sched[k])):{},day={},used=new Map();
  const ids=only?(Array.isArray(only)?only:[only]):null,inIds=id=>!ids||ids.includes(id);
- const roles=ROLES.filter(r=>inIds(r.id)).sort((a,b)=>(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
+ const roles=ROLES.filter(r=>inIds(r.id)).sort((a,b)=>(b.id==='speaker')-(a.id==='speaker')||(a.id==='rehearsal')-(b.id==='rehearsal')||(team[a.id].length/a.n)-(team[b.id].length/b.n));
  if(ids)ROLES.forEach(r=>{if(!inIds(r.id))(old[r.id]||[]).forEach(p=>{if(p)useAdd(used,p,r.id)})});
  roles.forEach(r=>{day[r.id]=Array(r.n).fill('');for(let j=0;j<r.n;j++){const p=(old[r.id]||[])[j];if(p&&isPin(k,r.id,j)){day[r.id][j]=p;const was=used.has(p);useAdd(used,p,r.id);if(!pinCounted)addT(T,r.id,p,i,was)}}});
  roles.forEach(r=>{for(let j=0;j<r.n;j++)if(!day[r.id][j]){let p='';if(r.id==='rehearsal'){const v={};ROLES.forEach(x=>v[x.id]=!inIds(x.id)?(old[x.id]||[]):(day[x.id]||[]));p=prefRL(v)}p=p||pickFor(r,i,T,used,prev&&prev[r.id]);day[r.id][j]=p;if(p){const was=used.has(p);useAdd(used,p,r.id);addT(T,r.id,p,i,was)}}});
@@ -275,6 +280,7 @@ function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(
  const tot=slotCount(),gap=tot-f,nfix=pr.length-gap;
  $('hstat').className='hstat '+(gap||nfix>0?'w':'ok');
  $('hstat').textContent=(gap?plural(gap,'place')+' to fill':'All '+tot+' places are filled')+(nfix>0?', '+plural(nfix,'thing')+' to check':'');
+ const sp=day.speaker[0];$('spkLine').hidden=!sp;$('spkLine').innerHTML=sp?'Speaker: <b>'+esc(sp===myName()?'You':sp)+'</b>'+(team.speaker.includes(sp)?'':' (invited)'):'';
  const me=myName(),showBad=isAdmin(),cap=t=>t.split(' ').map((w,n)=>n&&w!=='Sunday'?w.toLowerCase():w).join(' ');
  const chip=(id,j,p,ed)=>{const r=RO(id),lab=esc(r.one)+(r.n>1?' '+(j+1):''),mine=p&&p===me,txt=mine?'You':esc(p),cls=(showBad&&p&&bad[p]?' isbad':'')+(mine?' mine':'');
   if(!ed)return p?`<span class="nm ro${cls}" aria-label="${lab}: ${esc(p)}">${av(p)}<span>${txt}</span></span>`:'<span class="nm open ro"><span>Open</span></span>';
@@ -305,7 +311,7 @@ function candidates(rid,j){const i=cur,d=DATES[i],k=key(d),day=ensure(k),r=RO(ri
  const list=team[rid].filter(p=>p!==was).map(p=>{let no='';
   const where=ROLES.find(x=>(x.id===rid||!okPair(x.id,rid))&&day[x.id].some((q,jj)=>q===p&&!(x.id===rid&&jj===j)));
   const also=ROLES.find(x=>x.id!==rid&&okPair(x.id,rid)&&day[x.id].includes(p));
-  if(where)no='Already '+(where.id===rid?'on this Sunday':where.one.toLowerCase()+' this Sunday');
+  if(where)no=rid==='speaker'&&where.id!==rid?'On '+GNAME[grpOf(where.id)]+' this Sunday ('+where.one.toLowerCase()+'). Picking them takes them off it.':where.id==='speaker'?'Speaking this Sunday':'Already '+(where.id===rid?'on this Sunday':where.one.toLowerCase()+' this Sunday');
   else if(isAway(p,d))no='Away on this date';
   else if(isOut(k,p))no='Said they can’t make it';
   else{const q=clashWith(p,on);if(q)no='Kept apart from '+q+', who is on';else no=limitWhy(p,d,T,rid,!!also)}
@@ -313,14 +319,15 @@ function candidates(rid,j){const i=cur,d=DATES[i],k=key(d),day=ensure(k),r=RO(ri
   const why=(also?'Also '+also.one.toLowerCase()+' this Sunday · ':'')+(m?'Serves '+plural(m,'time')+' this month':'Not serving yet this month')+' · '+y+' this year'+(adj?' · also on a Sunday next to this one':'');
   return {p,no,why,s:score(r,i,T,p)}});
  const ok=list.filter(x=>!x.no).sort((a,b)=>a.s-b.s),no=list.filter(x=>x.no);
- return {was,ok,no}}
+ return {was,ok,no,inv:was&&!team[rid].includes(was)?was:''}}
 function openReplace(rid,j){const r=RO(rid),d=DATES[cur],c=candidates(rid,j);
- R={rid,j,was:c.was,pick:c.ok.length?c.ok[0].p:''};
+ R={rid,j,was:c.was,pick:c.inv||(c.ok.length?c.ok[0].p:'')};
  $('rEye').textContent=r.one+(r.n>1?' '+(j+1):'')+' · '+fmt(d,{weekday:'short',month:'short',day:'numeric'});
  $('rTitle').textContent=c.was?'Who '+r.verb+' instead of '+c.was+'?':'Who '+r.verb+'?';
  const opt=(x,best)=>`<label class="opt${x.no?' no':''}${best?' best':''}"><input type="radio" name="rp" value="${esc(x.p)}" ${x.p===R.pick?'checked':''}>${av(x.p,'lg')}<span class="ot"><b>${esc(x.p)}</b>${best?' '+pill('ok','Best fit'):''}<small>${esc(x.no||x.why)}</small></span></label>`;
  $('rOpts').innerHTML=(c.ok.length?c.ok.map((x,n)=>opt(x,n===0)).join(''):`<p class="hint">No one else in ${esc(r.name.toLowerCase())} is free. You can still pick someone below, or leave it open.</p>`)+
   (c.no.length?`<p class="eyebrow" style="margin-top:12px">Not a good fit this Sunday</p>`+c.no.map(x=>opt(x)).join(''):'')+
+  (rid==='speaker'?`<label class="opt inv"><input type="radio" name="rp" value="${esc(c.inv)}" data-inv ${c.inv&&R.pick===c.inv?'checked':''}><span class="av emp" aria-hidden="true">+</span><span class="ot"><b>Invited speaker</b><small>Someone not on the speakers list</small><input type="text" id="rInv" maxlength="60" autocomplete="off" placeholder="Name, e.g. Ptr. Samuel Lee" aria-label="Invited speaker’s name" value="${esc(c.inv)}"></span></label>`:'')+
   `<label class="opt"><input type="radio" name="rp" value="" ${R.pick===''?'checked':''}><span class="av emp" aria-hidden="true">–</span><span class="ot"><b>Leave open</b><small>Nobody for now</small></span></label>`+
   (team[rid].length<=1&&!c.was?'':'');
  $('rOutRow').hidden=!c.was;$('rOut').checked=true;$('rOutL').textContent=c.was?c.was+' can’t make it this Sunday':'';
@@ -328,11 +335,13 @@ function openReplace(rid,j){const r=RO(rid),d=DATES[cur],c=candidates(rid,j);
  replaceRefresh();openModal('rmodal','rOk')}
 function applyReplace(){const k=key(DATES[cur]),day=ensure(k),{rid,j,was,pick}=R;
  day[rid][j]=pick;if(pick)pins[k+'|'+rid+'|'+j]=true;else delete pins[k+'|'+rid+'|'+j];
+ // the speaker comes off any other part they had that Sunday (that place is left open to fill)
+ if(rid==='speaker'&&pick)ROLES.forEach(x=>{if(x.id!==rid)day[x.id].forEach((p,jj)=>{if(p===pick){day[x.id][jj]='';delete pins[k+'|'+x.id+'|'+jj]}})});
  if(outs[k]&&pick)outs[k]=outs[k].filter(p=>p!==pick);
  if(was&&was!==pick&&$('rOut').checked&&!Object.values(day).flat().includes(was))(outs[k]=outs[k]||[]).includes(was)||(outs[k]=outs[k]||[]).push(was);
  if(outs[k]&&!outs[k].length)delete outs[k];
  return pick&&$('rBal').checked?resolveMonth(rid,DATES[cur].getMonth(),cur):[]}
-function replaceRefresh(){const x=document.querySelector('#rOpts input:checked');R.pick=x?x.value:'';
+function replaceRefresh(){const x=document.querySelector('#rOpts input[name=rp]:checked');R.pick=x?(x.hasAttribute('data-inv')?$('rInv').value.replace(/\s+/g,' ').trim():x.value):'';
  document.querySelectorAll('#rOpts .opt').forEach(l=>l.classList.toggle('sel',l.querySelector('input').checked));
  const r=RO(R.rid);$('rOk').textContent=R.pick?(R.was?'Replace with ':'Fill with ')+R.pick:'Leave it open';
  $('rBalRow').hidden=!R.pick;
@@ -340,10 +349,13 @@ function replaceRefresh(){const x=document.querySelector('#rOpts input:checked')
   $('rPrev').textContent=ch.length?'Also changes: '+ch.join('; ')+'.':'No other Sundays change.'}
  else $('rPrev').textContent='Other Sundays stay as they are.';
  const chosen=document.querySelector('#rOpts .opt.sel.no small');$('rOk').title=chosen?chosen.textContent:''}
-$('rOpts').addEventListener('change',replaceRefresh);$('rBal').onchange=replaceRefresh;$('rOut').onchange=replaceRefresh;
+$('rOpts').addEventListener('change',e=>{if(e.target.id!=='rInv')replaceRefresh()});
+$('rOpts').addEventListener('input',e=>{if(e.target.id!=='rInv')return;const ra=document.querySelector('#rOpts input[data-inv]');ra.checked=true;replaceRefresh()});
+$('rOpts').addEventListener('click',e=>{if(e.target.id==='rInv'){const ra=document.querySelector('#rOpts input[data-inv]');if(!ra.checked){ra.checked=true;replaceRefresh()}}});$('rBal').onchange=replaceRefresh;$('rOut').onchange=replaceRefresh;
 $('rCancel').onclick=()=>closeModal('rmodal');
-$('rOk').onclick=()=>{const sn=snap(),{was,pick,rid}=R,r=RO(rid);const ch=applyReplace();save();closeModal('rmodal');all();
- withUndo((pick?(was?pick+' replaces '+was+'.':pick+' fills the '+r.one.toLowerCase()+' slot.'):'Slot left open.')+(ch.length?' Also changed: '+ch.join('; ')+'.':''),sn)};
+$('rOk').onclick=()=>{if(document.querySelector('#rOpts input[data-inv]:checked')&&!R.pick){$('rInv').focus();toast('Type the invited speaker’s name.');return}
+ const sn=snap(),{was,pick,rid}=R,r=RO(rid),off=rid==='speaker'&&pick?ROLES.find(x=>x.id!==rid&&ensure(key(DATES[cur]))[x.id].includes(pick)):null;const ch=applyReplace();save();closeModal('rmodal');all();
+ withUndo((pick?(was?pick+' replaces '+was+'.':pick+' fills the '+r.one.toLowerCase()+' slot.'):'Slot left open.')+(off?' '+pick+' is off '+off.one.toLowerCase()+' that Sunday; that place is open.':'')+(ch.length?' Also changed: '+ch.join('; ')+'.':''),sn)};
 
 // ---------- Sunday actions ----------
 $('clear').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);WR.forEach(r=>sched[k][r.id]=Array(r.n).fill(''));Object.keys(pins).forEach(x=>{if(x.startsWith(k+'|')&&WIDS.includes(x.split('|')[1]))delete pins[x]});save();all();withUndo('Sunday cleared.',sn)};
@@ -416,7 +428,8 @@ $('pxlsx').onclick=e=>busy(e.currentTarget,'Making file…',async()=>{saveFile(s
 const PV_W=540,PV_S=2,SERIF='"Cormorant Garamond", Georgia, serif',SANS='Outfit, system-ui, sans-serif';
 const VERSE={w:['Serve the LORD with gladness: come before his presence with singing.','Psalm 100:2'],
  t:['Train up a child in the way he should go: and when he is old, he will not depart from it.','Proverbs 22:6'],
- u:['I had rather be a doorkeeper in the house of my God.','Psalm 84:10']};
+ u:['I had rather be a doorkeeper in the house of my God.','Psalm 84:10'],
+ s:['Preach the word; be instant in season, out of season.','2 Timothy 4:2']};
 const pvLabel=r=>r.id==='lead'?'Worship leader':r.id==='rehearsal'?'Rehearsal':r.n>1?r.name:r.tag;
 let logoImg=null;
 function loadLogo(){return logoImg||(logoImg=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='img/logo-mark.png'}))}
@@ -510,13 +523,13 @@ $('wpdf').onclick=e=>busy(e.currentTarget,'Making PDF…',async()=>{saveFile(pvF
 // One Team page, shown from Worship, Teaching or Ushers: each lists only its own roles.
 // Full Access changes everything; the Teaching and Usher admins change their own lists.
 let tScope='w';
-const SCOPES={w:{rs:WR,title:'Worship team',list:'worship team'},t:{rs:TR,title:'Teachers',list:'teachers'},u:{rs:UR,title:'Ushers',list:'ushers'}};
+const SCOPES={w:{rs:WR,title:'Worship team',list:'worship team'},t:{rs:TR,title:'Teachers',list:'teachers'},u:{rs:UR,title:'Ushers',list:'ushers'},s:{rs:SR,title:'Speakers',list:'speakers'}};
 const scopeRs=()=>SCOPES[tScope].rs;
 const teamEdit=()=>isFull()||(!readOnly&&ON()&&((tScope==='t'&&access()==='ss')||(tScope==='u'&&access()==='us')));
 const inScope=p=>scopeRs().some(r=>team[r.id].includes(p));
 // a scoped admin changes limits and away dates only for people who serve nowhere else
 const ownOnly=p=>isFull()||rolesOf(p).every(r=>scopeRs().includes(r));
-document.addEventListener('viewchange',e=>{const sc={team:'w',tteam:'t',uteam:'u'}[e.detail];if(sc&&sc!==tScope){tScope=sc;tFilter='';tSearch='';$('tSearch').value='';renderTeam()}});
+document.addEventListener('viewchange',e=>{const sc={team:'w',tteam:'t',uteam:'u',steam:'s'}[e.detail];if(sc&&sc!==tScope){tScope=sc;tFilter='';tSearch='';$('tSearch').value='';renderTeam()}});
 function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().filter(inScope).sort((a,b)=>a.localeCompare(b));
  if(tFilter&&!rs.some(r=>r.id===tFilter))tFilter='';
  $('tTitle').textContent=SCOPES[tScope].title;
@@ -538,7 +551,7 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
  $('rLims').innerHTML=rs.map(r=>`<div class="rlim"><span class="ric">${svg(r.id,18)}</span><label for="rl-${r.id}">${r.name}</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month each</option>`).join('')}</select></div>`).join('');
  // the parts that belong to the worship team only
  document.querySelectorAll('#p-team [data-w],#defmRow,#defmHint').forEach(el=>el.classList.toggle('wonly',!w));
- $('tRulesH').textContent=w?'Team rules':tScope==='t'?'Teaching rules':'Usher rules';
+ $('tRulesH').textContent=w?'Team rules':tScope==='t'?'Teaching rules':tScope==='s'?'Speaker rules':'Usher rules';
  const ro=!teamEdit(),full=isFull(),D=DUTIES[tScope];
  $('addPeople').classList.toggle('nope',ro);
  $('tSub').textContent=ro?(w?'The team as it is in the spreadsheet. Only Full Access admins can change it.':'The list as it is in the spreadsheet. Only the '+D.adminName+' and Full Access admins can change it.')
@@ -719,12 +732,14 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
 // Everyone on the list sees it; their admin (Sunday School Teachers or Usher) and Full Access change it.
 const DUTIES={
  t:{k:'t',ids:TEACH,rs:TR,admin:'ss',title:'Sunday school teachers',team:'Teachers',one:'teacher',many:'teachers',adminName:'Teaching admin'},
- u:{k:'u',ids:USH,rs:UR,admin:'us',title:'Ushers',team:'Ushers',one:'usher',many:'ushers',adminName:'Usher admin'}};
-const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u'};
+ u:{k:'u',ids:USH,rs:UR,admin:'us',title:'Ushers',team:'Ushers',one:'usher',many:'ushers',adminName:'Usher admin'},
+ // Worship Speaker: Month and Team only; everyone sees it, the Worship Team admin and Full Access change it
+ s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,all:true}};
+const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u',smonth:'s',steam:'s'};
 const inDuty=D=>{const me=myName();return !!me&&D.ids.some(r=>(team[r]||[]).includes(me))};
-const dutyView=D=>!ON()||access()===D.admin||fullish(access())||inDuty(D);
+const dutyView=D=>!ON()||D.all||access()===D.admin||fullish(access())||inDuty(D);
 const dutyEdit=D=>!readOnly&&D.ids.some(r=>canEdit(r));
-const tMon={t:null,u:null};let TA={scope:'month',D:null};
+const tMon={t:null,u:null,s:null};let TA={scope:'month',D:null};
 const E=(D,id)=>$(D.k+id);
 const tIdx=m=>DATES.map((d,i)=>[d,i]).filter(([d])=>m==null||d.getMonth()===m).map(([,i])=>i);
 const slotsOf=rs=>rs.reduce((a,r)=>a+r.n,0);
@@ -736,7 +751,8 @@ function renderDMonth(D){if(tMon[D.k]==null)tMon[D.k]=DATES[nextIdx()].getMonth(
  const T=tallies(),idx=tIdx(m),me=myName(),ed=dutyEdit(D),adm=isAdmin(),ni=nextIdx();
  E(D,'mHead').textContent=fmt(new Date(year,m,1),{month:'long',year:'numeric'});
  E(D,'mPrev').disabled=m===0;E(D,'mNext').disabled=m===11;
- tStatus(E(D,'mStat'),tCount(D,idx,T),idx.length*slotsOf(D.rs));
+ if(D.k==='s'){const c=tCount(D,idx,T);E(D,'mStat').className='hstat '+(c.open?'w':'ok');E(D,'mStat').textContent=c.open?plural(c.open,'Sunday')+' without a speaker':'All '+idx.length+' Sundays have a speaker'}
+ else tStatus(E(D,'mStat'),tCount(D,idx,T),idx.length*slotsOf(D.rs));
  E(D,'mAuto').hidden=!ed;E(D,'mPv').hidden=!ed;E(D,'mNote').hidden=!ed;
  E(D,'mDays').innerHTML=idx.map(i=>{const d=DATES[i],k=key(d),day=ensure(k),bad=issues(d,T),past=d<today0(),pr=problems(i,T,D.rs).length;
   const rows=D.rs.map(r=>day[r.id].map((p,j)=>{const mine=p&&p===me,isb=adm&&p&&bad[p];
@@ -744,7 +760,8 @@ function renderDMonth(D){if(tMon[D.k]==null)tMon[D.k]=DATES[nextIdx()].getMonth(
    const cls='nm'+(p?'':' open')+(mine?' mine':'')+(isb?' isbad':'')+(ed?'':' ro');
    const lab=esc(r.one)+(r.n>1?' '+(j+1):'')+' on '+fmt(d,{month:'long',day:'numeric'})+': '+(p?esc(p):'open');
    const chip=ed?`<button class="${cls}" data-ti="${i}" data-r="${r.id}" data-j="${j}" aria-label="${lab}. Tap to change">${inner}</button>`:`<span class="${cls}" aria-label="${lab}">${inner}</span>`;
-   return `<div class="tln"><span class="lrl">${j?'':esc(r.tag)}</span>${chip}</div>`+(isb?`<div class="lwhy">⚠ ${esc(p)} ${esc(bad[p])}</div>`:'')}).join('')).join('');
+   const inv=p&&D.k==='s'&&!team[r.id].includes(p)?' '+pill('a','Invited'):'';
+   return `<div class="tln"><span class="lrl">${j?'':esc(r.tag)}${inv}</span>${chip}</div>`+(isb?`<div class="lwhy">⚠ ${esc(p)} ${esc(bad[p])}</div>`:'')}).join('')).join('');
   const out=(outs[k]||[]).filter(p=>D.rs.some(r=>team[r.id].includes(p)));
   const o=out.length?`<p class="tout">Can’t make it: ${out.map(p=>esc(p)+(outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':'')).join(', ')}</p>`:'';
   const tag=past?'Past':i===ni?'Coming up':'';
@@ -761,20 +778,20 @@ function renderDYear(D){const T=tallies(),adm=isAdmin(),ed=dutyEdit(D),idx=tIdx(
  const ps=[...new Set([...D.rs.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
  E(D,'yTurns').innerHTML=ps.length?ps.map(p=>`<div class="trn">${av(p)}<span class="tnm">${esc(p)}<small>${D.rs.filter(r=>team[r.id].includes(p)).map(r=>r.tag).join(' · ')||'Not on the list now'}</small></span><span class="tbar"><i style="width:${(cnt[p]||0)/mx*100}%"></i></span><b>${cnt[p]||0}</b></div>`).join('')
   :`<p class="empty">No ${D.many} yet. Add them on the Team page.</p>`}
-function renderTeaching(){Object.values(DUTIES).forEach(D=>{renderDMonth(D);renderDYear(D)})}
+function renderTeaching(){Object.values(DUTIES).forEach(D=>{renderDMonth(D);if(!D.noYear)renderDYear(D)})}
 const dLine=(D,i)=>{const day=ensure(key(DATES[i]));return fmt(DATES[i],{weekday:'short',month:'short',day:'numeric'})+': '+D.rs.map(r=>(D.rs.length>1?r.tag+' ':'')+(day[r.id].filter(Boolean).join(', ')||'open')).join(' · ')};
 const dutyText=(D,m)=>[D.title+' · '+fmt(new Date(year,m,1),{month:'long',year:'numeric'}),'',...tIdx(m).map(i=>dLine(D,i))].join('\n');
 async function shareText(text){if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
  toast(await copyText(text)?'Copied. Paste it into your group chat.':'Your browser blocked copying.')}
 Object.values(DUTIES).forEach(D=>{
  E(D,'mPrev').onclick=()=>{tMon[D.k]=Math.max(0,tMon[D.k]-1);renderDMonth(D)};E(D,'mNext').onclick=()=>{tMon[D.k]=Math.min(11,tMon[D.k]+1);renderDMonth(D)};
- E(D,'yGrid').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;tMon[D.k]=+b.dataset.tm;renderDMonth(D);renderDYear(D);location.hash='#'+D.k+'month'});
+ if(!D.noYear)E(D,'yGrid').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(!b)return;tMon[D.k]=+b.dataset.tm;renderDMonth(D);renderDYear(D);location.hash='#'+D.k+'month'});
  // changing someone uses the same sheet as Worship: it lists who can make it first, and why the others can't
  E(D,'mDays').addEventListener('click',e=>{const b=e.target.closest('button[data-ti]');if(!b||!canEdit(b.dataset.r))return;cur=+b.dataset.ti;openReplace(b.dataset.r,+b.dataset.j)});
  E(D,'mShare').onclick=()=>shareText(dutyText(D,tMon[D.k]));
- E(D,'yShare').onclick=()=>shareText([D.title+' · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(i=>dLine(D,i))])].join('\n'));
+ if(!D.noYear)E(D,'yShare').onclick=()=>shareText([D.title+' · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(i=>dLine(D,i))])].join('\n'));
  E(D,'mPv').onclick=()=>openPv(D.k,tMon[D.k]);
- E(D,'mAuto').onclick=()=>openTA(D,'month');E(D,'yAuto').onclick=()=>openTA(D,'year')});
+ E(D,'mAuto').onclick=()=>openTA(D,'month');if(!D.noYear)E(D,'yAuto').onclick=()=>openTA(D,'year')});
 // auto assign: fill the coming Sundays of a month or the year with whoever served least and can make it
 function taRun(o){const D=o.D,ids=D.ids,idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon[D.k]),before={},tmp=[];
  idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=ids.map(r=>day[r].slice());
@@ -820,7 +837,7 @@ window.BHBC_ME={get year(){return year},get readOnly(){return readOnly},icon:(id
  days:(a,b)=>{const me=myName();if(!me)return [];return Object.keys(sched).map(k=>[k,dOfK(k)]).filter(([,d])=>d>=a&&d<=b).sort((x,y)=>x[1]-y[1]).map(([k])=>{
   const day=sched[k],rs=ROLES.filter(r=>(day[r.id]||[]).includes(me));const i=DATES.findIndex(d=>key(d)===k);
   return {k,i:i<0?null:i,out:isOut(k,me),why:outWhy[k+'|'+me]||'',mates:(day.ushers||[]).filter(p=>p&&p!==me),
-   roles:rs.map(r=>({id:r.id,one:r.one,g:TEACH.includes(r.id)?'t':USH.includes(r.id)?'u':'w'}))}}).filter(x=>x.roles.length)},
+   roles:rs.map(r=>({id:r.id,one:r.one,g:grpOf(r.id)}))}}).filter(x=>x.roles.length)},
  cantK:k=>{const day=sched[k]||{},me=myName();cantI=k;$('oEye').textContent=fmt(dOfK(k),{weekday:'long',month:'long',day:'numeric'})+' · '+ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
  // the Teaching or Ushers Month page, at the month of k when it is in the year shown
  goDuty:(g,k)=>{const d=dOfK(k);if(d.getFullYear()===year)tMon[g]=d.getMonth();location.hash='#'+g+'month'},
