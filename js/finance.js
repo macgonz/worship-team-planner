@@ -438,8 +438,6 @@
     const t = ++tok; $('fnRLabel').textContent = label(false); $('fnRTitle').textContent = 'Finance report';
     const k = $('fnRKind').querySelectorAll('button'); k[0].textContent = 'General';
     k.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === rkind)));
-    $('fnRSub').textContent = (rkind === 'tot' ? 'Every fund together: the balance by fund, then each month and the year to date.' :
-      (rkind === 'gen' ? 'Leaves out Missions and Faith Promise. ' : 'Only ' + FUND[rkind].name + '. ') + 'A summary, then every income and expense by category, with totals.') + ' The PDF, JPG and PowerPoint look exactly like this.';
     slides().then(cvs => { if (t !== tok) return; cvs.forEach((cv, i) => { cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Slide ' + (i + 1)); }); $('fnSlides').replaceChildren(...cvs); });
   }
   const fileName = () => ((settings.name || 'BHBC') + ' ' + (rkind === 'gen' ? 'finance' : rkind === 'tot' ? 'finance total' : FUND[rkind].name) + ' ' + (mode === 'week' ? 'week of ' + isoOf(range()[0]) : fmt(range()[0], { month: 'long', year: 'numeric' }))).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
