@@ -1376,3 +1376,6 @@ a.mnf:hover{border-color:var(--acc)}
 .ssg.c5{font-size:12px}.ssg.c5 thead th:first-child,.ssg.c5 tbody th[scope=row]{width:72px}
 .fnopnow{margin:10px 0 0}
 @media(max-width:380px){header.app .kicker{font-size:11px;letter-spacing:0}}
+.sfoot.fnfoot{justify-content:center;gap:6px}
+.sfoot.fnfoot button{min-height:36px;padding:6px 14px;font-size:14px;flex:0 0 auto}
+.modal.bs .sfoot.fnfoot button{flex:0 0 auto}

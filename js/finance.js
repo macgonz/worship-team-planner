@@ -465,10 +465,6 @@
     for (let i = 0; i < cvs.length; i++) { saveFile(fileName() + (cvs.length > 1 ? ' ' + (i + 1) : '') + '.jpg', await jpgOf(cvs[i])); await new Promise(r => setTimeout(r, 400)); }
     toast(cvs.length > 1 ? cvs.length + ' JPGs downloaded, one per slide.' : 'JPG downloaded.');
   });
-  $('fnDrive').onclick = e => busy(e.currentTarget, 'Saving to Drive…', async () => {
-    const n = fileName(); await BHBC.saveToDrive('finance', n + '.pdf', await pdf()); await BHBC.saveToDrive('finance', n + '.pptx', await pptx());
-    toast('Saved the PDF and PowerPoint in the Finance folder.');
-  });
 
   window.BHBC_FIN = { get data() { return fin; }, render, plan, fundOf, set kind(k) { rkind = k; } };
   document.addEventListener('viewchange', e => { if (e.detail === 'finance' && window.hasTab && hasTab('finance')) render(); });
