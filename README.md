@@ -8,7 +8,7 @@ A small website for a church worship team. It works on a phone (tabs along the b
 - **Month.** Every Sunday of a month on one screen, a list of anything to fix, and who serves how often. Build a whole year, and export to PDF, Excel, Google Sheets, or copy and paste.
 - **Team.** One card per person, with their roles, limits, away dates, and who they're kept apart from.
 
-And under **Officers › Meetings**: record a team meeting with your microphone and get a live transcript. Then get a summary with key points, decisions and action items, and export it to PDF or Google Sheets.
+And under **Officers › Meetings**: a library of the church's minutes of meetings, uploaded by the person who keeps them.
 
 The schedule never puts anyone in two roles on the same Sunday, on a date they're away, with someone they're kept apart from, or over their limit.
 
@@ -38,7 +38,7 @@ python3 -m http.server 8000
 BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone logs in with their user name (from the Access tab) and own password, is shown everywhere by their Display Name, sees what their access allows, and every change is saved in the sheet (and edits made in the sheet show up in the app). Meeting PDFs, line-up PDFs/JPGs and backups are saved into the church Drive folder. Setup steps: [apps-script/README.md](apps-script/README.md).
 
 - **Me** is where everyone starts: **My schedule** shows your next 2 times serving, in Worship, Teaching, Ushers or Prayer Meeting (the next one opened with **See line-up** and **Can't make it**; tap the other for the same). **View all** opens every date planned for you from this month on, by month, with this month's past days faded; **Show less** folds it back, then any survey to fill in, and a **Coming up** list of Sundays, prayer meetings and church events, with your role marked. The tab bar is **Me**, **Schedules**, **Calendar** and **Officers** (plus **Admin** for the Super User). Schedules holds Worship, Teaching, Ushers and Prayer Meeting; Officers holds Finance, Surveys and Meetings. On a phone, tapping Schedules or Officers opens a small menu of its sections above the tab bar (each with a line icon like the tab bar) (the section's name sits in an orange bar at the top of the page, and tapping it opens the menu too). In Worship, Teaching, Ushers, Prayer Meeting and Finance that bar stays at the top while you scroll; in Surveys and Meetings it scrolls with the page. On a computer a row of pills at the top picks the section. Each person sees only the sections they can open, and someone with only one goes straight to it (Officers shows only for people who have at least one of its sections).
-- **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything; only they see Meetings).
+- **Users** see the whole line-up for the current month only; **admins** see the whole year and change only their own rows (Full Access and Super User change everything).
 - **Schedules › Prayer Meeting** (Wednesday prayer meeting) is for the people with *Schedules* in the Access tab's **Extra tabs** column, and the Super User. Every Wednesday of the month is already there (a week that has its meeting on another day, like Good Friday, keeps that day). **One Wednesday** shows one meeting at a time: a note, then each part; tap a part to pick a name, best picks first (who has done it least this year, then longest ago), with a warning when someone already has a part that day or is away. **Month summary** shows every Wednesday of the month at a glance. **Auto assign** fills a month, a quarter or the whole year, only the empty spots or starting over: no one gets two parts on one Wednesday, no one serves two weeks in a row when others can, anyone away (Team list) is skipped, turns in each part are shared evenly, and the prayer focus goes in turn. You see the result, with turns per person, before saving, and can undo it. Notes, parts marked NONE and past Wednesdays are never changed. **Preview & save** makes the picture of the month. Everyone sees their own Wednesdays on the Me tab.
 - **Officers › Surveys** (make surveys; see the answers) is for the people with *Survey* in **Extra tabs**, and the Super User. An open survey shows on everyone's **Me** tab, with a red dot on the tab, until they answer it or it closes.
   Surveys have the Google Forms tools (no quiz mode). **Question types:** Short answer, Paragraph, Multiple choice, Checkboxes, Dropdown, File upload, Linear scale, Rating (stars), Multiple choice grid, Checkbox grid, Date, Time, and Yes / No. On each question: copy, delete, Required, move up and down, an "Other" choice, and a **⋮** menu with Description, Go to section based on answer, Response check (number, text, length or how many choices) and Shuffle option order. The toolbar under the questions adds a question, imports questions from another survey, or adds a title and description, a picture (uploaded or a link), a YouTube video, or a section (with "after this section, go to…"). The eye button previews the survey. **Settings:** Anonymous, One answer per person, Let people change their answer, Show progress bar, Shuffle question order, See results after answering, Closes on, and a thank-you message. **Answers** shows a summary with charts, each question, or each person, with an **Accepting answers** switch, **Export** (a CSV spreadsheet file) and **Copy**. Files people upload go to the survey uploads folder in Drive (`SURVEY_FOLDER_ID` in Code.gs), one folder per survey, up to 10 MB each; pictures put in a survey go to its **Pictures** folder and can be seen by anyone with the link.
@@ -46,7 +46,8 @@ BHBCapp can use the **BHBC Worship Team** Google Sheet as its data: everyone log
 - **Schedules › Ushers** works the same way for the ushers: Month, Year and Team, kept by the Usher admin (and Full Access). Everyone who ushers sees the whole year.
 - **Schedules › Worship** is the worship team only (Sunday, Month, Team). Rebuilding worship line-ups leaves the teachers and ushers as they are, and the auto fill on any section never puts someone in two roles on the same Sunday.
 - **Calendar** is for everyone: every Sunday service, the Wednesday prayer meetings, church events and linked calendars, by month. On a phone, swipe the month left or right to go to the next or previous month. **Download Events Summary**, just under the month, makes a picture of the church events for a month or a quarter, in the logo's navy and orange, to save or share. Full Access admins and the Super User add events (one day, several days, or repeating), link calendars from Google, Apple or Outlook by their iCal link, and import .ics files. Anyone can save an event or a whole month to their phone's calendar.
-- **Admin** (Super User only) lists everyone on the Access tab. Tap a person to change their display name, user name, access level and extra sections (Prayer Meeting, Surveys, Finance), or to **Reset password** (gives a 6-digit code that works once, for 48 hours; they log in with it and make a new password), **Sign out everywhere** or remove them. **Add person** adds a new row. The app won't let you remove yourself, drop your own Super User, or leave the church with no Super User, and every change is written to the Change log.
+- **Officers › Meetings** is the minutes library. Full Access admins, the Super User and anyone with an Officers section (Finance, Survey or Meetings) can read it. The person with *Meetings* in the Access tab's **Extra tabs** column (and the Super User) taps **Upload minutes**, picks the meeting date, a title, an optional note and 1 to 5 files (PDF, Word or photos, up to 10 MB each), and can **Change** or **Delete** them later. Minutes are listed newest first, by year, with a search box; tap a file to open it in Drive. The files are saved in the church's minutes folder on Drive (anyone with the link can view them), and each meeting is a row on the sheet's **Minutes** tab. Deleting moves the files to the Drive trash.
+- **Admin** (Super User only) lists everyone on the Access tab. Tap a person to change their display name, user name, access level and extra sections (Prayer Meeting, Surveys, Finance, Meetings), or to **Reset password** (gives a 6-digit code that works once, for 48 hours; they log in with it and make a new password), **Sign out everywhere** or remove them. **Add person** adds a new row. The app won't let you remove yourself, drop your own Super User, or leave the church with no Super User, and every change is written to the Change log.
 - **Finance** (income, expenses, weekly and monthly reports in Thai Baht) is for the people with *Finance* in **Extra tabs**, and the Super User.
 - Without a web app address in `js/config.js`, the app works on its own and saves in each browser, as before.
 
@@ -92,36 +93,6 @@ Your team and schedule are saved on each device separately. Use **Save to Drive*
 - **Save to Drive** (Sunday tab) saves everything as a `.json` file in your Drive folder. **Open latest from Drive** loads the newest file in that folder. Set the folder in **Settings** by pasting its link. Without a Google client ID, Save downloads the file to your device instead.
 - Data saved by the older version of the site opens as it was; each name in the old lists becomes a person card.
 
-## Using the meeting recorder
-
-1. Type a title, and optionally pick **Who is speaking** (it labels the next lines) and the **Transcript language**.
-2. Press the round button to record. Use **Pause** if needed, and press the button again to stop.
-3. Fix anything in the transcript by clicking on it. You can also type extra lines, or **Paste a transcript** that came from somewhere else.
-4. Press **Summarize meeting**, check the summary, then export it.
-5. Past meetings are listed at the bottom. The audio file isn't kept, so use **Download recording** if you need it.
-
-**Browser support.**
-- **Audio recording** works in Chrome, Edge, Safari and Firefox.
-- **Live transcript** uses the browser's built-in speech recognition:
-  - **Works:** Chrome and Edge on a computer or Android phone.
-  - **Some devices:** Safari.
-  - **Not available:** Firefox. You can still record, type notes, or paste a transcript.
-- **Privacy:** in Chrome, the live transcript sends audio to Google's speech service.
-
----
-
-## Optional: summaries by Claude
-
-Without setup, **Summarize meeting** makes a quick summary on its own by picking out sentences with cue words like "will", "please" and "agreed". For a proper summary written by Claude:
-
-1. Create an account at **console.anthropic.com**, add billing, and create an **API key**.
-2. On the site, open **Settings**, paste the key into **Claude API key**, and press **Save settings**.
-
-Notes:
-- **Model:** each summary is one request to the `claude-opus-5-5` model, billed to your Anthropic account. A one-hour meeting costs roughly ten US cents.
-- **Where the key is kept:** only in that browser. It's never in the website's code, so publishing the site doesn't expose it. Tick **Remember the key on this device** only on your own computer or phone.
-- **Other leaders:** anyone else who uses the site enters their own key in their own browser.
-
 ## Optional: save straight to Google Sheets and Google Drive
 
 Without setup, use **Excel / Sheets file** (then in Google Sheets: File → Import → Upload) or **Copy rows**. To create Sheets directly in your Google Drive, make a free Google OAuth client ID once (about five minutes):
@@ -142,16 +113,13 @@ The first time you press **Save to Google Sheets**, Google asks you to sign in a
 
 ## Where your data is kept
 
-Everything (team lists, limits, schedule, meetings, settings) is saved in the browser you use, with `localStorage`. Nothing is sent to a server, except:
-- the transcript, which goes to Claude when you summarize with an API key;
-- exports you send to Google Sheets;
-- speech recognition audio, which Chrome sends to Google.
+Everything (team lists, limits, schedule, settings) is saved in the browser you use, with `localStorage`. Nothing is sent to a server, except exports you send to Google Sheets.
 
 Because the data lives in one browser:
 - another computer or phone won't see it;
 - clearing the browser's site data erases it.
 
-Use **Settings → Download backup** regularly. **Restore from backup** loads that file on another device. The backup leaves out the API key.
+Use **Settings → Download backup** regularly. **Restore from backup** loads that file on another device.
 
 ## Files
 
@@ -166,7 +134,7 @@ js/prayer.js        Schedules › Prayer Meeting
 js/survey.js        Officers › Surveys
 js/finance.js       Officers › Finance
 js/calendar.js      Calendar tab
-js/meeting.js       meeting recorder tab
+js/meeting.js       Officers › Meetings (minutes library)
 js/sync.js          talks to the Apps Script web app (log-in, load, save)
 vendor/             bundled libraries, so the site works without other CDNs
   jspdf.umd.min.js      jsPDF 2.5.1 (MIT)

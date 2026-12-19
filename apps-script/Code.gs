@@ -21,6 +21,8 @@ function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.l
 var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance' };
 // The Drive folder for survey uploads: one folder per survey inside it, and Pictures for pictures put in surveys.
 var SURVEY_FOLDER_ID = '104irHuVcleUSaUURGnVsv-bK9yBuOf71';
+// The Drive folder for minutes of meetings uploaded on the Meetings tab.
+var MINUTES_FOLDER_ID = '1REXk7RvRo3O1q8MKRNbxrrhvJkXahfws';
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -47,7 +49,7 @@ function isFull_(a) { return a === 'full' || a === 'super'; }
 var EDIT = { full: null, super: null, wt: WT, ss: ['kids', 'juniors'], us: ['ushers'], user: [] };
 
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
-  T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_LISTS = '_lists',
+  T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links';
 
@@ -87,7 +89,6 @@ function handle_(req) {
       var st = stamp_(me);
       if (req.have && req.have === st) {
         var same = { ok: true, same: true, stamp: st, ver: ver_(), me: { name: me.name, access: me.access, tabs: me.tabs } };
-        if (isFull_(me.access)) same.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
         return same;
       }
       var d = loadFor_(me); d.stamp = st; return d;
@@ -97,6 +98,7 @@ function handle_(req) {
     case 'file': return saveFile_(me, req);
     case 'svfile': return survFile_(me, req);
     case 'svimg': return survImg_(me, req);
+    case 'minfile': return minFile_(me, req);
     case 'admin': return admin_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
@@ -149,7 +151,7 @@ function base_() {
   if (b) return b;
   pmSeed_();
   MEMO_.grid = [];
-  b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(),
+  b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(), mins: minRead_(),
     cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_() };
   MEMO_.grid = null;
   cachePut_(key, b, BASE_SECS);
@@ -399,8 +401,7 @@ function loadFor_(me) {
   if (canFin_(me)) d.fin = b.fin;
   d.surveys = surveysFor_(me, b);
   d.cal = calFor_(me, b);
-  // the Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User
-  if (isFull_(me.access)) d.claudeKey = PropertiesService.getScriptProperties().getProperty('claudeKey') || '';
+  if (canMinView_(me)) d.minutes = b ? b.mins : minRead_();
   if (me.access === 'user') {
     // Users see the whole line-up for this month only (the month of the coming Sunday);
     // other months show only their own turns.
@@ -465,6 +466,9 @@ function save_(me, ops) {
       } else if (op.t === 'answer') {
         var r = answer_(me, op);
         if (!r) rejected++; else if (r !== 'anon') log.push(r); // anonymous answers are not in the change log
+      } else if (op.t === 'min') {
+        if (!canMinEdit_(me)) { rejected++; return; }
+        log = log.concat(writeMin_(me, op));
       } else if (op.t === 'fin') {
         if (!canFin_(me)) { rejected++; return; }
         log = log.concat(writeFin_(me, op));
@@ -673,12 +677,12 @@ function onSheetEdit(e) {
 
 // Tabs some people get on top of the usual ones, from the "Extra tabs" column of the Access tab.
 // A Super User gets all of them.
-var EXTRA_TABS = ['schedules', 'survey', 'finance'];
+var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings'];
 function tabsOf_(v) {
   var out = [];
   String(v || '').toLowerCase().split(/[,;\/\n]+/).forEach(function (w) {
     w = w.trim();
-    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : '';
+    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : '';
     if (t && out.indexOf(t) < 0) out.push(t);
   });
   return out;
@@ -697,8 +701,8 @@ function ensureTabsCol_() {
     sh.getRange(2, col, last - 1, 1).setValues(vals);
   }
   sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
-    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance (separate with commas).').build());
+    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
+    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings (separate with commas).').build());
   accReset_();
 }
 
@@ -1209,6 +1213,82 @@ function answer_(me, op) {
   return (op.change ? 'Changed their answers to the survey: ' : 'Answered the survey: ') + s.title;
 }
 
+/* ===================== Minutes of meetings ===================== */
+// Who can read minutes: Full Access, Super User, and anyone with an Officers section (Finance, Survey or Meetings).
+function canMinView_(me) {
+  var t = me.tabs || [];
+  return isFull_(me.access) || t.indexOf('finance') >= 0 || t.indexOf('survey') >= 0 || t.indexOf('meetings') >= 0;
+}
+// Who can upload, change and delete minutes: the Super User and anyone given the Meetings section.
+function canMinEdit_(me) { return me.access === 'super' || (me.tabs || []).indexOf('meetings') >= 0; }
+var MIN_HEAD = ['Meeting date', 'Title', 'Note', 'Files', 'Uploaded by', 'Uploaded on', 'ID', 'Files (for the app)'];
+var minSheet_ = function () { return survSheet_(T_MIN, MIN_HEAD, [7, 8]); };
+var MIN_MIME = /^(application\/pdf|image\/|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml)/;
+function minRead_() {
+  var sh = ss_().getSheetByName(T_MIN), out = [];
+  if (!sh || lastRow_(sh) < 2) return out;
+  vals_(sh, 2, 1, lastRow_(sh) - 1, 8).forEach(function (r) {
+    var d = r[0]; if (!(d instanceof Date) && String(d).trim()) d = new Date(d);
+    if (!(d instanceof Date) || isNaN(d) || !String(r[6]).trim()) return;
+    var files = []; try { files = JSON.parse(r[7] || '[]'); } catch (e) {}
+    var on = r[5] instanceof Date ? key_(r[5]) : '';
+    out.push({ id: String(r[6]), k: key_(d), title: String(r[1]).trim(), note: String(r[2]).trim(), files: files, by: String(r[4]).trim(), on: on });
+  });
+  return out.sort(function (a, b) { return dateOf_(b.k) - dateOf_(a.k); });
+}
+// req: { name, mime, data (base64) }. One file of minutes, saved in the minutes folder.
+function minFile_(me, req) {
+  if (!canMinEdit_(me)) return { ok: false, error: 'Only the person who keeps the minutes can upload them.' };
+  var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 120);
+  if (!bytes.length) return { ok: false, error: 'That file is empty.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  if (!MIN_MIME.test(mime)) return { ok: false, error: 'Upload a PDF, a Word file or a picture.' };
+  var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'Minutes';
+  var f = DriveApp.getFolderById(MINUTES_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, name));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return { ok: true, fid: f.getId(), name: f.getName() };
+}
+function minFileOk_(fid) {
+  try {
+    var ps = DriveApp.getFileById(fid).getParents();
+    while (ps.hasNext()) if (ps.next().getId() === MINUTES_FOLDER_ID) return true;
+  } catch (e) {}
+  return false;
+}
+function minTrash_(fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) {} }
+// op: { t:'min', put: { id, k, title, note, files: [{ fid, name, mime }] } } or { t:'min', del: id }
+function writeMin_(me, op) {
+  var sh = minSheet_(), last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, 8).getValues() : [];
+  var at = function (id) { for (var i = 0; i < rows.length; i++) if (String(rows[i][6]) === String(id)) return i; return -1; };
+  var filesOf = function (r) { try { return JSON.parse(r[7] || '[]'); } catch (e) { return []; } };
+  var fmtD = function (k) { return Utilities.formatDate(dateOf_(k), tz_(), 'd MMM yyyy'); };
+  if (op.del) {
+    var i = at(op.del); if (i < 0) return [];
+    filesOf(rows[i]).forEach(function (f) { minTrash_(f.fid); });
+    var gone = rows[i][1];
+    sh.deleteRow(i + 2);
+    return ['Minutes: removed ' + gone];
+  }
+  var x = op.put || {};
+  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(x.k || ''))) throw new Error('Choose the meeting date.');
+  var title = str_(x.title, 120); if (!title) throw new Error('Give the meeting a title.');
+  var files = (Array.isArray(x.files) ? x.files : []).slice(0, 5).map(function (f) {
+    return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) };
+  }).filter(function (f) { return f.fid; });
+  if (!files.length) throw new Error('Add the minutes file.');
+  var j = x.id ? at(x.id) : -1, old = j >= 0 ? filesOf(rows[j]) : [], had = {};
+  old.forEach(function (f) { had[f.fid] = 1; });
+  files.forEach(function (f) { if (!had[f.fid] && !minFileOk_(f.fid)) throw new Error('A file was not found in the minutes folder. Upload it again.'); });
+  var keep = {}; files.forEach(function (f) { keep[f.fid] = 1; });
+  old.forEach(function (f) { if (!keep[f.fid]) minTrash_(f.fid); });
+  var links = files.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n');
+  var id = j >= 0 ? String(rows[j][6]) : (str_(x.id, 40) || Utilities.getUuid().slice(0, 12));
+  var row = [dateOf_(x.k), title, str_(x.note, 300), links, me.name, new Date(), id, JSON.stringify(files)];
+  if (j >= 0) sh.getRange(j + 2, 1, 1, 8).setValues([row]);
+  else sh.getRange(Math.max(last, 1) + 1, 1, 1, 8).setValues([row]);
+  return ['Minutes: ' + (j >= 0 ? 'changed ' : 'added ') + title + ' (' + fmtD(x.k) + ')'];
+}
+
 /* ===================== calendar ===================== */
 // "Calendar": church events typed in the app (or in the sheet). "Calendar Links": iCal links from
 // Google Calendar, Apple Calendar, Outlook…, read by the script and shown to everyone.
@@ -1663,7 +1743,7 @@ function styleSchedule_(sh) {
 // The Access tab from the app: who can log in, their access level and extra sections, password resets.
 var LEVELS = { user: ['User', ''], wt: ['Admin', 'Worship Team'], ss: ['Admin', 'Sunday School Teachers'], us: ['Admin', 'Usher'], full: ['Admin', 'Full Access'], super: ['Admin', 'Super User'] };
 var LEVEL_NAME = { user: 'Member', wt: 'Worship Team admin', ss: 'Teaching admin', us: 'Usher admin', full: 'Full Access', super: 'Super User' };
-var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance' };
+var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings' };
 function adminLog_(me, lines) {
   if (!lines.length) return;
   var ls = sheet_(T_LOG), now = new Date();

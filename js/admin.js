@@ -7,7 +7,7 @@
   const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
     ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin']];
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
-  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance' };
+  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
   let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';

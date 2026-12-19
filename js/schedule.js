@@ -154,13 +154,13 @@ async function pull(first){if(!ON()||!BHBC.me)return;
  loading=true;
  try{const have=first?haveStamp():'',d=await BHBC.call('load',have?{have}:{});if(!d.ok)throw new Error(d.error||'Could not load.');
   if(d.same){ // nothing changed since this phone's copy: keep using it
-   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp;window.BHBC_CLAUDE_KEY=d.claudeKey||'';if(!base)base=clone(stateObj());
+   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp;if(!base)base=clone(stateObj());
    syncStat('');applyAccess();save();all();return}
   const mine=base?diffOps(base,clone(stateObj())):[];
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
-  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';window.BHBC_CLAUDE_KEY=d.claudeKey||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
   if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()||listAdmin()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
@@ -660,13 +660,12 @@ $('s-gsheet').onclick=()=>{closeMenus();if(!settings.gid){toast('Add your Google
 $('s-copy').onclick=async()=>{closeMenus();const rows=yearRows();toast(await copyText(rows.map(r=>r.join('\t')).join('\n'))?'Copied '+(rows.length-1)+' Sundays. Click cell A1 in a sheet and paste.':'Your browser blocked copying.')};
 function sheetNote(){$('s-gsheet-note').textContent=settings.gid?'Creates it in your Google Drive':'Set up in Settings first'}
 document.addEventListener('settingschange',()=>{sheetNote();all();if(ON()&&!readOnly&&access()==='super')sendSuper(true)});
-// a Super User's church name, service time and Claude key go to the spreadsheet's script
-async function sendSuper(fromSettings){const ops=[],k=fromSettings?$('setKey').value.trim():(window.BHBC_CLAUDE_KEY||'');
+// a Super User's church name and service time go to the spreadsheet's script
+async function sendSuper(fromSettings){const ops=[];
  if(!church||settings.name!==church.name||(settings.time||'')!==(church.time||'9:00 AM'))ops.push({t:'church',name:settings.name,time:settings.time});
- if(k!==(window.BHBC_CLAUDE_KEY||''))ops.push({t:'claudeKey',key:k});
  if(!ops.length)return;
  try{const j=await BHBC.call('save',{ops});if(!j.ok||j.rejected)throw new Error(j.error||'Not allowed.');
-  church={name:settings.name,time:settings.time};window.BHBC_CLAUDE_KEY=k;myVer=j.ver||myVer;toast('Saved to the spreadsheet for everyone.')}
+  church={name:settings.name,time:settings.time};myVer=j.ver||myVer;toast('Saved to the spreadsheet for everyone.')}
  catch(e){toast('Could not save to the spreadsheet: '+e.message)}}sheetNote();
 
 // team file (Excel)
@@ -842,7 +841,7 @@ function applyAccess(){const a=access();
  document.body.dataset.access=ON()?a:'local';
  $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(fullish(a)&&v==='meetings')||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings':v==='me'||v==='sunday'||v==='month'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

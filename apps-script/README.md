@@ -80,7 +80,7 @@ The kids and juniors teachers are in the app's **Schedules › Teaching** sectio
 | **Usher admin** | All year | ✓ | ✓ | Ushers | View | – | Theme, password |
 | **User** | This month only | ✓ | For themselves | – | – | – | Theme, password |
 
-Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time, spreadsheet connection and Claude key in Settings. The church name and service time are saved on the **Rules** tab for everyone. The Claude key is kept by the script (not in the sheet) and given only to Full Access and Super User, who are also the only ones with the Meetings tab. Everyone logs out from the bottom of the **Me** tab.
+Super User: set **Admin access** to *Super User* on the Access tab (Role: Admin). Only a Super User sees the church name, service time and spreadsheet connection in Settings. The church name and service time are saved on the **Rules** tab for everyone. Minutes of meetings (Officers › Meetings) are uploaded by whoever has *Meetings* in the **Extra tabs** column; the files go into the minutes folder on Drive and each meeting is a row on the **Minutes** tab. Everyone logs out from the bottom of the **Me** tab.
 
 An Admin with no Admin access set is treated as a User.
 

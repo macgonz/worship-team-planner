@@ -26,17 +26,6 @@ const settings = Object.assign({ name: '', time: '9:00 AM', gid: '', folder: DEF
 /* accepts a Drive folder link or a bare folder ID */
 const folderId = v => { v = (v || '').trim(); const m = v.match(/folders\/([\w-]{10,})/) || v.match(/[?&]id=([\w-]{10,})/); return m ? m[1] : (/^[\w-]{10,}$/.test(v) ? v : ''); };
 const serviceTime = () => settings.time || '9:00 AM';
-function getApiKey() {
-  // with the spreadsheet, the key comes from the script, and only for Full Access and Super User
-  if (window.BHBC && BHBC.online) return window.BHBC_CLAUDE_KEY || '';
-  try { return sessionStorage.getItem(KEYS.apiKey) || localStorage.getItem(KEYS.apiKey) || ''; } catch (e) { return ''; }
-}
-function setApiKey(key, keep) {
-  try {
-    localStorage.removeItem(KEYS.apiKey); sessionStorage.removeItem(KEYS.apiKey);
-    if (key) (keep ? localStorage : sessionStorage).setItem(KEYS.apiKey, key);
-  } catch (e) { /* storage off */ }
-}
 function applyName() {
   const n = settings.name.trim() || 'BHBC Portal';
   $('appTitle').textContent = n; document.title = n === 'BHBC Portal' ? 'BHBC Portal' : 'BHBC Portal · ' + n;
@@ -425,14 +414,12 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.21';
+const APP_VERSION = '3.22';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
-  $('setKey').value = getApiKey();
-  let kept = false; try { kept = !!localStorage.getItem(KEYS.apiKey); } catch (e) { kept = false; }
-  $('setKeyKeep').checked = kept; $('setMsg').textContent = '';
+  $('setMsg').textContent = '';
 }
 $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
 $('setClose').onclick = () => closeModal('settings');
@@ -442,7 +429,7 @@ $('setSave').onclick = () => {
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
   if (api && api !== apiWas && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
   settings.api = api === (window.BHBC_API || '') ? '' : api;
-  store(KEYS.settings, settings); if (!(window.BHBC && BHBC.online)) setApiKey($('setKey').value.trim(), $('setKeyKeep').checked);
+  store(KEYS.settings, settings);
   if (api !== apiWas) { toast('Connecting…'); setTimeout(() => location.reload(), 400); return; }
   applyName(); preloadGoogle();
   document.dispatchEvent(new CustomEvent('settingschange'));
