@@ -41,7 +41,10 @@
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
     const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : n < 14 ? 'Next week' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
     const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
-      : ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean).join(' · ');
+      : linesOf(o).join(' · ');
+    // every detail on its own line, e.g. "Prayer meeting" then "Prayer focus: Lacsi Family"
+    const linesOf = o => o.g === 'p' ? ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean)
+      : o.g === 'u' && o.mates && o.mates.length ? ['Sunday service, ' + svc, 'With ' + o.mates.join(' and ')] : [subOf(o)];
     msItems = its;
     const heroHtml = o => {
       const d = dOf(o.k), ro2 = BHBC_ME.readOnly;
@@ -66,7 +69,7 @@
       }
       return `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${isNext ? ' open nx' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
         `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="${isNext}"><i class="msbar"></i><span class="msd cal"><span class="vh">${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</span><i aria-hidden="true">${esc(fmt(d, { month: 'short' }))}</i><b aria-hidden="true">${d.getDate()}</b><small aria-hidden="true">${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<span class="msx"><b>${esc(o.what)}</b><small>${esc((sn ? sn + ' · ' : '') + (o.out && o.why ? 'You wrote: ' + o.why : subOf(o)))}</small></span>${pill}</button>` +
+        `<span class="msx"><b>${esc(o.what)}</b>${(o.out && o.why ? ['You wrote: ' + o.why] : [...(sn ? [sn] : []), ...linesOf(o)]).map(l => `<small>${esc(l)}</small>`).join('')}</span>${pill}</button>` +
         (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
     };
     const hero = ahead[0] || null;

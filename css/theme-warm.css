@@ -115,4 +115,5 @@ button.dark,.acts .dark,.btnlink,.menu summary{background:var(--wine);border-col
 
 /* Also serving: one line of detail per row */
 .msx{min-width:0}
-.msx b,.msx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msx b,.msx small{display:block;overflow-wrap:anywhere}
+.msx small{line-height:1.4}
