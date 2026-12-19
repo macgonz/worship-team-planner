@@ -120,9 +120,10 @@ function handle_(req) {
 /* ===================== speed: a ready-made copy of the data ===================== */
 // Reading everything from the sheet takes about 100 calls (4 to 5 seconds). The copy below is built once and kept
 // in the script cache under the version number, which every save and every edit in the sheet raises, so a change
-// shows at once. It is also rebuilt at least every 10 minutes. What each person may see is still worked out per request.
+// shows at once. A save builds the new copy before it answers (the app doesn't wait for saves), and the 30-minute
+// timer builds a fresh one, so opening the app finds it ready. What each person may see is still worked out per request.
 var MEMO_ = {}; // things looked up once per request
-var BASE_SECS = 600;
+var BASE_SECS = 2400; // longer than the timer, so the copy is always there
 // big values are kept in 90 KB pieces (the cache takes at most 100 KB a value)
 function cacheGet_(key) {
   try {
@@ -159,8 +160,8 @@ function blank_(sh) {
   if (b) MEMO_.grid = MEMO_.grid.filter(function (g) { return g.sh !== sh; });
   return b;
 }
-function base_() {
-  var v = ver_(), key = 'base_' + v, b = cacheGet_(key);
+function base_(fresh) {
+  var v = ver_(), key = 'base_' + v, b = fresh ? null : cacheGet_(key);
   if (b) return b;
   pmSeed_();
   MEMO_.grid = [];
@@ -511,6 +512,8 @@ function save_(me, ops) {
   } finally { lock.releaseLock(); }
   // phone notices, after the lock so other saves don't wait; a failure here never undoes the save
   try { if (pushAll) res.pushed = pushNew_(me); else if (pushMine) noteMine_(me); } catch (e) { console.error('push: ' + e); }
+  // build the new copy of the data now, so the next time anyone opens the app it doesn't wait for the sheet
+  if (log && log.length) try { MEMO_.acc = null; base_(); } catch (e) { console.error('warm: ' + e); }
   return res;
 }
 
@@ -1689,6 +1692,8 @@ function refreshFeeds() {
   var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(all), Utilities.Charset.UTF_8));
   var pr = PropertiesService.getScriptProperties();
   if (pr.getProperty('feedHash') !== h) { pr.setProperty('feedHash', h); pr.setProperty('feedVer', String(Date.now())); }
+  MEMO_ = {};
+  try { base_(true); } catch (e) { console.error('warm: ' + e); } // a fresh copy of the data for the next half hour
 }
 
 /* ---------- reading iCal (.ics) ---------- */
