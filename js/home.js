@@ -22,7 +22,8 @@
   function draw() {
     const who = me(); if (!who || !window.BHBC_ME) return;
     const t = today0(), ro = BHBC_ME.readOnly;
-    $('meHi').textContent = 'Hi, ' + who.trim();
+    const hr = new Date().getHours();
+    $('meHi').textContent = (hr < 12 ? 'Good morning, ' : hr < 18 ? 'Good afternoon, ' : 'Good evening, ') + who.trim().split(/\s+/)[0];
     // my schedule: everything planned from the start of this month on, every group I serve in. Folded, it shows only the next 2.
     const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear() + 3, 0, 0);
     const G = { s: 'Speaker', w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
@@ -42,8 +43,20 @@
     const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
       : ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean).join(' · ');
     msItems = its;
+    const heroHtml = o => {
+      const d = dOf(o.k), ro2 = BHBC_ME.readOnly;
+      let go = '';
+      if (o.g === 'w' && o.i != null) go = `<button class="herogo" data-go="${o.i}">View schedule</button>`;
+      else if (o.g === 't' || o.g === 'u' || o.g === 's') go = `<button class="herogo" data-duty="${o.g}" data-k="${o.k}">View schedule</button>`;
+      else if (o.g === 'p') go = canSched() ? '<a class="herogo" href="#prayer">View schedule</a>' : '';
+      const foc = o.g === 'p' && o.focus && !/^none$/i.test(o.focus) ? `<p class="herofoc">Prayer focus: ${esc(o.focus)}</p>` : '';
+      const cant = o.g !== 'p' && !ro2 ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
+      return `<section class="hero" aria-label="Your next serving"><p class="herolbl">Your next serving</p><div class="herotop">` +
+        `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
+        `<div class="herox"><h3>${esc(o.what)}</h3><p>${esc(soon(o.k) + ' · ' + subOf(o))}</p>${foc}</div></div>${go}${cant}</section>`;
+    };
     const row = (o, n) => {
-      const d = dOf(o.k), past = d < t, isNext = n === nextI, sn = isNext ? soon(o.k) : '';
+      const d = dOf(o.k), past = d < t, isNext = !hero && n === nextI, sn = isNext ? soon(o.k) : '';
       const pill = o.out ? '<span class="mspill warn">Can’t make it</span>' : `<span class="mschip">${G[o.g]}</span>`;
       let acts = '';
       if (!past) {
@@ -57,16 +70,18 @@
         `<span class="msx"><b>${esc(o.what)}</b><small>${esc((sn ? sn + ' · ' : '') + (o.out && o.why ? 'You wrote: ' + o.why : subOf(o)))}</small></span>${pill}</button>` +
         (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
     };
-    const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t), few = up.slice(0, 2), more = its.length > few.length;
+    const hero = ahead[0] || null;
+    const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 2), more = its.length > few.length + (hero ? 1 : 0);
     if (!more) msAll = false;
     let h;
     if (!msAll) {
-      h = `<h3 class="sech mehd msh3" id="msHead">My schedule<small>${few.length ? 'Next ' + (few.length === 1 ? 'one' : few.length) : ''}</small></h3><div class="card mslist">` +
-        (few.length ? few.map(([o, n]) => row(o, n)).join('') : '<p class="msnone first">Nothing planned for you yet.</p>') +
+      h = (hero ? heroHtml(hero) : '') + (few.length || !hero ? `<h3 class="sech mehd msh3" id="msHead">${hero ? 'Also serving' : 'My schedule'}<small>${few.length && !hero ? 'Next ' + (few.length === 1 ? 'one' : few.length) : ''}</small></h3>` : '<span id="msHead"></span>') +
+        (few.length || more || !hero ? '<div class="card mslist">' : '<div class="card mslist" hidden>') +
+        (few.length ? few.map(([o, n]) => row(o, n)).join('') : hero ? '' : '<p class="msnone first">Nothing planned for you yet.</p>') +
         (more ? `<button class="msmore" id="msAll" aria-expanded="false">View all${ahead.length > 2 ? ' ' + ahead.length + ' times' : ''}<span aria-hidden="true">⌄</span></button>` : '');
     } else {
       const span = thisM(lastD) ? fmt(a, { month: 'long' }) : fmt(a, lastD.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }) + ' – ' + endM;
-      h = `<h3 class="sech mehd msh3" id="msHead">My schedule<small>${esc(span)}</small></h3><div class="card mslist">`;
+      h = (hero ? heroHtml(hero) : '') + `<h3 class="sech mehd msh3" id="msHead">My schedule<small>${esc(span)}</small></h3><div class="card mslist">`;
       for (let md = new Date(a); md <= lastD || thisM(md); md = new Date(md.getFullYear(), md.getMonth() + 1, 1)) {
         const list = its.map((o, n) => [o, n]).filter(([o]) => { const d = dOf(o.k); return d.getMonth() === md.getMonth() && d.getFullYear() === md.getFullYear(); });
         if (!list.length && !thisM(md)) continue;
@@ -106,7 +121,7 @@
         const d = dOf(o.k), first = o.k !== last; last = o.k;
         const m = o.k.slice(0, 7), mh = m !== lastM ? `<div class="memon">${esc(fmt(d, d.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }))}</div>` : ''; lastM = m;
         const badge = o.out ? '<span class="mebadge warn">Can’t make it</span>' : o.you ? `<span class="mebadge">You: ${esc(o.you)}</span>` : '';
-        return mh + `<button class="meli${first ? ' first' : ''}${o.k === kOf(t) ? ' today' : ''}" data-n="${n}"${o.kind === 'sun' && o.i != null ? ` data-go="${o.i}"` : ''}><span class="mld">${first ? `<b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small>` : ''}</span>` +
+        return mh + `<button class="meli${first ? ' first' : ''}${o.k === kOf(t) ? ' today' : ''}" data-n="${n}"${o.kind === 'sun' && o.i != null ? ` data-go="${o.i}"` : ''}><span class="mld">${first ? `<i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small>` : ''}</span>` +
           `<i class="clbar k-${o.kind}"${o.color ? ` style="background:${o.color}"` : ''}></i><span class="mlx">${esc(o.title)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}${badge}</span></button>`;
       }).join('') + '</div>';
     $('meMore').hidden = weeks >= 26;
