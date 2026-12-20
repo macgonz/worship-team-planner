@@ -85,3 +85,12 @@ input[type=search],#adSearch{border-radius:999px}
  nav.tabs a[aria-current=page] svg{color:var(--acc)}
 }
 @media(min-width:761px){.secbar{max-width:900px}.secs{flex-wrap:wrap;overflow:visible;justify-content:center;gap:8px}.secs button{flex:none}}
+
+/* the sticky section bar hides what scrolls under it: it repeats the page gradient, fixed, so it blends in */
+@media(max-width:760px){
+ .secbar{background:linear-gradient(180deg,light-dark(#FFE9D8,#0a1222) 0,light-dark(#EDEAF0,#0a1222) 340px,light-dark(#E3E9F2,#0a1222) 100%) fixed!important;background-color:var(--bg)!important;padding-bottom:6px!important}
+}
+/* Finance tiles: the figure shrinks to fit its tile */
+.stats div{container-type:inline-size;padding:12px;min-width:0;overflow:hidden}
+.stats b{font-size:clamp(14px,13.5cqw,24px);white-space:nowrap;letter-spacing:-.02em}
+.stats span{font-size:13px}
