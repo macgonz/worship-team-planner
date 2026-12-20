@@ -14,6 +14,17 @@
   const canSched = () => typeof window.hasTab === 'function' && hasTab('schedules');
   let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false;
 
+  // The greeting shows the full display name on one line: the type shrinks (30px down to 20px) until it fits, then wraps if the name is still too long.
+  function fitHi() {
+    const h = $('meHi'); if (!h || h.offsetParent === null) return;
+    h.style.whiteSpace = 'nowrap';
+    let sz = 30; h.style.fontSize = sz + 'px';
+    while (sz > 20 && h.scrollWidth > h.clientWidth) { sz -= 1; h.style.fontSize = sz + 'px'; }
+    if (h.scrollWidth > h.clientWidth) h.style.whiteSpace = 'normal';
+  }
+  window.addEventListener('resize', fitHi);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHi);
+
   const render = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
   document.addEventListener('bhbcdata', render);
   document.addEventListener('viewchange', e => { if (e.detail === 'me') render(); });
@@ -23,7 +34,8 @@
     const who = me(); if (!who || !window.BHBC_ME) return;
     const t = today0(), ro = BHBC_ME.readOnly;
     const hr = new Date().getHours();
-    $('meHi').textContent = (hr < 12 ? 'Good morning, ' : hr < 18 ? 'Good afternoon, ' : 'Good evening, ') + who.trim().split(/\s+/)[0];
+    $('meHi').textContent = (hr < 12 ? 'Good morning, ' : hr < 18 ? 'Good afternoon, ' : 'Good evening, ') + who.trim();
+    fitHi();
     // my schedule: everything planned from the start of this month on, every group I serve in. Folded, it shows only the next 2.
     const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear() + 3, 0, 0);
     const G = { s: 'Speaker', w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };

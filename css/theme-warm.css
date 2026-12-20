@@ -117,3 +117,7 @@ button.dark,.acts .dark,.btnlink,.menu summary{background:var(--wine);border-col
 .msx{min-width:0}
 .msx b,.msx small{display:block;overflow-wrap:anywhere}
 .msx small{line-height:1.4}
+
+/* Me greeting: the box spans the row so the full name can be measured and fitted */
+.vhead>div:has(#meHi){flex:1 1 100%;min-width:0}
+#meHi{margin:0}
