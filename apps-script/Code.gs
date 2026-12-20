@@ -86,12 +86,14 @@ function handle_(req) {
     case 'login': return login_(req);
     case 'logout': {
       // this phone stops getting the person's notices
-      if (req.endpoint) { var who = session_(req.token); if (who) pushUnsub_(who, req); }
+      if (req.endpoint) { var who = session_(req.token); if (who && !who.ro) pushUnsub_(who, req); }
       endSession_(req.token); return { ok: true };
     }
   }
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
+  // a Super User viewing as someone else sees what they see but can't change anything
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   switch (req.action) {
     case 'load': {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
@@ -314,7 +316,7 @@ function session_(token) {
   if (!s.user) { props.deleteProperty('s_' + token); return null; }
   var a = accessRows_().filter(function (x) { return x.user === s.user; })[0];
   if (!a) return null;
-  return { user: a.user, name: a.name, access: a.access, row: a.row, hash: a.hash, tabs: a.tabs };
+  return { user: a.user, name: a.name, access: a.access, row: a.row, hash: a.hash, tabs: a.tabs, by: s.by || '', ro: !!s.by };
 }
 
 function endSession_(token) {
@@ -2076,6 +2078,16 @@ function endUserSessions_(user) {
   });
   return n;
 }
+// View as: a view-only session for someone else, for 2 hours, written to the admin log
+function viewAs_(me, req) {
+  var t = accessRows_().filter(function (x) { return x.user === normUser_(req.user); })[0];
+  if (!t) return { ok: false, error: 'That person is no longer on the Access tab.' };
+  if (t.user === me.user) return { ok: false, error: 'This is you.' };
+  var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
+  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ user: t.user, by: me.user, exp: Date.now() + 2 * 36e5 }));
+  adminLog_(me, ['Admin: viewed the app as ' + t.name]);
+  return { ok: true, token: token, name: t.name, access: t.access, tabs: t.tabs };
+}
 function adminList_() {
   var sh = sheet_(T_ACCESS), c = accessCols_(), last = sh.getLastRow(), cache = CacheService.getScriptCache(), out = [];
   if (last >= 2) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) {
@@ -2092,6 +2104,7 @@ function adminList_() {
 function admin_(me, req) {
   if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
   if (req.op === 'list') return adminList_();
+  if (req.op === 'viewas') return viewAs_(me, req);
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     var rows = accessRows_(true), c = accessCols_(), sh = sheet_(T_ACCESS);

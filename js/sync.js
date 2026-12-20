@@ -68,9 +68,38 @@
     } finally { L('lgGo').disabled = false; }
   }
 
+  const clearCaches = () => ['bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal'].forEach(k => localStorage.removeItem(k));
+
+  /* ---------- Admin: view the app as someone else (view only, 2 hours) ---------- */
+  const AKEY = 'bhbc-admin-session';
+  async function viewAs(user) {
+    const j = await call('admin', { op: 'viewas', user });
+    if (!j.ok) throw new Error(j.error || 'Could not open the view.');
+    store(AKEY, session);
+    session = { token: j.token, name: j.name, access: j.access, tabs: j.tabs || [], viewAs: true };
+    store(SKEY, session); clearCaches();
+    history.replaceState(null, '', location.pathname + location.search + '#me'); location.reload();
+  }
+  function endView() {
+    const back = load(AKEY), t = session && session.token;
+    if (t) call('logout', { token: t }).catch(() => {});
+    clearCaches(); localStorage.removeItem(AKEY);
+    if (back) { session = back; store(SKEY, session); history.replaceState(null, '', location.pathname + location.search + '#admin'); location.reload(); }
+    else { session = null; localStorage.removeItem(SKEY); location.reload(); }
+  }
+  function viewBar() {
+    if (!(session && session.viewAs)) return;
+    document.body.classList.add('viewas');
+    const bar = document.createElement('div'); bar.id = 'viewBar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>Viewing as <b></b> · view only</span><button type="button">Back to my account</button>';
+    bar.querySelector('b').textContent = session.name; bar.querySelector('button').onclick = endView;
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+
   function logout(expired) {
+    if (session && session.viewAs) { endView(); return; }
     const t = session && session.token;
-    session = null; localStorage.removeItem(SKEY); localStorage.removeItem('bhbc-cache'); localStorage.removeItem('bhbc-pm'); localStorage.removeItem('bhbc-fin'); localStorage.removeItem('bhbc-surv'); localStorage.removeItem('bhbc-cal');
+    session = null; localStorage.removeItem(SKEY); clearCaches();
     const ep = localStorage.getItem('bhbc-push-ep'); localStorage.removeItem('bhbc-push-who');
     try { if (window.caches) caches.delete('bhbc-auth'); } catch (e) { /* no cache storage */ }
     if (t && !expired) call('logout', Object.assign({ token: t }, ep ? { endpoint: ep } : {})).catch(() => {});
@@ -86,12 +115,12 @@
     get online() { return !!apiUrl(); },
     get apiUrl() { return apiUrl(); },
     get me() { return session; },
-    call, ready, logout, saveToDrive, showLogin,
+    call, ready, logout, saveToDrive, showLogin, viewAs, endView,
     setMe(m) { if (session && m) { session.name = m.name; session.access = m.access; session.tabs = m.tabs || []; store(SKEY, session); } }
   };
 
   if (apiUrl()) {
-    document.body.dataset.mode = 'online';
+    document.body.dataset.mode = 'online'; viewBar();
     L('lgForm').addEventListener('submit', submit);
     L('lgName').oninput = () => { if (!L('lgNew').hidden) { L('lgNew').hidden = true; resetCode = ''; L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = ''; } };
   } else document.body.dataset.mode = 'local';

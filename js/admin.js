@@ -60,7 +60,7 @@
     $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
     $('adTabs').innerHTML = Object.keys(TABN).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
     const self = p && p.user === meUser();
-    $('adX').hidden = !p; $('adDel').hidden = self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove';
+    $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
     drawLv(); nameWarn(); openModal('admodal', 'adName');
   }
@@ -109,6 +109,11 @@
       $('acSteps').innerHTML = `<li>${esc(p.name)} logs in with user name <b>${esc(lastCode.user)}</b> and this code.</li><li>Then ${esc(p.name)} makes a new password.</li><li>${esc(p.name)} is signed out on every device, and any lock-out is cleared.</li>`;
       openModal('adcode', 'acCopy');
     });
+  };
+  $('adView').onclick = async () => {
+    if (!cur || busy) return; const b = $('adView'), n = cur.name; busy = true; b.disabled = true; b.textContent = 'Opening…'; $('adMsg').textContent = '';
+    try { await BHBC.viewAs(cur.user); }
+    catch (e) { $('adMsg').textContent = e.message || 'Could not open the view.'; busy = false; b.disabled = false; b.textContent = 'View as ' + n; }
   };
   $('acDone').onclick = () => closeModal('adcode');
   $('acCopy').onclick = async () => {
