@@ -84,4 +84,4 @@ input[type=search],#adSearch{border-radius:999px}
  nav.tabs a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(23,27,38,.1)}
  nav.tabs a[aria-current=page] svg{color:var(--acc)}
 }
-@media(min-width:761px){.secbar{max-width:820px}.secs{flex-wrap:wrap;overflow:visible}}
+@media(min-width:761px){.secbar{max-width:900px}.secs{flex-wrap:wrap;overflow:visible;justify-content:center;gap:8px}.secs button{flex:none}}
