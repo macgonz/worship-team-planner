@@ -76,3 +76,12 @@ input[type=search],#adSearch{border-radius:999px}
 #viewBar button{background:#fff;color:#C25A00}
 .herocant{background:transparent;box-shadow:none;color:#FFF1E3}
 .secbar{background:transparent!important}
+
+/* desktop: top tabs on the gradient */
+@media(min-width:761px){
+ nav.tabs a{color:var(--mute);border-radius:999px;padding:10px 18px;font-weight:600}
+ nav.tabs a:hover{color:var(--ink)}
+ nav.tabs a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(23,27,38,.1)}
+ nav.tabs a[aria-current=page] svg{color:var(--acc)}
+}
+@media(min-width:761px){.secbar{max-width:820px}.secs{flex-wrap:wrap;overflow:visible}}
