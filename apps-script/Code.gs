@@ -448,9 +448,11 @@ function loadFor_(me) {
       var day = d.sched[k];
       Object.keys(day).forEach(function (r) { if (mine.indexOf(r) >= 0) return; day[r] = day[r].map(function (p) { return p === me.name ? p : ''; }); });
     });
-    Object.keys(d.outs).forEach(function (k) { d.outs[k] = d.outs[k].filter(function (p) { return p === me.name; }); if (!d.outs[k].length) delete d.outs[k]; });
+    // people who plan the prayer meetings also see who can't make a meeting
+    var pmDays = canPM_(me) ? d.pm.days : {};
+    Object.keys(d.outs).forEach(function (k) { if (pmDays[k]) return; d.outs[k] = d.outs[k].filter(function (p) { return p === me.name; }); if (!d.outs[k].length) delete d.outs[k]; });
     d.pins = {}; d.limits = {}; d.away = {}; d.rules.rulesTxt = '';
-    Object.keys(d.outWhy).forEach(function (k) { if (k.split('|')[1] !== me.name) delete d.outWhy[k]; });
+    Object.keys(d.outWhy).forEach(function (k) { if (k.split('|')[1] !== me.name && !pmDays[k.split('|')[0]]) delete d.outWhy[k]; });
   }
   return d;
 }

@@ -1,5 +1,6 @@
-/* Me tab, the home page: My schedule (my next 2 times serving, View all for every planned date: Speaker, Worship, Teaching, Ushers, Prayer Meeting), surveys to answer, then everything coming up
-   (Sundays, Wednesday prayer meetings, church events, linked calendars) in date order, with my part marked.
+/* Me tab, the home page: a card for my next serving with who I serve with, surveys to answer, then one list, Coming up.
+   Mine shows every date I serve (Speaker, Worship, Teaching, Ushers, Prayer Meeting); Everything shows Sundays, Wednesday prayer
+   meetings, church events and linked calendars in date order, with my part marked.
    Draws from schedule.js (BHBC_ME, BHBC_SUN), prayer.js (BHBC_PM) and calendar.js (BHBC_CAL). */
 'use strict';
 (function () {
@@ -11,8 +12,8 @@
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const t12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + ':' + pad2(m) + (h < 12 ? ' AM' : ' PM'); };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-  const canSched = () => typeof window.hasTab === 'function' && hasTab('schedules');
-  let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false;
+  const canPrayer = () => !!(window.BHBC_PM && BHBC_PM.canEdit());
+  let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false, mode = '', teamOpen = false;
 
   // The greeting shows the full display name on one line: the type shrinks (30px down to 20px) until it fits, then wraps if the name is still too long.
   function fitHi() {
@@ -38,74 +39,78 @@
     fitHi();
     // my schedule: everything planned from the start of this month on, every group I serve in. Folded, it shows only the next 2.
     const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear() + 3, 0, 0);
-    const G = { s: 'Speaker', w: 'Worship', t: 'Teaching', u: 'Ushers', p: 'Prayer' }, GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
+    const GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
     const its = [];
     (BHBC_ME.days ? BHBC_ME.days(a, b) : []).forEach(s => {
-      [...new Set(s.roles.map(r => r.g))].forEach(g => its.push({ k: s.k, g, i: s.i, out: s.out, why: s.why, mates: s.mates,
+      [...new Set(s.roles.map(r => r.g))].forEach(g => its.push({ k: s.k, g, i: s.i, out: s.out, why: s.why, mates: s.mates, team: s.team(g),
         what: s.roles.filter(r => r.g === g).map(r => r.one).join(', ') }));
     });
-    (window.BHBC_PM ? BHBC_PM.mine(who) : []).filter(x => x.parts.length && inMs(x.k)).forEach(x => its.push({ k: x.k, g: 'p', what: x.parts.join(', '), note: x.note, focus: x.focus }));
+    (window.BHBC_PM ? BHBC_PM.mine(who) : []).filter(x => x.parts.length && inMs(x.k)).forEach(x => { const o = BHBC_ME.outs(x.k).find(z => z.n === who); its.push({ k: x.k, g: 'p', what: x.parts.join(', '), note: x.note, focus: x.focus, team: [], out: !!o, why: o ? o.why : '' }); });
     its.sort((x, y) => dOf(x.k) - dOf(y.k) || GO.indexOf(x.g) - GO.indexOf(y.g));
-    const ahead = its.filter(o => dOf(o.k) >= t && !o.out), nextI = its.indexOf(ahead[0]);
+    const ahead = its.filter(o => dOf(o.k) >= t && !o.out), heroN = its.indexOf(ahead[0]);
     const lastD = its.length ? dOf(its[its.length - 1].k) : t, thisM = d => d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear();
     const endM = fmt(lastD, lastD.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
     $('meSub').textContent = ahead.length ? 'You serve ' + plural(ahead.length, 'more time') + (thisM(lastD) ? ' this month.' : ' through ' + endM + '.') : 'You’re not on an upcoming schedule yet.';
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
-    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : n < 14 ? 'Next week' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
+    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? 'In ' + n + ' days' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
     const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
       : linesOf(o).join(' · ');
     // every detail on its own line, e.g. "Prayer meeting" then "Prayer focus: Lacsi Family"
     const linesOf = o => o.g === 'p' ? ['Prayer meeting', o.note, o.focus && !/^none$/i.test(o.focus) ? 'Prayer focus: ' + o.focus : ''].filter(Boolean)
       : o.g === 'u' && o.mates && o.mates.length ? ['Sunday service, ' + svc, 'With ' + o.mates.join(' and ')] : [subOf(o)];
     msItems = its;
-    const heroHtml = o => {
-      const d = dOf(o.k), ro2 = BHBC_ME.readOnly;
-      let go = '';
-      if (o.g === 'w' && o.i != null) go = `<button class="herogo" data-go="${o.i}">View schedule</button>`;
-      else if (o.g === 't' || o.g === 'u' || o.g === 's') go = `<button class="herogo" data-duty="${o.g}" data-k="${o.k}">View schedule</button>`;
-      else if (o.g === 'p') go = canSched() ? '<a class="herogo" href="#prayer">View schedule</a>' : '';
-      const cant = o.g !== 'p' && !ro2 ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
-      return `<section class="hero" aria-label="Your next serving"><p class="herolbl">Your next serving</p><div class="herotop">` +
+    // who I serve with: names on the card, everyone by role when tapped
+    const teamHtml = o => {
+      const ps = [...new Set(o.team.flatMap(x => x.ps))]; if (!ps.length) return '';
+      const more = ps.length > 2, two = ps.slice(0, 2), txt = '<span class="htx"><small>Serving with</small>' + esc(more && teamOpen ? ps.length + ' people' : two.join(more ? ', ' : ' and ')) + (more && !teamOpen ? ` <span aria-hidden="true">+${ps.length - 2}</span><span class="vh">and ${ps.length - 2} more</span>` : '') + '</span>';
+      const in2 = `<span class="hav">${two.map(p => BHBC_ME.av(p)).join('')}</span>${txt}`;
+      return !more ? `<div class="heroteam">${in2}</div>` : `<button type="button" class="heroteam" id="heroTeam" aria-expanded="${teamOpen}">${in2}<i class="mechev${teamOpen ? ' up' : ''}"></i></button>` +
+        (teamOpen ? `<dl class="herolist">${o.team.map(x => `<div><dt>${esc(x.role)}</dt><dd>${esc(x.ps.join(', '))}</dd></div>`).join('')}</dl>` : '');
+    };
+    const heroHtml = (o, n) => {
+      const d = dOf(o.k);
+      const go = o.g === 'w' && o.i != null ? `<button class="herogo" data-go="${o.i}">View schedule</button>`
+        : o.g === 't' || o.g === 'u' || o.g === 's' ? `<button class="herogo" data-duty="${o.g}" data-k="${o.k}">View schedule</button>`
+        : o.g === 'p' ? (canPrayer() ? '<a class="herogo" href="#prayer">View schedule</a>' : `<button class="herogo" data-pmk="${n}">View details</button>`) : '';
+      const cant = !ro ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
+      return `<section class="hero" aria-label="Your next serving"><p class="herolbl"><span>Your next serving</span><b>${esc(soon(o.k))}</b></p><div class="herotop">` +
         `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3>${[soon(o.k), ...linesOf(o)].map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${go}${cant}</section>`;
+        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}<div class="herobt">${go}${cant}</div></section>`;
     };
     const row = (o, n) => {
-      const d = dOf(o.k), past = d < t, isNext = !hero && n === nextI, sn = isNext ? soon(o.k) : '';
-      const pill = o.out ? '<span class="mspill warn">Can’t make it</span>' : `<span class="mschip">${G[o.g]}</span>`;
+      const d = dOf(o.k), past = d < t;
+      const pill = o.out ? '<span class="mspill warn">Can’t make it</span>' : past ? '' : '<i class="mechev"></i>';
       let acts = '';
       if (!past) {
         if (o.g === 'w' && o.i != null) acts += `<button class="dark" data-go="${o.i}">See line-up</button>`;
         if (o.g === 't' || o.g === 'u' || o.g === 's') acts += `<button class="dark" data-duty="${o.g}" data-k="${o.k}">See the month</button>`;
-        if (o.g === 'p') acts += canSched() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`;
-        if (o.g !== 'p' && !ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
+        if (o.g === 'p') acts += canPrayer() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`;
+        if (!ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
       }
-      return `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${isNext ? ' open nx' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
-        `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="${isNext}"><i class="msbar"></i><span class="msd cal"><span class="vh">${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</span><i aria-hidden="true">${esc(fmt(d, { month: 'short' }))}</i><b aria-hidden="true">${d.getDate()}</b><small aria-hidden="true">${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<span class="msx"><b>${esc(o.what)}</b>${(o.out && o.why ? ['You wrote: ' + o.why] : [...(sn ? [sn] : []), ...linesOf(o)]).map(l => `<small>${esc(l)}</small>`).join('')}</span>${pill}</button>` +
+      return `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
+        `<button class="msrow" data-ms="${n}"${past ? ' disabled' : ''} aria-expanded="false"><i class="msbar"></i><span class="msd cal"><span class="vh">${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</span><i aria-hidden="true">${esc(fmt(d, { month: 'short' }))}</i><b aria-hidden="true">${d.getDate()}</b><small aria-hidden="true">${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
+        `<span class="msx"><b>${esc(o.what)}</b>${(o.out && o.why ? ['You wrote: ' + o.why] : linesOf(o)).map(l => `<small>${esc(l)}</small>`).join('')}</span>${pill}</button>` +
         (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
     };
     const hero = ahead[0] || null;
-    const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 2), more = its.length > few.length + (hero ? 1 : 0);
+    $('meNext').innerHTML = hero ? heroHtml(hero, heroN) : '';
+
+    // Mine: the next few dates, or every planned date from the start of this month
+    const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 5), more = up.length > few.length;
     if (!more) msAll = false;
-    let h;
-    if (!msAll) {
-      h = (hero ? heroHtml(hero) : '') + (few.length || !hero ? `<h3 class="sech mehd msh3" id="msHead">${hero ? 'Also serving' : 'My schedule'}<small>${few.length && !hero ? 'Next ' + (few.length === 1 ? 'one' : few.length) : ''}</small></h3>` : '<span id="msHead"></span>') +
-        (few.length || more || !hero ? '<div class="card mslist">' : '<div class="card mslist" hidden>') +
-        (few.length ? few.map(([o, n]) => row(o, n)).join('') : hero ? '' : '<p class="msnone first">Nothing planned for you yet.</p>') +
-        (more ? `<button class="msmore" id="msAll" aria-expanded="false">View all${ahead.length > 2 ? ' ' + ahead.length + ' times' : ''}<span aria-hidden="true">⌄</span></button>` : '');
-    } else {
-      const span = thisM(lastD) ? fmt(a, { month: 'long' }) : fmt(a, lastD.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }) + ' – ' + endM;
-      h = (hero ? heroHtml(hero) : '') + `<h3 class="sech mehd msh3" id="msHead">My schedule<small>${esc(span)}</small></h3><div class="card mslist">`;
-      for (let md = new Date(a); md <= lastD || thisM(md); md = new Date(md.getFullYear(), md.getMonth() + 1, 1)) {
-        const list = its.map((o, n) => [o, n]).filter(([o]) => { const d = dOf(o.k); return d.getMonth() === md.getMonth() && d.getFullYear() === md.getFullYear(); });
-        if (!list.length && !thisM(md)) continue;
-        h += `<div class="msmon"><b>${esc(fmt(md, { month: 'long', year: 'numeric' }))}</b><small>${list.length ? plural(list.length, 'time') : ''}</small></div>`;
-        if (!list.length) h += '<p class="msnone">Nothing this month.</p>';
-        list.forEach(([o, n]) => { h += row(o, n); });
-      }
-      h += '<button class="msmore" id="msAll" aria-expanded="true">Show less<span aria-hidden="true">⌃</span></button>';
-    }
-    $('meNext').innerHTML = h + '</div>';
+    const list = msAll ? its.map((o, n) => [o, n]) : few;
+    let h = '', hm = '';
+    list.forEach(([o, n]) => {
+      const m = o.k.split('-').slice(0, 2).join('-');
+      if (m !== hm) { const c = msAll ? list.filter(([x]) => x.k.split('-').slice(0, 2).join('-') === m).length : 0; h += `<div class="msmon"><b>${esc(fmt(dOf(o.k), { month: 'long', year: 'numeric' }))}</b>${c ? `<small>${plural(c, 'time')}</small>` : ''}</div>`; hm = m; }
+      h += row(o, n);
+    });
+    if (!list.length) h = `<p class="msnone first">${hero ? 'Nothing else planned for you yet.' : 'Nothing planned for you yet.'}</p>`;
+    if (more) h += `<button class="msmore" id="msAll" aria-expanded="${msAll}">${msAll ? 'Show less' : 'Show all ' + plural(ahead.length, 'time')}<i class="mechev${msAll ? ' up' : ''}"></i></button>`;
+    $('meMy').innerHTML = '<div class="card mslist">' + h + '</div>';
+    const mine = (mode || (its.some(o => dOf(o.k) >= t) ? 'mine' : 'all')) === 'mine';
+    $('meMine').setAttribute('aria-pressed', mine); $('meAll').setAttribute('aria-pressed', !mine);
+    $('meMy').hidden = !mine; $('meList').hidden = mine; $('meMoreRow').hidden = mine;
 
     // coming up
     const end = addDays(t, weeks * 7), inRange = k => { const d = dOf(k); return d >= t && d < end; };
@@ -146,6 +151,7 @@
     const ck = e.target.closest('[data-cantk]'); if (ck) { BHBC_ME.cantK(ck.dataset.cantk); return; }
     const du = e.target.closest('[data-duty]'); if (du) { BHBC_ME.goDuty(du.dataset.duty, du.dataset.k); return; }
     const pk = e.target.closest('[data-pmk]'); if (pk) { const o = msItems[+pk.dataset.pmk]; if (o && window.BHBC_CAL) BHBC_CAL.open({ kind: 'pm', t: 'Wednesday prayer meeting', k0: o.k, k1: o.k, s: '', e: '', p: '', n: o.note || '', mine: [o.what] }); return; }
+    if (e.target.closest('#heroTeam')) { teamOpen = !teamOpen; draw(); $('heroTeam').focus({ preventScroll: true }); return; }
     if (e.target.closest('#msAll')) { msAll = !msAll; draw(); if (!msAll) { const hd = $('msHead'); if (hd && hd.getBoundingClientRect().top < 0) hd.scrollIntoView({ block: 'start' }); } $('msAll').focus({ preventScroll: true }); return; }
     const ms = e.target.closest('.msrow'); if (ms) { const it = ms.parentElement, on = !it.classList.contains('open'); it.classList.toggle('open', on); ms.setAttribute('aria-expanded', on); return; }
     const b = e.target.closest('[data-back]'); if (b) { BHBC_ME.back(b.dataset.back); return; }
@@ -156,6 +162,8 @@
     if (o.kind === 'pm') BHBC_CAL.open({ kind: 'pm', t: 'Wednesday prayer meeting', k0: o.k, k1: o.k, s: '', e: '', p: '', n: o.pmNote || '', mine: o.you ? [o.you] : [] });
     else BHBC_CAL.open(o.ev);
   });
+  $('meMine').onclick = () => { mode = 'mine'; draw(); };
+  $('meAll').onclick = () => { mode = 'all'; draw(); };
   $('meMore').onclick = () => { weeks = Math.min(26, weeks + 4); draw(); };
 
   window.BHBC_HOME = { render };

@@ -17,7 +17,9 @@
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const canEdit = () => !!pm.edit && !!window.hasTab && hasTab('schedules');
   const PARTS = { speaker: 'PM speaker', focus: 'Prayer focus', song: 'Song leader', leaders: 'Prayer leader' };
-  const away = (p, d) => !!(window.BHBC_AWAY && BHBC_AWAY(p, d));
+  const onLeave = (p, d) => !!(window.BHBC_AWAY && BHBC_AWAY(p, d));
+  const outsOn = k => window.BHBC_ME ? BHBC_ME.outs(k) : []; // people who said they can’t make it
+  const away = (p, d) => onLeave(p, d) || outsOn(kOf(d)).some(o => o.n === p);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const short = d => fmt(d, { month: 'short', day: 'numeric' });
 
@@ -147,7 +149,7 @@
     const t = today0();
     $('pmStrip').style.setProperty('--n', ks.length);
     $('pmStrip').innerHTML = ks.map(k => {
-      const d = dOf(k), day = get(k), o = openIn(day), dup = twiceIn(day).length;
+      const d = dOf(k), day = get(k), o = openIn(day), dup = twiceIn(day).length + outsOn(k).filter(x => namesIn(day).includes(x.n)).length;
       const dot = isNone(day.song) && noneLead(day) ? 'no' : dup || o ? 'am' : 'ok';
       return `<button class="pmd${k === selK ? ' on' : ''}${d < t ? ' past' : ''}" data-k="${k}" aria-pressed="${k === selK}" aria-label="${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}${o ? ', ' + plural(o, 'open spot') : ''}">` +
         `<small>${esc(fmt(d, { weekday: 'short' }))}</small><b>${d.getDate()}</b><i class="${dot}"></i></button>`;
@@ -164,7 +166,7 @@
   }
   function dayCard(k) {
     const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day), past = d < today0();
-    const aw = namesIn(day).filter(p => away(p, d));
+    const aw = namesIn(day).filter(p => onLeave(p, d)), cant = outsOn(k).filter(o => namesIn(day).includes(o.n));
     return `<div class="card pmone${past ? ' past' : ''}" data-k="${k}">` +
       `<div class="pmh"><h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3><button class="linkb" id="pmMoveB">Change date</button></div>` +
       `<input type="text" class="pmnote" value="${esc(day.note)}" placeholder="Add a note, e.g. Good Friday" aria-label="Note" maxlength="80">` +
@@ -175,6 +177,7 @@
       day.leaders.map((p, i) => roleRow(day, 'leaders', i, i + 1, 'Prayer leader ' + (i + 1))).join('') +
       (tw.length ? `<p class="why pmwhy">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') +
       (aw.length ? `<p class="why pmwhy">${esc(aw.join(', '))} ${aw.length > 1 ? 'are' : 'is'} away on this date (Team list).</p>` : '') +
+      (cant.length ? `<p class="why pmwhy pmcant">Can’t make it: ${cant.map(o => esc(o.n) + (o.why ? ' (' + esc(o.why) + ')' : '')).join(', ')}. Tap the name to pick someone else.</p>` : '') +
       `<div class="pmfoot"><button class="linkb" id="pmNoMeet">${isNone(day.song) && noneLead(day) ? 'There is a meeting after all' : 'No meeting this day'}</button></div></div>`;
   }
   $('pmStrip').addEventListener('click', e => { const b = e.target.closest('.pmd'); if (!b) return; selK = b.dataset.k; render(); });
@@ -232,7 +235,7 @@
       `<div><b>${ppl.size}</b><small>people serving</small></div>`;
     const nm = v => isNone(v) ? '<span class="mute">Not needed</span>' : blank(v) ? '<b class="open">open</b>' : `<b>${esc(v)}</b>`;
     $('pmList').innerHTML = ks.map(k => {
-      const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day);
+      const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day), cant = outsOn(k).filter(x => namesIn(day).includes(x.n));
       const L = noneLead(day) && day.leaders.every(p => blank(p) || isNone(p)) ? '<span class="mute">Not needed</span>'
         : day.leaders.map(p => isNone(p) ? '' : nm(p)).filter(Boolean).join(' · ');
       return `<div class="card pmwk${d < t ? ' past' : ''}${(o && d >= t) || tw.length ? ' gap' : ''}" data-k="${k}">` +
@@ -240,7 +243,8 @@
         `<div class="pmwf"><small>Prayer focus</small><b>${blank(day.focus) ? '<span class="open">open</span>' : isNone(day.focus) ? '<span class="mute">None</span>' : esc(day.focus)}</b>` +
         `${day.note ? `<span class="pmnt">${esc(day.note)}</span>` : ''}</div><button class="linkb pmedit" data-k="${k}">Edit</button></div>` +
         `<div class="pmgr">${hasSpeaker() || !blank(day.speaker) ? `<span>Speaker</span>${nm(day.speaker)}` : ''}<span>Song leader</span>${nm(day.song)}<span>Prayer leaders</span><div>${L}</div></div>` +
-        (tw.length ? `<p class="why">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') + `</div>`;
+        (tw.length ? `<p class="why">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') +
+        (cant.length ? `<p class="why">Can’t make it: ${cant.map(x => esc(x.n)).join(', ')}</p>` : '') + `</div>`;
     }).join('');
   }
   $('pmList').addEventListener('click', e => { const b = e.target.closest('.pmedit'); if (!b) return; selK = b.dataset.k; view = 'day'; render(); window.scrollTo({ top: 0 }); });
@@ -523,7 +527,7 @@
   $('pmPdf').onclick = e => busy(e.currentTarget, 'Making PDF…', async () => { saveFile(fileName() + '.pdf', await pdf()); toast('PDF downloaded.'); });
 
   // for tests and the console
-  window.BHBC_PM = { get data() { return pm; }, render, plan, slots: monthSlots, mine: who => keys().map(k => ({ k, parts: partsOf(pm.days[k], who), note: pm.days[k].note, focus: pm.days[k].focus })) };
+  window.BHBC_PM = { canEdit, get data() { return pm; }, render, plan, slots: monthSlots, mine: who => keys().map(k => ({ k, parts: partsOf(pm.days[k], who), note: pm.days[k].note, focus: pm.days[k].focus })) };
 
   document.addEventListener('viewchange', e => { if (e.detail === 'prayer' && canEdit()) render(); if (e.detail === 'me') renderMe(); });
   renderMe();

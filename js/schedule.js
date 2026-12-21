@@ -908,18 +908,20 @@ window.BHBC_SUN={time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],m
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule
-window.BHBC_ME={get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
+window.BHBC_ME={av,outs:k=>(outs[k]||[]).map(n=>({n,why:outWhy[k+'|'+n]||''})),get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
  sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
  cant:i=>BHBC_ME.cantK(key(DATES[i])),
  // my Sundays between a and b from every schedule (any year), one entry per Sunday with my roles and their group
  days:(a,b)=>{const me=myName();if(!me)return [];return Object.keys(sched).map(k=>[k,dOfK(k)]).filter(([,d])=>d>=a&&d<=b).sort((x,y)=>x[1]-y[1]).map(([k])=>{
   const day=sched[k],rs=ROLES.filter(r=>(day[r.id]||[]).includes(me));const i=DATES.findIndex(d=>key(d)===k);
   return {k,i:i<0?null:i,out:isOut(k,me),why:outWhy[k+'|'+me]||'',mates:(day.ushers||[]).filter(p=>p&&p!==me),
+   // who else is on, role by role: ushers with ushers, teachers with teachers, speakers and the worship team with the worship team
+   team:g=>ROLES.filter(r=>grpOf(r.id)===(g==='s'?'w':g)).map(r=>({role:r.n>1?r.name:r.one,ps:(day[r.id]||[]).filter(p=>p&&p!==me)})).filter(x=>x.ps.length),
    roles:rs.map(r=>({id:r.id,one:r.one,g:grpOf(r.id)}))}}).filter(x=>x.roles.length)},
- cantK:k=>{const day=sched[k]||{},me=myName();cantI=k;$('oEye').textContent=fmt(dOfK(k),{weekday:'long',month:'long',day:'numeric'})+' · '+ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.one).join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
+ cantK:k=>{const day=sched[k]||{},me=myName();cantI=k;$('oEye').textContent=fmt(dOfK(k),{weekday:'long',month:'long',day:'numeric'})+' · '+[...ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.one),...(window.BHBC_PM?BHBC_PM.mine(me).filter(x=>x.k===k).flatMap(x=>x.parts):[])].join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
  // the Teaching or Ushers Month page, at the month of k when it is in the year shown
  goDuty:(g,k)=>{const d=dOfK(k);if(d.getFullYear()===year)tMon[g]=d.getMonth();location.hash='#'+g+'month'},
- back:k=>{const me=myName();outs[k]=(outs[k]||[]).filter(p=>p!==me);if(!outs[k].length)delete outs[k];delete outWhy[k+'|'+me];save();all();toast('Thanks. You’re back on for that Sunday.')}};
+ back:k=>{const me=myName();outs[k]=(outs[k]||[]).filter(p=>p!==me);if(!outs[k].length)delete outs[k];delete outWhy[k+'|'+me];save();all();toast('Thanks. You’re back on for that day.')}};
 let cantI=null;
 $('oCancel').onclick=()=>closeModal('omodal');
 $('oOk').onclick=()=>{if(cantI==null)return;const k=cantI,me=myName(),why=$('oWhy').value.trim();
