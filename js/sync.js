@@ -84,7 +84,7 @@
     const back = load(AKEY), t = session && session.token;
     if (t) call('logout', { token: t }).catch(() => {});
     clearCaches(); localStorage.removeItem(AKEY);
-    if (back) { session = back; store(SKEY, session); history.replaceState(null, '', location.pathname + location.search + '#admin'); location.reload(); }
+    if (back) { session = back; store(SKEY, session); try { sessionStorage.setItem('bhbc-keephash', '1'); } catch (e) { /* storage off */ } history.replaceState(null, '', location.pathname + location.search + '#admin'); location.reload(); }
     else { session = null; localStorage.removeItem(SKEY); location.reload(); }
   }
   function viewBar() {
