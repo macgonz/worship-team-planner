@@ -350,13 +350,16 @@ const SECICON = {
 };
 const phone = () => matchMedia('(max-width:760px)').matches;
 const secsOf = tab => { const t = TABS.find(x => x[0] === tab); return t ? t[1].filter(s => s[0] && firstOk(s[1])) : []; };
-function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
-function openSecPop(tab) {
+function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; document.body.classList.remove('secunder'); $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
+function openSecPop(tab, under) {
   const a = $('t-' + tab), secs = secsOf(tab), cur = tabOf(document.body.dataset.view || '') === tab ? secOf(document.body.dataset.view) : null;
   $('secPop').innerHTML = secs.map(s => { const ic = SECICON[s[0]] || '';
     return `<a href="#${firstOk(s[1])}" role="menuitem"${s === cur ? ' class="on" aria-current="true"' : ''}><span class="spic" aria-hidden="true">${ic}</span><span class="spt"><b>${esc(s[0])}</b></span>${s === cur ? '<span class="spck" aria-hidden="true">✓</span>' : ''}</a>`; }).join('');
   $('secPop').setAttribute('aria-label', a.textContent.trim());
   $('secPop').hidden = false; $('secShade').hidden = false; a.setAttribute('aria-expanded', 'true');
+  $('secPop').classList.toggle('under', !!under); document.body.classList.toggle('secunder', !!under);
+  if (under) { $('secPop').style.top = ($('secTitle').getBoundingClientRect().bottom + 6) + 'px'; $('secPop').style.left = '14px'; ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true }); return; }
+  $('secPop').style.top = '';
   // the pointer sits over the tab; the card stays on screen
   const r = a.getBoundingClientRect(), w = $('secPop').offsetWidth, cx = r.left + r.width / 2;
   const left = Math.max(10, Math.min(innerWidth - w - 10, cx - w / 2));
@@ -368,7 +371,47 @@ function openSecPop(tab) {
   e.preventDefault(); e.stopPropagation();
   if (!$('secPop').hidden && $('t-' + tab).hasAttribute('aria-expanded')) closeSecPop(); else { closeSecPop(); openSecPop(tab); }
 }));
-$('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t); });
+$('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t, t === 'schedules'); });
+// Phones, Schedules pages: one line on top holds the section name, the page's main button and a ⋯ menu.
+// These stand in for the page's own buttons (hidden by the theme on phones), so what a person may use stays decided in one place.
+const TOPACT = {
+  sunday: [['wsum'], ['shareSun', 'auto', 'clear', 'dopen']],
+  month: [['msum'], ['segWho', 'segDays', 'rebuildMonth', 'buildYear', 's-pdf', 's-xlsx', 's-gsheet', 's-copy']],
+  team: [['addPeople'], []],
+  ssum: [['ssPv', 'ssShare'], ['ssShare']],
+  prayer: [['pmShare'], ['pmAuto', 'pmN']]
+};
+['s', 't', 'u'].forEach(k => { TOPACT[k + 'month'] = [[k + 'mPv', k + 'mShare'], [k + 'mAuto', k + 'mShare']]; if (k !== 's') TOPACT[k + 'year'] = [[k + 'yShare'], [k + 'yAuto']]; });
+const TOPNAME = { addPeople: '+ Add', segDays: 'Show Sundays' };
+const topOf = h => tabOf(h) === 'schedules' ? TOPACT[PAGE[h] || h] : null;
+// allowed for this person: neither it nor anything around it on the page is switched off
+const topOn = id => { let e = $(id); if (!e) return false; for (; e && e.tagName !== 'SECTION'; e = e.parentElement) if (e.hidden || e.classList.contains('nope')) return false; return true; };
+function topBar() {
+  const h = document.body.dataset.view, t = topOf(h);
+  const go = t && t[0].find(topOn), more = t ? t[1].filter(id => id !== go && topOn(id) && !(/^seg/.test(id) && $(id).getAttribute('aria-pressed') === 'true')) : [];
+  $('topGo').hidden = !go;
+  if (go) { const full = $(go).textContent.trim(); $('topGo').dataset.for = go; $('topGo').disabled = $(go).disabled;
+    $('topGo').textContent = TOPNAME[go] || (/preview/i.test(full) ? 'Preview' : /^share/i.test(full) ? 'Share' : full); $('topGo').setAttribute('aria-label', full); }
+  $('topMore').hidden = !more.length;
+  const html = more.map(id => { const e = $(id);
+    return e.tagName === 'SELECT' ? `<label class="toppick">${esc(e.getAttribute('aria-label'))}<select data-for="${id}">${e.innerHTML}</select></label>`
+      : `<button type="button" data-for="${id}"${e.disabled ? ' disabled' : ''}>${esc(TOPNAME[id] || e.textContent.trim())}</button>`; }).join('');
+  if ($('topList').dataset.html !== html) { $('topList').innerHTML = html; $('topList').dataset.html = html; }
+  more.forEach(id => { if ($(id).tagName === 'SELECT') $('topList').querySelector('select').value = $(id).value; });
+}
+$('topGo').onclick = e => $(e.currentTarget.dataset.for).click();
+$('topList').addEventListener('click', e => { const b = e.target.closest('button[data-for]'); if (b) $(b.dataset.for).click(); });
+$('topList').addEventListener('change', e => { const o = $(e.target.dataset.for); o.value = e.target.value; o.dispatchEvent(new Event('change')); $('topMore').open = false; topBar(); });
+$('topMore').addEventListener('toggle', () => { if ($('topMore').open) topBar(); });
+document.addEventListener('viewchange', topBar);
+{ // follow the page's own buttons as they are switched on, off or relabelled
+  let q = 0; const mo = new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; topBar(); }); });
+  new Set(Object.values(TOPACT).flat(2)).forEach(id => { const o = { attributes: true, attributeFilter: ['hidden', 'class', 'disabled', 'aria-pressed'] }; for (let e = $(id); e && e.tagName !== 'SECTION'; e = e.parentElement) mo.observe(e, o); });
+}
+// on phones the status lines sit under the date, between the arrows; on wider screens they keep their own line
+const STATS = [['hstat', 'spkLine']].concat(['smStat', 'tmStat', 'tyStat', 'umStat', 'uyStat', 'ssStat'].map(x => [x])).map(ids => { const els = ids.map($); return { els, head: els[0].previousElementSibling.classList.contains('shead') ? els[0].previousElementSibling : els[0].parentElement.querySelector('.shead'), mark: els[0].parentElement.insertBefore(document.createComment('status'), els[0]) }; });
+const placeStats = () => STATS.forEach(s => phone() ? s.head.querySelector('.hd').append(...[...s.els].reverse()) : s.mark.after(...s.els));
+placeStats(); matchMedia('(max-width:760px)').addEventListener('change', placeStats);
 // a soft shadow under the title bar once it sticks to the top
 addEventListener('scroll', () => $('secBar').classList.toggle('stuck', scrollY > 40), { passive: true });
 // phone: the bottom tab bar slides away while you read down the page, and slides back as soon as you scroll up
@@ -408,7 +451,7 @@ function route() {
   if (inMore) $('t-more').setAttribute('aria-current', 'page'); else $('t-more').removeAttribute('aria-current');
   [...$('moreMenu').children].forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   secBar(h); closeSecPop();
-  document.body.dataset.view = h;
+  document.body.dataset.view = h; document.body.dataset.tab = tab;
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
 addEventListener('hashchange', route);
@@ -427,7 +470,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.48';
+const APP_VERSION = '3.49';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

@@ -284,12 +284,12 @@ const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 // ---------- Sunday ----------
 function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(),bad=issues(d,T),f=filled(day),pr=problems(i,T);
  const ni=nextIdx(),past=d<today0();
- $('hsmall').textContent=(past?'Past Sunday, ':'')+serviceTime()+' service';
+ $('hsmall').innerHTML=(past?'Past Sunday, ':'')+esc(serviceTime())+'<span class="wd"> service</span>';
  $('hdate').textContent=fmt(d,{weekday:'long',month:'long',day:'numeric'});
  const [lo,hi]=navRange();$('prevSun').disabled=i<=lo;$('nextSun').disabled=i>=hi;
  const tot=WR.reduce((a,r)=>a+day[r.id].length,0),gap=tot-f,nfix=pr.length-gap;
  $('hstat').className='hstat '+(gap||nfix>0?'w':'ok');
- $('hstat').textContent=(gap?plural(gap,'place')+' to fill':'All '+tot+' places are filled')+(nfix>0?', '+plural(nfix,'thing')+' to check':'');
+ $('hstat').innerHTML=(gap?plural(gap,'place')+' to fill':'All '+tot+' <span class="wd">places are </span>filled')+(nfix>0?', '+plural(nfix,'thing')+' to check':'');
  const sp=day.speaker[0];$('spkLine').hidden=!sp;$('spkLine').innerHTML=sp?'Speaker: <b>'+esc(sp===myName()?'You':sp)+'</b>'+(team.speaker.includes(sp)?'':' (invited)'):'';
  const me=myName(),showBad=isAdmin(),cap=t=>t.split(' ').map((w,n)=>n&&w!=='Sunday'?w.toLowerCase():w).join(' ');
  const chip=(id,j,p,ed)=>{const r=RO(id),lab=esc(r.one)+(r.n>1?' '+(j+1):''),mine=p&&p===me,txt=mine?'You':esc(p),cls=(showBad&&p&&bad[p]?' isbad':'')+(mine?' mine':'');
@@ -877,7 +877,7 @@ function renderSummary(){if(!$('p-ssum')||!DATES.length)return;const [lo,hi]=nav
  $('ssW').setAttribute('aria-pressed',String(ssK==='w'));$('ssMo').setAttribute('aria-pressed',String(ssK==='m'));
  let idx;
  if(ssK==='w'){idx=[ssI];const d=DATES[ssI],day=ensure(key(d));
-  $('ssHead').textContent=fmt(d,{weekday:'short',month:'short',day:'numeric'});$('ssSub').textContent=fmt(d,{year:'numeric'})+' · '+serviceTime()+' service';
+  $('ssHead').textContent=fmt(d,{weekday:'short',month:'short',day:'numeric'});$('ssSub').innerHTML='<span class="wd">'+fmt(d,{year:'numeric'})+' · </span>'+esc(serviceTime())+'<span class="wd"> service</span>';
   $('ssPrev').disabled=ssI<=lo;$('ssNext').disabled=ssI>=hi;
   $('ssBody').innerHTML='<div class="card"><dl class="sswk">'+ALLG.map(([g,rs])=>`<dt class="g">${g}</dt>`+rs.flatMap(r=>day[r.id].map(p=>`<dt>${slotLabel(r)}</dt><dd class="${p?'':'o'}">${p?esc(p)+(r.id==='speaker'&&isInv(p)?' <span class="pill a">Invited</span>':''):'Open'}</dd>`)).join('')).join('')+'</dl></div>'}
  else{idx=tIdx(ssM).filter(i=>i>=lo&&i<=hi);
