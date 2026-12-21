@@ -412,9 +412,9 @@ function route() {
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
 addEventListener('hashchange', route);
-// every fresh open starts on Me, whatever page was last on screen (route() falls back if Me isn't available)
-let keepHash = false; try { keepHash = !!sessionStorage.getItem('bhbc-keephash'); sessionStorage.removeItem('bhbc-keephash'); } catch (e) { /* storage off */ } // set when Admin leaves "view as"
-if (!keepHash && location.hash !== '#me') history.replaceState(null, '', location.pathname + location.search + '#me');
+// launching the app starts on Me; a refresh stays on the page you were on (logging in goes to Me too, see sync.js)
+const navType = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type;
+if (navType !== 'reload' && location.hash !== '#me') history.replaceState(null, '', location.pathname + location.search + '#me');
 layoutTabs();
 
 /* ---------- modals ---------- */
@@ -427,7 +427,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.47';
+const APP_VERSION = '3.48';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
