@@ -482,7 +482,8 @@ window.BHBC_NOTE = (function () {
   const n = {};
   function update() {
     const total = Object.keys(n).reduce((s, k) => s + n[k], 0), tab = document.getElementById('t-me');
-    const bn = document.getElementById('meNote'); if (bn) { bn.hidden = !total; document.getElementById('meNoteN').textContent = total > 1 ? total : ''; }
+    const bn = document.getElementById('meNote'); const pm = document.getElementById('p-me'); if (pm) pm.classList.toggle('hasnote', total > 0);
+    if (bn) { bn.hidden = !total; document.getElementById('meNoteN').textContent = total > 1 ? total : ''; }
     if (tab) { tab.classList.toggle('svdot', total > 0); tab.setAttribute('aria-label', total ? 'Me, ' + total + ' new' : 'Me'); }
     try { if (total && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { /* no badges here */ }
     return total;
