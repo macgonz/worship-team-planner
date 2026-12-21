@@ -371,6 +371,12 @@ function openSecPop(tab) {
 $('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t); });
 // a soft shadow under the title bar once it sticks to the top
 addEventListener('scroll', () => $('secBar').classList.toggle('stuck', scrollY > 40), { passive: true });
+// phone: the bottom tab bar slides away while you read down the page, and slides back as soon as you scroll up
+let lastY = scrollY;
+addEventListener('scroll', () => {
+  const y = scrollY, dy = y - lastY; if (Math.abs(dy) < 10) return; lastY = y;
+  document.body.classList.toggle('tabsaway', dy > 0 && y > 90);
+}, { passive: true });
 $('secShade').addEventListener('click', closeSecPop);
 $('secPop').addEventListener('click', e => { if (e.target.closest('a')) closeSecPop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSecPop(); });

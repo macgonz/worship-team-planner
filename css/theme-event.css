@@ -104,3 +104,7 @@ input[type=search],#adSearch{border-radius:999px}
 .addsg span{color:var(--mute);font-weight:500}
 .xsg{flex:none;margin-left:8px;width:32px;height:32px;border-radius:50%;border:0;background:light-dark(#f1ecee,#26324a);color:var(--mute);font-size:15px;cursor:pointer}
 .lrow .nm{margin-left:auto}
+
+/* phone: the bottom tab bar hides while scrolling down and returns on scrolling up */
+@media(max-width:760px){nav.tabs{transition:transform .28s cubic-bezier(.3,.8,.3,1)}body.tabsaway nav.tabs{transform:translateY(calc(100% + 28px + env(safe-area-inset-bottom)))}}
+@media(prefers-reduced-motion:reduce){nav.tabs{transition:none!important}}
