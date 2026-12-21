@@ -371,7 +371,7 @@ $('auto').onclick=()=>{closeMenus();const sn=snap(),k=key(DATES[cur]);fillDay(cu
 function weekText(){const d=DATES[cur],day=ensure(key(d));
  return [(settings.name||'Worship team')+' line-up',fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' · '+serviceTime()+' service',
   ...GROUPS.flatMap(g=>['','*'+g.name+'*',...g.ids.map(id=>pvLabel(RO(id))+': '+(day[id].filter(Boolean).join(', ')||'open'))])].join('\n')}
-$('shareSun').onclick=async()=>{const text=weekText();
+$('shareSun').onclick=async()=>{closeMenus();const text=weekText();
  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
  toast(await copyText(text)?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 
@@ -546,7 +546,7 @@ function renderPv(){const tok=++pvTok,sp=pvSpec(PV.kind,PV.m),[lo,hi]=navRange()
 // months the person can see: a member sees the coming Sunday's month on the Worship Team and the summary
 const pvMonths=()=>{if(limitedView()&&(PV.kind==='wm'||PV.kind==='sm')){const [lo,hi]=navRange();return [...new Set(DATES.slice(lo,hi+1).map(d=>d.getMonth()))]}return [0,1,2,3,4,5,6,7,8,9,10,11]};
 function openPv(kind,m){PV={kind,m:m||0};renderPv();openModal('wmodal','wclose')}
-$('wsum').onclick=()=>openPv('w');
+$('wsum').onclick=()=>{closeMenus();openPv('w')};
 $('wclose').onclick=()=>closeModal('wmodal');
 const pvStep=st=>{const [lo,hi]=navRange();if(PV.kind==='w')goSunday(cur+st);else if(PV.kind==='sw')PV.m=Math.max(lo,Math.min(hi,PV.m+st));else{const ms=pvMonths();PV.m=Math.max(ms[0],Math.min(ms[ms.length-1],PV.m+st))}renderPv()};
 $('wprev').onclick=()=>pvStep(-1);
@@ -755,16 +755,9 @@ $('tx-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 function saveData(){return {app:'worship-team-planner',version:1,saved:new Date().toISOString(),schedule:load(KEYS.schedule),settings:{name:settings.name,time:settings.time}}}
 const stamp=()=>{const d=new Date();return todayStr()+' '+pad2(d.getHours())+'-'+pad2(d.getMinutes())};
 const dmsg=t=>{$('dmsg').textContent=t};
-$('dsave').onclick=e=>{if(ON()){if(!isFull())return;busy(e.currentTarget,'Backing up…',async()=>{const b=new Blob([JSON.stringify({app:'worship-team-planner',version:2,saved:new Date().toISOString(),data:stateObj()},null,1)],{type:'application/json'});
-  const f=await BHBC.saveToDrive('backups',safeName('BHBC Portal backup '+stamp())+'.json',b);toast('Backed up to the Backups folder as “'+f.name+'”.')});return}
- save();
- if(!settings.gid){saveFile(safeName((settings.name||'Worship team')+' schedule '+stamp())+'.json',new Blob([JSON.stringify(saveData(),null,1)],{type:'application/json'}));dmsg('Downloaded a copy. To save into Google Drive, add your Google client ID in Settings.');return}
- const tp=googleToken(SCOPE_DRIVE);tp.catch(()=>{});
- busy(e.currentTarget,'Saving…',async()=>{const f=await driveSaveJson(safeName((settings.name||'Worship team')+' schedule '+stamp())+'.json',saveData(),tp);
-  dmsg('Saved to Google Drive as “'+f.name+'” at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');toast('Saved to Google Drive.')},$('dmsg'))};
 $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAuth client ID in Settings first. To load a file from your device, use Settings, Restore from backup.');return}
  const tp=googleToken(SCOPE_DRIVE);tp.catch(()=>{});
- busy($('dsave'),'Opening…',async()=>{const got=await driveLatestJson(tp);
+ busy(e.currentTarget,'Opening…',async()=>{const got=await driveLatestJson(tp);
   if(!got){dmsg('No saved files in that Drive folder yet.');return}
   const d=got.data;if(!d||d.app!=='worship-team-planner'||!d.schedule||!d.schedule.team){dmsg('The newest file in the folder, “'+got.file.name+'”, isn’t a schedule from this site.');return}
   const when=fmt(new Date(got.file.createdTime),{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
@@ -932,7 +925,6 @@ function needOk(n){return n.split(/\s+/).every(w=>w==='super'?(!ON()||access()==
 function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
- $('dsave').querySelector('.dl').textContent=ON()?'Back up to Drive':'Save to Drive';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
  setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};

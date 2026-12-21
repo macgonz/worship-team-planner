@@ -359,7 +359,7 @@ main .wrap>.view{max-width:820px;margin-inline:auto}
 .dmsg:empty{display:none}
 .dmsg{font-size:14px;margin:6px 0 0}
 .tapnote{margin:12px 2px 0}
-@media(max-width:560px){.acts>#shareSun{flex:1 1 100%;justify-content:center}.acts>button:not(#shareSun){flex:1}.acts .menu{flex:none}}
+@media(max-width:560px){.acts>#wsum{flex:1 1 100%;justify-content:center}.acts>button:not(#wsum){flex:1}.acts .menu{flex:none}}
 
 /* line-up */
 .sec{margin:18px 2px 6px;font-size:13.5px;font-weight:500;color:var(--mute)}
@@ -532,8 +532,8 @@ header.app .wrap{position:relative;z-index:1}
 @media(max-width:560px){
  .acts{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
  .acts>button,.acts .menu summary{white-space:nowrap;padding:0 10px;font-size:14px;justify-content:center}
- .acts>#shareSun{grid-column:1/-1}
- .acts>button svg{display:none}.acts>#shareSun svg{display:inline}
+ .acts>#wsum{grid-column:1/-1}
+ .acts>button svg{display:none}.acts>#wsum svg{display:inline}
  .acts .menu .list{right:0}
 }
 .gear{background:var(--wine2)}
@@ -868,7 +868,7 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 /* ---------- ⋯ menus, tab bar ---------- */
 .menu.dots summary{width:46px;padding:0;justify-content:center;font-size:22px;letter-spacing:.05em;line-height:1}
 .menu.dots summary::after{display:none}
-@media(max-width:560px){.acts:has(>.menu.dots){grid-template-columns:1fr auto}.acts:has(>.menu.dots)>#shareSun{grid-column:auto}}
+@media(max-width:560px){.acts:has(>.menu.dots){grid-template-columns:1fr auto}.acts:has(>.menu.dots)>#wsum{grid-column:auto}}
 @media(max-width:760px){
  nav.tabs a[aria-current=page] svg,nav.tabs .tmore[aria-current=page] svg{background:none}
  nav.tabs a[aria-current=page],nav.tabs .tmore[aria-current=page],:root[data-theme=dark] nav.tabs a[aria-current=page]{color:light-dark(#1e3257,#f8b380);font-weight:500;position:relative}
