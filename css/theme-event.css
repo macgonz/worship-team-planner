@@ -108,3 +108,10 @@ input[type=search],#adSearch{border-radius:999px}
 /* phone: the bottom tab bar hides while scrolling down and returns on scrolling up */
 @media(max-width:760px){nav.tabs{transition:transform .28s cubic-bezier(.3,.8,.3,1)}body.tabsaway nav.tabs{transform:translateY(calc(100% + 28px + env(safe-area-inset-bottom)))}}
 @media(prefers-reduced-motion:reduce){nav.tabs{transition:none!important}}
+
+/* Me tab: a line under the greeting while something new is waiting (new minutes, a survey to answer) */
+.menote{display:flex;align-items:center;gap:10px;width:100%;margin:2px 0 14px;padding:11px 14px;border:0;border-radius:999px;background:light-dark(#FFF1E2,#2b2236);color:light-dark(#B85600,#f8b380);font:600 15px Inter,system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(255,122,0,.12)}
+.menote[hidden]{display:none}
+.menote span{flex:1}
+.menote b{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--acc);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.menote b:empty{display:none}

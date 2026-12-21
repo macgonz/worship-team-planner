@@ -474,10 +474,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 /* What is new on the Me tab (surveys to answer, new minutes): the red dot on Me, and the number on the
    home-screen icon where the phone shows one (iPhone Home Screen app, installed app on a computer). */
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#meNote'); if (!b) return;
+  (document.querySelector('#meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 window.BHBC_NOTE = (function () {
   const n = {};
   function update() {
     const total = Object.keys(n).reduce((s, k) => s + n[k], 0), tab = document.getElementById('t-me');
+    const bn = document.getElementById('meNote'); if (bn) { bn.hidden = !total; document.getElementById('meNoteN').textContent = total > 1 ? total : ''; }
     if (tab) { tab.classList.toggle('svdot', total > 0); tab.setAttribute('aria-label', total ? 'Me, ' + total + ' new' : 'Me'); }
     try { if (total && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { /* no badges here */ }
     return total;
