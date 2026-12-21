@@ -98,3 +98,9 @@ input[type=search],#adSearch{border-radius:999px}
 /* Schedules: no explanatory subtexts under controls (status lines and data stay) */
 .tapnote{display:none!important}
 #p-team .vhead .sub,#p-team .hint,#p-team .note,#p-team .card>.sub{display:none!important}
+/* Worship Team: add up to 6 singers on a Sunday */
+.lrow.addrow{padding:0;justify-content:center}
+.addsg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;background:transparent;color:var(--acc);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.addsg span{color:var(--mute);font-weight:500}
+.xsg{flex:none;margin-left:8px;width:32px;height:32px;border-radius:50%;border:0;background:light-dark(#f1ecee,#26324a);color:var(--mute);font-size:15px;cursor:pointer}
+.lrow .nm{margin-left:auto}

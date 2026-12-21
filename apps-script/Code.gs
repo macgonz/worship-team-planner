@@ -341,6 +341,17 @@ function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1]
 function ver_() { return MEMO_.ver || (MEMO_.ver = +(PropertiesService.getScriptProperties().getProperty('ver') || 1)); }
 function bump_() { delete MEMO_.ver; var v = ver_() + 1; PropertiesService.getScriptProperties().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
 
+// Singers: three places a Sunday, up to six. Places 4 to 6 live in three columns at the far right of the Schedule tab
+// (after "Set by hand"), so sheets set up before this keep their layout.
+var XS = 3;
+function xTag_(j) { return 'singers' + (j + 1); }
+function ensureX_(sh) {
+  if (MEMO_.xcols) return; MEMO_.xcols = 1;
+  var width = slotIds_().length + 3, need = width + XS;
+  if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+  var h = sh.getRange(1, width + 1, 1, XS);
+  if (!String(h.getValues()[0][0] || '').trim()) h.setValues([[label_('singers', 3), label_('singers', 4), label_('singers', 5)]]);
+}
 function slotIds_() {
   var ids = [];
   ROLES.forEach(function (r) { for (var j = 0; j < r.n; j++) ids.push({ r: r.id, j: j, tag: r.n > 1 ? r.id + (j + 1) : r.id }); });
@@ -380,14 +391,16 @@ function readAll_() {
 
   var sched = {}, pins = {}, slots = slotIds_();
   var ss = sheet_(T_SCHED), sl = lastRow_(ss);
-  if (sl > 1) vals_(ss, 2, 1, sl - 1, slots.length + 3).forEach(function (r) {
+  ensureX_(ss);
+  if (sl > 1) vals_(ss, 2, 1, sl - 1, slots.length + 3 + XS).forEach(function (r) {
     if (!(r[0] instanceof Date)) return;
     var k = key_(r[0]), day = {};
     ROLES.forEach(function (role) { day[role.id] = []; });
     slots.forEach(function (s, i) { day[s.r][s.j] = String(r[1 + i] || '').trim(); });
+    for (var xj = 0; xj < XS; xj++) day.singers[3 + xj] = String(r[slots.length + 3 + xj] || '').trim();
     sched[k] = day;
     String(r[slots.length + 2] || '').split(',').forEach(function (t) {
-      t = t.trim(); var s = slots.filter(function (x) { return x.tag === t; })[0];
+      t = t.trim(); var s = slots.filter(function (x) { return x.tag === t; })[0] || (/^singers[456]$/.test(t) ? { r: 'singers', j: +t.slice(7) - 1 } : null);
       if (s) pins[k + '|' + s.r + '|' + s.j] = true;
     });
   });
@@ -520,25 +533,27 @@ function save_(me, ops) {
 }
 
 function writeCells_(cells) {
-  var sh = sheet_(T_SCHED), slots = slotIds_(), width = slots.length + 3, last = sh.getLastRow();
-  var data = last > 1 ? sh.getRange(2, 1, last - 1, width).getValues() : [];
+  var sh = sheet_(T_SCHED), slots = slotIds_(), width = slots.length + 3, full = width + XS, last = sh.getLastRow();
+  ensureX_(sh);
+  var data = last > 1 ? sh.getRange(2, 1, last - 1, full).getValues() : [];
   var rowOf = {}, log = [], added = false;
   data.forEach(function (r, i) { if (r[0] instanceof Date) rowOf[key_(r[0])] = i; });
   cells.forEach(function (op) {
     var i = rowOf[op.k];
-    if (i == null) { var nr = [dateOf_(op.k)]; for (var c = 1; c < width; c++) nr.push(''); data.push(nr); i = rowOf[op.k] = data.length - 1; added = true; }
-    var col = 0; slots.forEach(function (s, n) { if (s.r === op.r && s.j === op.j) col = n + 1; });
+    if (i == null) { var nr = [dateOf_(op.k)]; for (var c = 1; c < full; c++) nr.push(''); data.push(nr); i = rowOf[op.k] = data.length - 1; added = true; }
+    var col = 0, tag = ''; slots.forEach(function (s, n) { if (s.r === op.r && s.j === op.j) { col = n + 1; tag = s.tag; } });
+    if (!col && op.r === 'singers' && op.j >= 3 && op.j < 3 + XS) { col = width + (op.j - 3); tag = xTag_(op.j); }
     if (!col) return;
     var was = String(data[i][col] || ''), now = String(op.p || '');
     data[i][col] = now;
-    var tags = String(data[i][width - 1] || '').split(',').map(function (t) { return t.trim(); }).filter(String), tag = slots[col - 1].tag;
+    var tags = String(data[i][width - 1] || '').split(',').map(function (t) { return t.trim(); }).filter(String);
     tags = tags.filter(function (t) { return t !== tag; }); if (op.hand) tags.push(tag);
     data[i][width - 1] = tags.join(',');
     if (was !== now) log.push(Utilities.formatDate(dateOf_(op.k), tz_(), 'EEE MMM d') + ' · ' + label_(op.r, op.j) + ': ' + (was || 'open') + ' → ' + (now || 'open'));
   });
   if (added) data.sort(function (a, b) { return a[0] - b[0]; });
   data.forEach(function (r, i) { r[width - 2] = statusF_(i + 2); });
-  if (data.length) sh.getRange(2, 1, data.length, width).setValues(data);
+  if (data.length) sh.getRange(2, 1, data.length, full).setValues(data);
   if (added) styleSchedule_(sh);
   return log;
 }
@@ -1968,7 +1983,7 @@ function setupSheet() {
   // Schedule
   var sc = ss.insertSheet(T_SCHED, 3);
   var slots = slotIds_();
-  sc.getRange(1, 1, 1, slots.length + 3).setValues([['Sunday'].concat(slots.map(function (s) { return label_(s.r, s.j); }), ['Status', 'Set by hand'])]);
+  sc.getRange(1, 1, 1, slots.length + 3 + XS).setValues([['Sunday'].concat(slots.map(function (s) { return label_(s.r, s.j); }), ['Status', 'Set by hand', label_('singers', 3), label_('singers', 4), label_('singers', 5)])]);
   styleSchedule_(sc);
 
   // Can't make it
