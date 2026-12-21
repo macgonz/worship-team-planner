@@ -715,7 +715,7 @@ $('s-gsheet').onclick=()=>{closeMenus();if(!settings.gid){toast('Add your Google
  const tp=googleToken();tp.catch(()=>{});
  busy(menuBtn(),'Saving to Google…',async()=>{const url=await createGoogleSheet(baseName(),sheetTabs(),tp);const t=$('toast');showSheetLink(t,url,'Your schedule is in Google Sheets.');t.classList.add('on');t.style.pointerEvents='auto';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.classList.remove('on');t.style.pointerEvents=''},9000)})};
 $('s-copy').onclick=async()=>{closeMenus();const rows=yearRows();toast(await copyText(rows.map(r=>r.join('\t')).join('\n'))?'Copied '+(rows.length-1)+' Sundays. Click cell A1 in a sheet and paste.':'Your browser blocked copying.')};
-function sheetNote(){$('s-gsheet-note').textContent=settings.gid?'Creates it in your Google Drive':'Set up in Settings first'}
+function sheetNote(){const n=$('s-gsheet-note');if(n)n.textContent=settings.gid?'Creates it in your Google Drive':'Set up in Settings first'}
 document.addEventListener('settingschange',()=>{sheetNote();all();if(ON()&&!readOnly&&access()==='super')sendSuper(true)});
 // a Super User's church name and service time go to the spreadsheet's script
 async function sendSuper(fromSettings){const ops=[];

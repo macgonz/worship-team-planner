@@ -137,20 +137,20 @@
     <button class="dark" id="msum">Preview &amp; save</button>
     <details class="menu" id="smenu" data-need="full"><summary>More</summary>
       <div class="list">
-        <button id="rebuildMonth">Rebuild month<small>Fills this month again. Changes you made by hand stay.</small></button>
-        <button id="buildYear">Build a whole year<small>Makes every Sunday of a year at once</small></button>
-        <button id="s-pdf">PDF of the year<small>One month per page, ready to print</small></button>
-        <button id="s-xlsx">Excel / Sheets file<small>Open in Google Sheets with File, Import</small></button>
-        <button id="s-gsheet">New Google Sheet<small id="s-gsheet-note">Creates it in your Google Drive</small></button>
-        <button id="s-copy">Copy for pasting<small>Paste into cell A1 of any sheet</small></button>
+        <button id="rebuildMonth">Rebuild month</button>
+        <button id="buildYear">Build a whole year</button>
+        <button id="s-pdf">PDF of the year</button>
+        <button id="s-xlsx">Excel / Sheets file</button>
+        <button id="s-gsheet">New Google Sheet</button>
+        <button id="s-copy">Copy for pasting</button>
       </div>
     </details>
   </div>
   <div id="mIssues"></div>
   <div id="mDays" class="card"></div>
   <div id="mWho" hidden>
-    <div class="card pad"><h3>This month</h3><p class="sub">Sundays served in this month.</p><div class="loads" id="mLoads"></div></div>
-    <div class="card pad"><h3>Whole year</h3><p class="sub">Even bars mean a fair year.</p><div class="loads" id="loads"></div></div>
+    <div class="card pad"><h3>This month</h3><div class="loads" id="mLoads"></div></div>
+    <div class="card pad"><h3>Whole year</h3><div class="loads" id="loads"></div></div>
   </div>
 </section>
 
@@ -158,7 +158,7 @@
 <section id="p-smonth" class="view" hidden>
   <div class="shead">
     <button class="arr" id="smPrev" aria-label="Previous month">‹</button>
-    <div class="hd"><h2 id="smHead"></h2><small>Sunday speakers</small></div>
+    <div class="hd"><h2 id="smHead"></h2></div>
     <button class="arr" id="smNext" aria-label="Next month">›</button>
   </div>
   <p class="hstat" id="smStat" role="status"></p>
@@ -175,7 +175,7 @@
 <section id="p-tmonth" class="view" hidden>
   <div class="shead">
     <button class="arr" id="tmPrev" aria-label="Previous month">‹</button>
-    <div class="hd"><h2 id="tmHead"></h2><small>Sunday school teachers</small></div>
+    <div class="hd"><h2 id="tmHead"></h2></div>
     <button class="arr" id="tmNext" aria-label="Next month">›</button>
   </div>
   <p class="hstat" id="tmStat" role="status"></p>
@@ -188,7 +188,7 @@
   <div id="tmDays" class="card ulist tdays"></div>
 </section>
 <section id="p-tyear" class="view" hidden>
-  <div class="shead"><div class="hd" style="margin:auto"><h2 id="tyHead"></h2><small>Sunday school teachers</small></div></div>
+  <div class="shead"><div class="hd" style="margin:auto"><h2 id="tyHead"></h2></div></div>
   <p class="hstat" id="tyStat" role="status"></p>
   <div class="acts">
     <button class="pri" id="tyAuto" hidden>Auto assign…</button>
@@ -203,7 +203,7 @@
 <section id="p-umonth" class="view" hidden>
   <div class="shead">
     <button class="arr" id="umPrev" aria-label="Previous month">‹</button>
-    <div class="hd"><h2 id="umHead"></h2><small>Ushers</small></div>
+    <div class="hd"><h2 id="umHead"></h2></div>
     <button class="arr" id="umNext" aria-label="Next month">›</button>
   </div>
   <p class="hstat" id="umStat" role="status"></p>
@@ -216,7 +216,7 @@
   <div id="umDays" class="card ulist tdays"></div>
 </section>
 <section id="p-uyear" class="view" hidden>
-  <div class="shead"><div class="hd" style="margin:auto"><h2 id="uyHead"></h2><small>Ushers</small></div></div>
+  <div class="shead"><div class="hd" style="margin:auto"><h2 id="uyHead"></h2></div></div>
   <p class="hstat" id="uyStat" role="status"></p>
   <div class="acts">
     <button class="pri" id="uyAuto" hidden>Auto assign…</button>

@@ -94,3 +94,7 @@ input[type=search],#adSearch{border-radius:999px}
 .stats div{container-type:inline-size;padding:12px;min-width:0;overflow:hidden}
 .stats b{font-size:clamp(14px,13.5cqw,24px);white-space:nowrap;letter-spacing:-.02em}
 .stats span{font-size:13px}
+
+/* Schedules: no explanatory subtexts under controls (status lines and data stay) */
+.tapnote{display:none!important}
+#p-team .vhead .sub,#p-team .hint,#p-team .note,#p-team .card>.sub{display:none!important}
