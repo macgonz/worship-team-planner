@@ -176,7 +176,8 @@ function blank_(sh) {
   return b;
 }
 function base_(fresh) {
-  var v = ver_(), key = 'base3_' + v, b = fresh ? null : cacheGet_(key);
+  var v = ver_(), key = 'base3_' + STAMP_V + '_' + v, // a new script never uses a copy an older one made
+     b = fresh ? null : cacheGet_(key);
   if (b) return b;
   pmSeed_();
   MEMO_.grid = [];
@@ -433,7 +434,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's5'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's6'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);

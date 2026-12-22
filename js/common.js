@@ -483,14 +483,13 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.59';
+const APP_VERSION = '3.60';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
-  const pm = window.BHBC_JOIN && BHBC_JOIN.raw(); $('setPm').value = pm || ''; $('setPm').disabled = pm === undefined;
-  $('setPmHint').textContent = pm === undefined ? 'Deploy the new Apps Script first.' : PM_HINT;
+  const pm = window.BHBC_JOIN && BHBC_JOIN.raw(); $('setPm').value = pm || ''; $('setPmHint').textContent = PM_HINT;
   $('setMsg').textContent = '';
 }
 $('setPm').oninput = () => { $('setPmHint').textContent = PM_HINT; };
@@ -498,7 +497,7 @@ $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setNa
 $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
   const pmv = $('setPm').value.trim(); if (pmv && !/^https:\/\/\S+$/i.test(pmv)) { $('setPmHint').textContent = 'That doesn’t look like a link. It starts with https://'; $('setPm').focus(); return; }
-  if (window.BHBC_JOIN) BHBC_JOIN.want($('setPm').disabled ? null : pmv);
+  if (window.BHBC_JOIN) BHBC_JOIN.want(!pmv && BHBC_JOIN.raw() === undefined ? null : pmv);
   settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
