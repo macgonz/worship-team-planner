@@ -237,16 +237,33 @@
 
   /* ---------- adding / changing an event ---------- */
   let E = null;
+  // the form's three kinds: an event, a birthday or a wedding anniversary (these two only ask for a name and a date)
+  const ENDS = { bday: ['’s birthday', /(?:[’']s)?\s*birthday$/i], anniv: [' wedding anniversary', /\s*wedding anniversary$/i] };
+  const nameOf = e => { const k = kindOf(e); return k === 'church' ? e.t : e.t.replace(ENDS[k][1], '').trim() || e.t; };
+  let kind = 'church';
+  function kindShown(k) {
+    kind = k; const ev = k === 'church';
+    document.querySelectorAll('#clKind [data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+    document.querySelectorAll('#clEdit [data-ev]').forEach(x => { x.hidden = !ev; }); $('clYr').hidden = ev;
+    $('clTL').textContent = ev ? 'Event' : k === 'bday' ? 'Name' : 'Couple or family name'; $('clT').placeholder = ev ? 'e.g. Youth fellowship' : k === 'bday' ? 'e.g. Anna' : 'e.g. Santos';
+    $('clETitle').textContent = (E ? 'Change ' : 'New ') + (ev ? 'event' : k === 'bday' ? 'birthday' : 'wedding anniversary');
+    if (ev) { timesShown(); $('clUntilL').hidden = !$('clRep').value; } else { $('clS').closest('label').hidden = true; $('clE').closest('label').hidden = true; $('clUntilL').hidden = true; }
+    $('clEMsg').textContent = '';
+  }
+  $('clKind').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) kindShown(b.dataset.kind); });
+  $('clT').oninput = () => { $('clEMsg').textContent = ''; };
+  // the date without its year: this year's, or for February 29 the last leap year's
+  function yearly(iso) { let y = today0().getFullYear(); const [, m, d] = iso.split('-').map(Number); while (new Date(y, m - 1, d).getMonth() !== m - 1) y--; return y + '-' + pad2(m) + '-' + pad2(d); }
+  const nextOf = e => { const { out } = starts(e, today0(), addDays(today0(), 1500)); return out[0] || dOf(e.k); };
   function timesShown() { const all = $('clAll').checked; $('clS').closest('label').hidden = all; $('clE').closest('label').hidden = all; }
   function openEdit(e, k) {
     E = e || null;
-    $('clETitle').textContent = e ? 'Change event' : 'New event';
-    $('clT').value = e ? e.t : ''; $('clD').value = isoOf(e ? dOf(e.k) : k ? dOf(k) : today0()); $('clED').value = e && e.ek ? isoOf(dOf(e.ek)) : '';
+    $('clT').value = e ? nameOf(e) : ''; $('clD').value = isoOf(e ? dOf(e.k) : k ? dOf(k) : today0()); $('clED').value = e && e.ek ? isoOf(dOf(e.ek)) : '';
     $('clAll').checked = e ? !e.s : false; $('clS').value = e ? e.s : ''; $('clE').value = e ? e.e : '';
     $('clRep').value = e ? e.rep : ''; $('clUntil').value = e && e.until ? isoOf(dOf(e.until)) : ''; $('clUntilL').hidden = !$('clRep').value;
     $('clP').value = e ? e.p : ''; $('clN').value = e ? e.n : '';
     $('clEDel').hidden = !e; $('clEMsg').textContent = '';
-    timesShown(); openModal('clEdit', 'clT');
+    kindShown(e ? kindOf(e) : 'church'); openModal('clEdit', 'clT');
   }
   $('clAll').onchange = timesShown;
   $('clRep').onchange = () => { $('clUntilL').hidden = !$('clRep').value; };
@@ -254,6 +271,7 @@
   $('clECancel').onclick = () => closeModal('clEdit');
   $('clESave').onclick = async ev => {
     const msg = t => { $('clEMsg').textContent = t; };
+    if (kind !== 'church') return saveYearly(ev.currentTarget, msg);
     const t = $('clT').value.trim(), d = $('clD').value, ed = $('clED').value, all = $('clAll').checked, s = all ? '' : $('clS').value, en = all ? '' : $('clE').value;
     if (!t) { msg('Type the event’s name.'); $('clT').focus(); return; }
     if (!d) { msg('Pick the date.'); return; }
@@ -269,6 +287,22 @@
     closeModal('clEdit'); mon = new Date(dOf(put.k).getFullYear(), dOf(put.k).getMonth(), 1); sel = put.k; saved();
     toast((was ? 'Saved ' : 'Added ') + t + '.');
   };
+  async function saveYearly(btn, msg) {
+    // typing "Anna's birthday" in full is fine too
+    const n = $('clT').value.replace(ENDS[kind][1], '').trim(), d = $('clD').value;
+    if (!n) { msg(kind === 'bday' ? 'Type the person’s name.' : 'Type the couple’s or family’s name.'); $('clT').focus(); return; }
+    if (!d) { msg('Pick the date.'); return; }
+    const t = n.slice(0, 120) + ENDS[kind][0], k = kIso(yearly(d));
+    const twin = cal.events.find(x => (!E || x.id !== E.id) && x.t.toLowerCase() === t.toLowerCase() && x.k.replace(/^\d+-/, '') === k.replace(/^\d+-/, ''));
+    if (twin) { msg(t + ' is already on this date.'); return; }
+    const put = { id: E ? E.id : newId(), k, ek: '', s: '', e: '', t, p: '', n: $('clN').value.trim(), rep: 'Yearly', until: '' };
+    if (!(await op({ t: 'cal', put }, btn, 'Saving…'))) return;
+    const was = cal.events.find(x => x.id === put.id);
+    if (was) Object.assign(was, put); else cal.events.push(Object.assign({ by: me() }, put));
+    hidden.delete(kind); store(FKEY, [...hidden]);
+    const nx = nextOf(put); closeModal('clEdit'); mon = new Date(nx.getFullYear(), nx.getMonth(), 1); sel = kOf(nx); saved();
+    toast((was ? 'Saved ' : 'Added ') + t + '.');
+  }
   $('clEDel').onclick = async ev => {
     if (!E || !confirm('Delete “' + E.t + '”' + (E.rep ? ' and all its repeats' : '') + '?')) return;
     if (!(await op({ t: 'cal', del: E.id }, ev.currentTarget, 'Deleting…'))) return;
@@ -323,10 +357,11 @@
 
   /* ---------- church events summary: a picture (JPG) in the logo's colours ---------- */
   const NAVY = '#1f325a', ORNG = '#f69a55', GREY = '#5d6b86';
-  let per = 'm', pAt = new Date(mon), evLogo = null;
+  let cat = 'church', per = 'm', pAt = new Date(mon), evLogo = null;
   const evLogoP = () => evLogo || (evLogo = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo-mark.png'; }));
   function perRange() {
     const y = pAt.getFullYear(), m = pAt.getMonth();
+    if (per === 'y') return { a: new Date(y, 0, 1), b: new Date(y, 11, 31), label: String(y) };
     if (per === 'q') { const a = new Date(y, m - m % 3, 1), b = new Date(y, m - m % 3 + 3, 0); return { a, b, label: fmt(a, { month: 'long' }) + ' – ' + fmt(b, { month: 'long', year: 'numeric' }) }; }
     const a = new Date(y, m, 1); return { a, b: new Date(y, m + 1, 0), label: fmt(a, { month: 'long', year: 'numeric' }) };
   }
@@ -336,7 +371,19 @@
     return out.sort((x, y) => x.d0 - y.d0 || (x.s || '99').localeCompare(y.s || '99') || x.t.localeCompare(y.t));
   }
   const up = d => fmt(d, { month: 'short' }).toUpperCase(), wk = d => fmt(d, { weekday: 'short' }).toUpperCase();
+  // the birthdays or anniversaries of the period, by date
+  function yearlyIn(k, a, b) {
+    const out = [];
+    cal.events.filter(e => kindOf(e) === k).forEach(e => starts(e, a, b).out.forEach(d => out.push({ d, name: nameOf(e), note: e.n })));
+    return out.sort((x, y) => x.d - y.d || x.name.localeCompare(y.name));
+  }
+  async function drawOccasion() {
+    const { a, b, label } = perRange(), list = yearlyIn(cat, a, b);
+    const cv = await BHBC_OCC.draw({ kind: cat, per, list, label, church: 'Beacon of Hope Baptist Church', logo: await evLogoP() });
+    cv._n = list.length; return cv;
+  }
   async function drawSummary() {
+    if (cat !== 'church') return drawOccasion();
     try { await Promise.all(['500 30px Outfit', '600 30px Outfit'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
     const im = await evLogoP(), { a, b, label } = perRange(), list = churchIn(a, b);
     const W = 1080, M = 72, F = (w, s) => w + ' ' + s + 'px Outfit, system-ui, sans-serif';
@@ -404,22 +451,26 @@
   }
   let sTok = 0;
   function sumPreview() {
+    document.querySelectorAll('#evsCat [data-cat]').forEach(x => x.setAttribute('aria-pressed', x.dataset.cat === cat));
+    const yr = document.querySelector('#evsPer [data-per=y]'); yr.hidden = cat === 'church'; if (yr.hidden && per === 'y') per = 'm';
     const t = ++sTok, { label } = perRange(); $('evsLbl').textContent = label;
     document.querySelectorAll('#evsPer [data-per]').forEach(x => x.setAttribute('aria-pressed', x.dataset.per === per));
-    drawSummary().then(cv => { if (t !== sTok) return; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Church events, ' + label + ', ' + cv._n + (cv._n === 1 ? ' event' : ' events')); $('evsPage').replaceChildren(cv); });
+    drawSummary().then(cv => { if (t !== sTok) return; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', CATS[cat][0] + ', ' + label + ': ' + cv._n); $('evsPage').replaceChildren(cv); });
   }
-  const sumName = () => safeName((settings.name || 'BHBC') + ' church events ' + perRange().label.replace('–', 'to'));
+  const CATS = { church: ['Church events', ' church events '], bday: ['Birthdays', ' birthdays '], anniv: ['Wedding anniversaries', ' wedding anniversaries '] };
+  const sumName = () => safeName((settings.name || 'BHBC') + CATS[cat][1] + perRange().label.replace('–', 'to'));
   const sumJpg = async () => { const cv = await drawSummary(); return new Promise(res => cv.toBlob(res, 'image/jpeg', .92)); };
   $('clSum').onclick = () => { pAt = new Date(mon); sumPreview(); openModal('evsModal', 'evsClose'); };
   $('evsClose').onclick = () => closeModal('evsModal');
   $('evsPer').addEventListener('click', e => { const x = e.target.closest('[data-per]'); if (!x) return; per = x.dataset.per; sumPreview(); });
-  const step = n => { pAt = new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'q' ? 3 : 1), 1); sumPreview(); };
+  $('evsCat').addEventListener('click', e => { const x = e.target.closest('[data-cat]'); if (!x) return; cat = x.dataset.cat; sumPreview(); });
+  const step = n => { pAt = new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'y' ? 12 : per === 'q' ? 3 : 1), 1); sumPreview(); };
   $('evsPrev').onclick = () => step(-1); $('evsNext').onclick = () => step(1);
   $('evsJpg').onclick = e => busy(e.currentTarget, 'Making JPG…', async () => { saveFile(sumName() + '.jpg', await sumJpg()); toast('JPG downloaded.'); });
   $('evsShare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] }));
   $('evsShare').onclick = e => busy(e.currentTarget, 'Getting it ready…', async () => {
     const f = new File([await sumJpg()], sumName() + '.jpg', { type: 'image/jpeg' });
-    try { await navigator.share({ files: [f], title: 'Church events' }); } catch (er) { if (!er || er.name !== 'AbortError') throw er; }
+    try { await navigator.share({ files: [f], title: CATS[cat][0] }); } catch (er) { if (!er || er.name !== 'AbortError') throw er; }
   });
 
   window.BHBC_CAL = { get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o), render };

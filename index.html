@@ -314,12 +314,12 @@
     <div class="mnav"><button class="arr2" id="clPrev" aria-label="Previous month">‹</button><b class="clmon" id="clMon"></b><button class="arr2" id="clNext" aria-label="Next month">›</button><button id="clToday">Today</button></div>
   </div>
   <div class="acts clacts" id="clAdmin" hidden>
-    <button class="dark" id="clAdd">+ Add event</button>
+    <button class="dark" id="clAdd">+ Add</button>
     <button id="clLinks">Linked calendars</button>
   </div>
   <div class="clfilt" id="clFilt" role="group" aria-label="Show"></div>
   <div class="card clgrid" id="clGrid"></div>
-  <div class="clsum"><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download Events Summary</button></div>
+  <div class="clsum"><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download Summary</button></div>
   <div id="clList"></div>
   <p class="clfoot"><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p>
 </section>
@@ -495,10 +495,11 @@
 <div class="modal week" id="evsModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="evsTitle">
     <div class="wtop">
-      <div><h2 id="evsTitle">Church events summary</h2><p class="sub">The JPG looks exactly like this.</p></div>
+      <div><h2 id="evsTitle">Download summary</h2><p class="sub">The JPG looks exactly like this.</p></div>
       <div class="wnav"><button id="evsPrev" aria-label="Earlier">&larr;</button><span id="evsLbl"></span><button id="evsNext" aria-label="Later">&rarr;</button></div>
     </div>
-    <div class="seg" id="evsPer" role="group" aria-label="Period"><button data-per="m" aria-pressed="true">Month</button><button data-per="q" aria-pressed="false">Quarter</button></div>
+    <div class="seg" id="evsCat" role="group" aria-label="Summary of"><button data-cat="church" aria-pressed="true">Events</button><button data-cat="bday" aria-pressed="false">Birthdays</button><button data-cat="anniv" aria-pressed="false">Weddings</button></div>
+    <div class="seg" id="evsPer" role="group" aria-label="Period"><button data-per="m" aria-pressed="true">Month</button><button data-per="q" aria-pressed="false">Quarter</button><button data-per="y" aria-pressed="false" hidden>Year</button></div>
     <div class="evswrap"><div id="evsPage"></div></div>
     <div class="sfoot">
       <button id="evsShare" hidden>Share</button>
@@ -691,19 +692,21 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="clETitle">
     <div class="grab" aria-hidden="true"></div>
     <h2 id="clETitle">New event</h2>
-    <label for="clT">Event</label>
+    <div class="seg" id="clKind" role="group" aria-label="What to add"><button data-kind="church" aria-pressed="true">Event</button><button data-kind="bday" aria-pressed="false">Birthday</button><button data-kind="anniv" aria-pressed="false">Wedding</button></div>
+    <label for="clT" id="clTL">Event</label>
     <input id="clT" autocomplete="off" maxlength="150" placeholder="e.g. Youth fellowship">
     <div class="clform">
       <label>Date<input type="date" id="clD"></label>
-      <label>End date (optional)<input type="date" id="clED"></label>
-      <label class="chip ck clall"><input type="checkbox" id="clAll"> All day</label>
+      <label data-ev>End date (optional)<input type="date" id="clED"></label>
+      <label class="chip ck clall" data-ev><input type="checkbox" id="clAll"> All day</label>
       <label class="cltime">Starts<input type="time" id="clS"></label>
       <label class="cltime">Ends (optional)<input type="time" id="clE"></label>
-      <label>Repeats<select id="clRep"><option value="">Doesn’t repeat</option><option>Weekly</option><option>Every 2 weeks</option><option>Monthly</option><option value="Monthly (same weekday)">Monthly (same weekday)</option><option>Yearly</option></select></label>
+      <label data-ev>Repeats<select id="clRep"><option value="">Doesn’t repeat</option><option>Weekly</option><option>Every 2 weeks</option><option>Monthly</option><option value="Monthly (same weekday)">Monthly (same weekday)</option><option>Yearly</option></select></label>
       <label id="clUntilL" hidden>Until (optional)<input type="date" id="clUntil"></label>
     </div>
-    <label for="clP">Place (optional)</label>
-    <input id="clP" autocomplete="off" maxlength="200">
+    <p class="hint" id="clYr" hidden>Shows every year on this date. The year itself is not kept.</p>
+    <label for="clP" data-ev>Place (optional)</label>
+    <input id="clP" data-ev autocomplete="off" maxlength="200">
     <label for="clN">Notes (optional)</label>
     <textarea id="clN" rows="3" maxlength="1000"></textarea>
     <p class="fieldmsg" id="clEMsg" aria-live="polite"></p>
@@ -1002,6 +1005,7 @@
 <script src="js/prayer.js"></script>
 <script src="js/finance.js"></script>
 <script src="js/survey.js"></script>
+<script src="js/occasion.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/home.js"></script>
 <script src="js/admin.js"></script>
