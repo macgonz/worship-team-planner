@@ -615,7 +615,7 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
  $('tList').innerHTML=list.length?list.map(p=>{const l=limits[p]||{},meta=[];
    if(l.m)meta.push('Max '+l.m+' a month');if(l.y)meta.push('Max '+l.y+' a year');if(away[p])meta.push('Away '+away[p]);const ap=apartOf(p);if(ap.length)meta.push('Kept apart from '+ap.join(', '));
    const also=rolesOf(p).filter(r=>!rs.includes(r));if(!w&&also.length)meta.push('Also '+also.map(r=>r.one.toLowerCase()).join(', '));
-   return `<button class="pp" data-p="${esc(p)}">${av(p,'lg')}<span class="pb"><b>${esc(p)}</b><span class="rc">${rolesOf(p).filter(r=>rs.includes(r)).map(r=>`<span>${r.tag}</span>`).join('')}</span><span class="meta${away[p]||ap.length?' amb':''}">${esc(meta.join(' · ')||'No limits')}</span></span><span class="cnt"><b>${T.tot[p]||0}</b>Sundays</span></button>`}).join('')
+   return `<button class="pp" data-p="${esc(p)}">${av(p,'lg')}<span class="pb"><b>${esc(p)}</b><span class="rc">${rolesOf(p).filter(r=>rs.includes(r)).map(r=>`<span>${r.tag}</span>`).join('')}</span>${meta.length?`<span class="meta${away[p]||ap.length?' amb':''}">${esc(meta.join(' · '))}</span>`:''}</span><span class="cnt"><b>${T.tot[p]||0}</b>Sundays</span></button>`}).join('')
   :`<p class="empty">${ps.length?'No one matches.':mayAdd()?'No one on the list yet. Tap <b>+ Add people</b> to paste names.':'No one on the list yet.'}</p>`;
  const need=rs.filter(r=>team[r.id].length<r.n&&!(r.id==='rehearsal'&&rl.piano&&team.piano.length));
  if(need.length&&ps.length)$('tList').insertAdjacentHTML('afterbegin',`<p class="note warn" style="margin:10px">Not enough people for: ${need.map(r=>esc(r.name.toLowerCase())+' (needs '+r.n+', has '+team[r.id].length+')').join(', ')}.</p>`);

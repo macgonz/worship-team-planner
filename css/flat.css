@@ -207,3 +207,24 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
  #mTable tbody button{border:0;padding:0;min-height:0;font-size:14.5px;font-weight:600;color:var(--ink)}#mTable tbody small{display:block;font-size:13px}
 }
 @media(max-width:374px){nav.tabs a,nav.tabs .tmore,nav.tabs a span,nav.tabs .tmore span{font-size:11.5px!important}}
+
+/* Prayer Meeting rows look like the Sunday rows: role, then picture and name */
+.pmrole,.pmrole:hover{gap:12px;min-height:54px;padding:5px 0;border-top:1px solid var(--line)}
+.pml{flex:none;font-size:15.5px;color:var(--ink)}
+.pmt{flex-direction:row;align-items:center;justify-content:flex-end;gap:8px}
+.pmt b{font-size:14.5px;overflow-wrap:anywhere}.pmt b.open{color:var(--warn)}
+.pmt .av{width:28px;height:28px;font-size:11px;flex:none}
+.pmfoc input{margin:0;max-width:340px}
+.pmd small,.pmdt small,.pmwf small{text-transform:none;font-size:13px;font-weight:500}
+@media(min-width:761px){
+ /* the name starts close to its role, not at the far side of the card */
+ #lineup .lrl,.pml{flex:0 0 190px}
+ #lineup .lrow .nm{margin:0 auto 0 0}
+ #lineup .lrow.addrow{justify-content:flex-start;padding-left:206px}#lineup .addrow .addsg{padding-left:14px;justify-content:flex-start;text-align:left}
+ .pmt{justify-content:flex-start}
+}
+@media(max-width:760px){
+ /* announcements reach the sides of the phone, like Pastor's Corner */
+ #p-announce .ancard{max-width:none;margin:0 calc(50% - 50vw) 10px;border-radius:0;padding:16px 20px}
+ #p-announce .ancard .phgrid{margin-left:-20px;margin-right:-20px}
+}

@@ -157,12 +157,11 @@
     $('pmDay').innerHTML = selK ? dayCard(selK) : '';
   }
   function who(day, f, i) { return f === 'leaders' ? day.leaders[i] : day[f]; }
-  function roleRow(day, f, i, icon, label) {
+  function roleRow(day, f, i, label) {
     const v = who(day, f, i), off = f === 'leaders' && noneLead(day) && blank(v);
     const twice = twiceIn(day).includes(v);
-    const name = isNone(v) ? '<b class="none">Not needed</b>' : blank(v) ? (off ? '<b class="none">Not needed</b>' : '<b class="open">Pick someone</b>') : `<b${twice ? ' class="dup"' : ''}>${esc(v)}</b>`;
-    return `<button class="pmrole" data-f="${f}"${i != null ? ` data-i="${i}"` : ''}><span class="pmic" aria-hidden="true">${icon}</span>` +
-      `<span class="pmt"><small>${esc(label)}</small>${name}</span><span class="pmchg">${blank(v) && !off ? 'Pick' : 'Change'}</span></button>`;
+    const name = isNone(v) || off ? '<b class="none">Not needed</b>' : blank(v) ? '<b class="open">Open slot</b><span class="pmchg">Pick</span>' : `${window.BHBC_AV ? BHBC_AV(v) : ''}<b${twice ? ' class="dup"' : ''}>${esc(v)}</b>`;
+    return `<button class="pmrole" data-f="${f}"${i != null ? ` data-i="${i}"` : ''}><span class="pml">${esc(label)}</span><span class="pmt">${name}</span></button>`;
   }
   // a day marked as no meeting has no link
   const joinNote = day => isNone(day.song) && noneLead(day) ? 'No meeting' : day.note;
@@ -172,11 +171,11 @@
     return `<div class="card pmone${past ? ' past' : ''}" data-k="${k}">` +
       `<div class="pmh"><h3>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</h3><button class="linkb" id="pmMoveB">Change date</button></div>` +
       `<input type="text" class="pmnote" value="${esc(day.note)}" placeholder="Add a note, e.g. Good Friday" aria-label="Note" maxlength="80">` +
-      (hasSpeaker() || !blank(day.speaker) ? roleRow(day, 'speaker', null, '🎤', 'PM speaker') : '') +
-      roleRow(day, 'song', null, '🎵', 'Song leader') +
-      `<label class="pmrole pmfoc"><span class="pmic" aria-hidden="true">🙏</span><span class="pmt"><small>Prayer focus</small>` +
+      (hasSpeaker() || !blank(day.speaker) ? roleRow(day, 'speaker', null, 'PM speaker') : '') +
+      roleRow(day, 'song', null, 'Song leader') +
+      `<label class="pmrole pmfoc"><span class="pml">Prayer focus</span><span class="pmt">` +
       `<input type="text" class="pmfocus" list="dl-pm-focus" value="${esc(day.focus)}" placeholder="Type or pick" autocomplete="off" aria-label="Prayer focus"></span></label>` +
-      day.leaders.map((p, i) => roleRow(day, 'leaders', i, i + 1, 'Prayer leader ' + (i + 1))).join('') +
+      day.leaders.map((p, i) => roleRow(day, 'leaders', i, 'Prayer leader ' + (i + 1))).join('') +
       (tw.length ? `<p class="why pmwhy">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') +
       (aw.length ? `<p class="why pmwhy">${esc(aw.join(', '))} ${aw.length > 1 ? 'are' : 'is'} away on this date (Team list).</p>` : '') +
       (cant.length ? `<p class="why pmwhy pmcant">Can’t make it: ${cant.map(o => esc(o.n) + (o.why ? ' (' + esc(o.why) + ')' : '')).join(', ')}. Tap the name to pick someone else.</p>` : '') +
