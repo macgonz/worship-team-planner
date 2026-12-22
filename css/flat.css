@@ -85,3 +85,4 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .view summary{border-radius:8px}.view .menu summary,.view .acts summary,.pmmore summary,.view>.mnav summary{background:none!important;box-shadow:none!important;border:0}
 .secs button{margin:0 7px}
 #pmAutoM label,#pmAutoM button{border-radius:8px}
+.lrow .nm,.tln .nm{min-height:36px}
