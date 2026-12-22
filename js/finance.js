@@ -216,7 +216,10 @@
   /* ---------- report slides: modern style in the logo's navy and orange.
      Three kinds: General (leaving out the funds), Missions and Faith Promise. Each has a summary and a line-by-line breakdown
      of income and expenses, grouped by category, with totals. ---------- */
-  const SW = 1920, SH = 1080, M = 96;
+  // slides are 16:9 (1920 × 1080) or 4:3 (1920 × 1440); the choice stays on this phone
+  const SW = 1920, M = 96, ZKEY = 'bhbc-fin-size';
+  let SH = load(ZKEY) === '43' ? 1440 : 1080;
+  const tall = () => SH > 1080;
   const FUND = { mis: { re: /^missions?( fund| offering| giving)?$/i, name: 'Missions', kick: 'Missions fund', bg: '#16605a', band: '#3fb3a2', soft: '#bfe3dd', kc: '#9be0d4', tl: '#bfe9e1' },
     fp: { re: /^faith ?promise( fund| offering| giving)?$/i, name: 'Faith Promise', kick: 'Faith Promise', bg: '#8a4b14', band: '#f0a24b', soft: '#f6d6b4', kc: '#ffd2a6', tl: '#ffe0c2' } };
   const GEN = { bg: '#1e3257', band: '#f89a54', kc: '#f8b98a' };
@@ -241,7 +244,7 @@
   const church = () => settings.name || 'Beacon of Hope Baptist Church';
   const money2 = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const sum = rows => Math.round(rows.reduce((a, r) => a + r.amt, 0) * 100) / 100;
-  const BR = 9; // breakdown rows on a page
+  const BR = () => tall() ? 14 : 9; // breakdown rows on a page
   // income or expenses as rows: each category (with its subtotal) and then its lines, oldest first
   function brRows(rows, type) {
     const list = rows.filter(r => r.type === type).sort((a, b) => dOf(a.k) - dOf(b.k)), by = {};
@@ -252,7 +255,7 @@
   function brPages(rows, type, total) {
     const all = brRows(rows, type), out = [];
     if (!all.length) return [{ kind: 'br', type, items: [], total, last: true, first: true }];
-    for (let i = 0; i < all.length; i += BR) out.push({ kind: 'br', type, items: all.slice(i, i + BR), total, last: i + BR >= all.length, first: i === 0 });
+    for (let i = 0; i < all.length; i += BR()) out.push({ kind: 'br', type, items: all.slice(i, i + BR()), total, last: i + BR() >= all.length, first: i === 0 });
     return out;
   }
   // Total: every fund together. This period by fund, then the balance for each month and the year to date.
@@ -288,11 +291,11 @@
   function fit(c, text, w, wt, size, min) { c.font = F(wt, size); while (c.measureText(text).width > w && size > min) c.font = F(wt, --size); return size; }
   function clip(c, text, w) { if (c.measureText(text).width <= w) return text; while (text.length > 1 && c.measureText(text + '…').width > w) text = text.slice(0, -1); return text + '…'; }
   function tiles(c, y, list) {
-    const k = list.length, gap = 32, w = (SW - 2 * M - (k - 1) * gap) / k, h = 172;
+    const k = list.length, gap = 32, w = (SW - 2 * M - (k - 1) * gap) / k, h = tall() ? 212 : 172, dy = (h - 172) / 2;
     list.forEach(([lbl, val, bg, lc, vc], i) => {
       const x = M + i * (w + gap); c.fillStyle = bg; rr(c, x, y, w, h, 24); c.fill();
-      c.textAlign = 'left'; c.fillStyle = lc; c.font = F('500', 28); c.fillText(clip(c, lbl, w - 72), x + 36, y + 62);
-      c.fillStyle = vc; fit(c, val, w - 72, '600', k > 3 ? 56 : 66, 32); c.fillText(val, x + 36, y + 138);
+      c.textAlign = 'left'; c.fillStyle = lc; c.font = F('500', 28); c.fillText(clip(c, lbl, w - 72), x + 36, y + 62 + dy);
+      c.fillStyle = vc; fit(c, val, w - 72, '600', k > 3 ? 56 : 66, 32); c.fillText(val, x + 36, y + 138 + dy);
     });
     return y + h;
   }
@@ -300,11 +303,11 @@
     c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 34); c.fillText(head, x, y); y += 52;
     if (!list.length) { c.fillStyle = '#8a96a8'; c.font = F('400', 29); c.fillText(empty, x, y + 10); return; }
     let rows = list; if (rows.length > most) rows = rows.slice(0, most - 1).concat([['Other', rows.slice(most - 1).reduce((a, r) => a + r[1], 0)]]);
-    const max = Math.max(...rows.map(r => r[1]), 1), lw = 260, vw = 190, bw = w - lw - vw - 40;
+    const st = tall() ? 72 : 46, max = Math.max(...rows.map(r => r[1]), 1), lw = 260, vw = 190, bw = w - lw - vw - 40;
     rows.forEach(([cat, v]) => {
       c.font = F('400', 29); c.fillStyle = '#1e2a40'; c.textAlign = 'left'; c.fillText(clip(c, cat, lw), x, y + 10);
       c.fillStyle = color; rr(c, x + lw + 20, y - 13, Math.max(26, bw * v / max), 26, 13); c.fill();
-      c.textAlign = 'right'; c.fillStyle = '#1e2a40'; c.font = F('500', 29); c.fillText(num(v), x + w, y + 10); y += 46;
+      c.textAlign = 'right'; c.fillStyle = '#1e2a40'; c.font = F('500', 29); c.fillText(num(v), x + w, y + 10); y += st;
     });
   }
   function table(c, x, y, w, rows, foot) {
@@ -342,14 +345,14 @@
         op ? [['Closing balance', sgn(t.close), t.close < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', ncol(t.close)]] : [['Balance', sgn(t.net), t.net < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', ncol(t.net)]]));
       y += 76; c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 34); c.fillText('By fund', M, y); y += 30;
       const heads = op ? ['Opening', 'Income', 'Expenses', 'Closing'] : ['Income', 'Expenses', 'Balance'];
-      const cols = op ? [M + W - 1180, M + W - 840, M + W - 500, M + W - 24] : [M + W - 830, M + W - 430, M + W - 24], rh = 66;
+      const cols = op ? [M + W - 1180, M + W - 840, M + W - 500, M + W - 24] : [M + W - 830, M + W - 430, M + W - 24], rh = tall() ? 104 : 66, ty = rh / 2 + 11;
       const vals = (ft) => op ? [[ft.open, 1], [ft.inc], [ft.exp], [ft.close, 1]] : [[ft.inc], [ft.exp], [ft.net, 1]];
       c.font = F('500', 25); c.fillStyle = '#8a96a8'; c.textAlign = 'right'; heads.forEach((h, i) => c.fillText(h, cols[i], y + 8)); y += 22;
       p.funds.forEach(([n, ft]) => {
         c.fillStyle = '#e6e9ef'; c.fillRect(M, y + rh - 2, W, 2);
-        c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('500', 31); c.fillText(n, M + 24, y + 44);
+        c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('500', 31); c.fillText(n, M + 24, y + ty);
         c.textAlign = 'right';
-        vals(ft).forEach(([v, bal], i) => { c.fillStyle = bal ? ncol(v) : '#1e2a40'; c.font = F(bal && i === heads.length - 1 ? '500' : '400', 31); c.fillText(m2(v), cols[i], y + 44); });
+        vals(ft).forEach(([v, bal], i) => { c.fillStyle = bal ? ncol(v) : '#1e2a40'; c.font = F(bal && i === heads.length - 1 ? '500' : '400', 31); c.fillText(m2(v), cols[i], y + ty); });
         y += rh;
       });
       y += 10; c.fillStyle = TOT.bg; rr(c, M, y, W, 70, 16); c.fill(); c.fillStyle = '#fff'; c.font = F('600', 32);
@@ -359,7 +362,7 @@
       let y = top;
       c.textAlign = 'left'; c.fillStyle = '#1e2a40'; c.font = F('600', 40); c.fillText('Balance per month, ' + p.year, M, y + 22);
       c.textAlign = 'right'; c.fillStyle = '#8a96a8'; c.font = F('400', 26); c.fillText('Year to date: Jan 1 – ' + p.upto, M + W, y + 22); y += 44;
-      const op = p.start != null, n = p.months.length + (op ? 1 : 0), rh = n > 11 ? 39 : n > 9 ? 42 : n > 6 ? 50 : 60, fz = n > 9 ? 27 : 30;
+      const op = p.start != null, n = p.months.length + (op ? 1 : 0), rh = tall() ? Math.min(84, Math.floor(880 / n)) : n > 11 ? 39 : n > 9 ? 42 : n > 6 ? 50 : 60, fz = n > 9 && !tall() ? 27 : 30;
       const cols = [M + W - 1100, M + W - 760, M + W - 400, M + W - 24];
       c.font = F('500', 24); c.fillStyle = '#8a96a8'; c.textAlign = 'right'; ['Income', 'Expenses', 'Balance', op ? 'Closing balance' : 'Year to date'].forEach((h, i) => c.fillText(h, cols[i], y + 20));
       c.textAlign = 'left'; c.fillText('Month', M + 24, y + 20); y += 30;
@@ -386,7 +389,7 @@
       const y = tiles(c, top, [['Total income', baht(t.inc), main.bg, gen ? '#c9d3e6' : main.tl, '#fff'], ['Total expenses', baht(t.exp), '#f2f4f8', '#56647a', '#1e2a40'],
         [gen ? (t.net < 0 ? 'Deficit' : 'Surplus') : 'Balance', (t.net < 0 ? '−' : '') + baht(Math.abs(t.net)), t.net < 0 ? '#fbe9e7' : '#e6f4ec', '#56647a', t.net < 0 ? '#b3261e' : '#1c7a45']]);
       const cw = (W - 64) / 2;
-      const most = P.ob ? 6 : 7;
+      const most = tall() ? (P.ob ? 8 : 9) : P.ob ? 6 : 7;
       bars(c, M, y + 84, cw, 'Income by category', p.inc, main.bg, 'No income recorded.', most);
       bars(c, M + cw + 64, y + 84, cw, 'Expenses by category', p.exp, gen ? GEN.band : main.band, 'No expenses recorded.', most);
       const note = gen ? 'Missions and Faith Promise are in their own reports' : 'Only ' + FUND[P.kind].name + ' income and expenses';
@@ -438,23 +441,26 @@
     const t = ++tok; $('fnRLabel').textContent = label(false); $('fnRTitle').textContent = 'Finance report';
     const k = $('fnRKind').querySelectorAll('button'); k[0].textContent = 'General';
     k.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === rkind)));
+    $('fnRSize').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.z === '43') === tall())));
     slides().then(cvs => { if (t !== tok) return; cvs.forEach((cv, i) => { cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Slide ' + (i + 1)); }); $('fnSlides').replaceChildren(...cvs); });
   }
-  const fileName = () => ((settings.name || 'BHBC') + ' ' + (rkind === 'gen' ? 'finance' : rkind === 'tot' ? 'finance total' : FUND[rkind].name) + ' ' + (mode === 'week' ? 'week of ' + isoOf(range()[0]) : fmt(range()[0], { month: 'long', year: 'numeric' }))).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+  const fileName = () => base() + (tall() ? ' 4x3' : '');
+  const base = () => ((settings.name || 'BHBC') + ' ' + (rkind === 'gen' ? 'finance' : rkind === 'tot' ? 'finance total' : FUND[rkind].name) + ' ' + (mode === 'week' ? 'week of ' + isoOf(range()[0]) : fmt(range()[0], { month: 'long', year: 'numeric' }))).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
   const jpgOf = cv => new Promise(res => cv.toBlob(res, 'image/jpeg', .92));
   async function pdf() {
     const cvs = await slides(); await loadPdf(); const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'pt', format: [960, 540], orientation: 'landscape' });
-    cvs.forEach((cv, i) => { if (i) doc.addPage([960, 540], 'landscape'); doc.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 960, 540); });
+    const doc = new jsPDF({ unit: 'pt', format: [960, SH / 2], orientation: 'landscape' });
+    cvs.forEach((cv, i) => { if (i) doc.addPage([960, SH / 2], 'landscape'); doc.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 960, SH / 2); });
     return doc.output('blob');
   }
   async function pptx() {
     const cvs = await slides(); await lib('vendor/pptxgen.bundle.js', () => window.PptxGenJS);
-    const p = new PptxGenJS(); p.layout = 'LAYOUT_16x9'; p.title = fileName();
-    cvs.forEach(cv => p.addSlide().addImage({ data: cv.toDataURL('image/jpeg', .92), x: 0, y: 0, w: 10, h: 5.625 }));
+    const p = new PptxGenJS(); p.layout = tall() ? 'LAYOUT_4x3' : 'LAYOUT_16x9'; p.title = fileName();
+    cvs.forEach(cv => p.addSlide().addImage({ data: cv.toDataURL('image/jpeg', .92), x: 0, y: 0, w: 10, h: tall() ? 7.5 : 5.625 }));
     return p.write({ outputType: 'blob' });
   }
   $('fnRKind').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.dataset.k === rkind) return; rkind = b.dataset.k; preview(); });
+  $('fnRSize').addEventListener('click', e => { const b = e.target.closest('button[data-z]'); if (!b) return; SH = b.dataset.z === '43' ? 1440 : 1080; store(ZKEY, b.dataset.z); preview(); });
   $('fnReport').onclick = () => { rkind = 'gen'; preview(); openModal('fnRModal', 'fnRClose'); };
   $('fnRClose').onclick = () => closeModal('fnRModal');
   $('fnRPrev').onclick = () => { move(-1); preview(); }; $('fnRNext').onclick = () => { move(1); preview(); };

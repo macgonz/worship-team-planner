@@ -25,7 +25,7 @@
   document.addEventListener('bhbcdata', e => {
     const x = e.detail || {}; if (saving) return;
     d = x.pc || (x.me ? Object.assign({ old: true }, EMPTY) : d);
-    d.list.forEach(p => { if (p.seen) seen.add(p.id); }); keep(); render(); renderMe(); follow();
+    d.list.forEach(p => { if (p.seen) seen.add(p.id); }); LIKES.fresh(d.list); keep(); render(); renderMe(); follow();
   });
 
   /* ---------- Me tab ---------- */
@@ -67,10 +67,11 @@
     if (playing && !have.has(playing)) playing = '';
     let at = box.firstElementChild;
     rows.forEach(p => {
-      const md = media(p), tx = words(p); let n = have.get(p.id);
-      if (!n) { n = document.createElement('article'); n.className = 'card pccard'; n.dataset.id = p.id; n.innerHTML = '<div class="pcm"></div><div class="pct0"></div>'; }
+      const md = media(p), tx = words(p), ft = foot(p); let n = have.get(p.id);
+      if (!n) { n = document.createElement('article'); n.className = 'card pccard'; n.dataset.id = p.id; n.innerHTML = '<div class="pcm"></div><div class="pct0"></div><div class="pcl"></div>'; }
       if (n.md !== md) { n.md = md; n.firstElementChild.innerHTML = md; if (playing === p.id) playing = ''; }
-      if (n.tx !== tx) { n.tx = tx; n.lastElementChild.innerHTML = tx; }
+      if (n.tx !== tx) { n.tx = tx; n.children[1].innerHTML = tx; }
+      if (n.ft !== ft) { n.ft = ft; n.lastElementChild.innerHTML = ft; }
       if (n === at) at = at.nextElementSibling; else box.insertBefore(n, at);
     });
   }
@@ -87,8 +88,9 @@
     : p.pic ? `<a class="pcpic" href="${href(p)}" tabindex="-1" aria-hidden="true"><img src="${drive(p.pic, 1200)}" alt="" loading="lazy" data-fid="${esc(p.pic)}"${shapeOf(p.pic)}></a>` : '';
   function words(p) {
     return `<a class="pcgo" href="${href(p)}"><span class="pcin"><b class="pct">${esc(p.title)}</b>${p.ex ? `<span class="pcex">${esc(p.ex)}</span>` : ''}
-      <span class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${p.nc ? `<small class="pcnc">${plural(p.nc, 'comment')}</small>` : ''}${isNew(p) ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</span></span></a>`;
+      <span class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${isNew(p) ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</span></span></a>`;
   }
+  const foot = p => LIKES.btn(p) + (p.nc ? `<a class="pcnc" href="${href(p)}">${plural(p.nc, 'comment')}</a>` : '');
   $('pcFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
   $('pcList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = e.target.parentElement; if (s.querySelector('.pcplay')) e.target.remove(); else s.remove(); } }, true);
   $('pcList').addEventListener('load', e => {
@@ -143,7 +145,7 @@
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
       ${pics.length > 1 ? PHOTOS.grid(pics.slice(1)).replace(/data-ph="(\d+)" aria-label="[^"]*"/g, (m, i) => `data-ph="${+i + 1}" aria-label="Open photo ${+i + 2} of ${pics.length}"`) : ''}
       ${p.kind === 'vlog' && p.yt ? `<p class="pcyt"><a href="https://www.youtube.com/watch?v=${esc(p.yt)}" target="_blank" rel="noopener">Open in YouTube</a></p>` : ''}
-      ${p.edit ? `<div class="anft"><span class="grow"></span><button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button></div>` : ''}</div></article>`;
+      ${p.edit || p.nl !== undefined ? `<div class="anft">${LIKES.btn(p)}<span class="grow"></span>${p.edit ? `<button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button>` : ''}</div>` : ''}</div></article>`;
     drawComments();
   }
   function drawComments() {
@@ -281,7 +283,7 @@
     form.files.forEach(drop); localStorage.removeItem(DKEY); if (form === F && !form.stop) closeModal('pcModal');
     // show it at once; the spreadsheet's copy follows
     const was = d.list.find(x => x.id === form.id), plain = text.replace(/^[#>]\s*/gm, '').replace(/\s+/g, ' ').trim(), at = Date.now();
-    const p = { id: form.id, at: form.live && was ? was.at : at, draft: draft && !form.live, kind: form.kind, title, by: was ? was.by : me(), ex: plain.length > 180 ? plain.slice(0, 180).replace(/\s+\S*$/, '') + '…' : plain, mins: Math.max(1, Math.round(plain.split(' ').length / 200)), pic: files[0] ? files[0].fid : '', yt, tall, nc: was ? was.nc : 0, ed: at, own: was ? was.own : true, edit: true };
+    const p = { id: form.id, at: form.live && was ? was.at : at, draft: draft && !form.live, kind: form.kind, title, by: was ? was.by : me(), ex: plain.length > 180 ? plain.slice(0, 180).replace(/\s+\S*$/, '') + '…' : plain, mins: Math.max(1, Math.round(plain.split(' ').length / 200)), pic: files[0] ? files[0].fid : '', yt, tall, nc: was ? was.nc : 0, nl: draft && !form.live || !d.list.some(x => x.nl !== undefined) ? undefined : was && was.nl || 0, liked: !!(was && was.liked), ed: at, own: was ? was.own : true, edit: true };
     d.list = [p].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep();
     const old = full && full.id === p.id ? full : kept().find(x => x.id === p.id), f = { id: p.id, text, pics: op.put.pics, ed: at, comments: old ? old.comments : [] }; keepFull(f);
     if (cur === p.id) { full = f; sig = sigOf(p); drawPost(); } else fil = p.draft ? 'draft' : 'all';
@@ -290,6 +292,7 @@
   $('pcSave').onclick = e => submit(false, e.currentTarget);
   $('pcDraft').onclick = e => submit(true, e.currentTarget);
 
+  ['pcList', 'pcBody'].forEach(id => LIKES.wire($(id), x => d.list.find(p => p.id === x), keep));
   window.PASTOR = { get old() { return !!d.old; } };
   render(); renderMe(); show();
 })();

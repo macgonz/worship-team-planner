@@ -115,3 +115,12 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
  #p-pastor .pccard{margin-bottom:10px}#p-pastor .pcin{padding:12px 20px 14px}
 }
 .pccbox textarea,.pccbox button{border-radius:10px}
+
+/* Like button with a counter; the size of the finance report */
+.likeb,.likeb:hover{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 10px 0 0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:15px;font-weight:500}
+.likeb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}.likeb b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.likeb[aria-pressed=true]{color:var(--peachink)}.likeb[aria-pressed=true] svg{fill:var(--acc);stroke:var(--acc)}
+.antags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.antags+.anft{margin-top:4px}
+.pcl{display:flex;align-items:center;justify-content:space-between;padding:0 20px 6px}.pcl:empty{display:none}.pccard:has(.pcl .likeb) .pcin{padding-bottom:4px!important}
+.pcnc,.pcnc:hover{display:inline-flex;align-items:center;min-height:44px;margin-left:auto;color:var(--mute);font-size:14px;text-decoration:none}
+.fnsize{align-items:center}.fnsize span{color:var(--mute);font-size:14.5px}

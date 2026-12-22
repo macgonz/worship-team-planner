@@ -1,4 +1,4 @@
-/* Hopefuls tab (was Ministries): announcements. Admins write them for one or more groups; the script sends each person only the ones
+/* Hopefuls tab (was Ministries): announcements. Super Users, and people they choose on the Admin tab, write them for one or more groups; the script sends each person only the ones
    for their groups. Admin tab: the groups (Super User only). New announcements show on the Me tab until they are read. */
 'use strict';
 (function () {
@@ -24,7 +24,7 @@
     if (saving) return;
     // a script from before announcements sends nothing: the page says so
     d = x.ann || (x.me ? Object.assign({ old: true }, EMPTY) : d);
-    d.list.forEach(a => { if (a.seen) seen.add(a.id); }); keep(); render(); drawGroups();
+    d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
   });
 
   const when = ms => {
@@ -94,12 +94,13 @@
       ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
       ${PHOTOS.grid(pics)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
-      <div class="anft">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
+      ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="anft">${LIKES.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
   }
   $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
   $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
   $('anList').addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || b.dataset.like) return;
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
     if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
     if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }
@@ -107,6 +108,9 @@
     if (!confirm('Delete “' + a.title + '”? It is removed for everyone, and its files go to the Drive trash.')) return;
     if (await send({ t: 'ann', del: a.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== a); keep(); render(); toast('Announcement deleted.'); refresh(); }
   });
+
+  LIKES.wire($('anList'), id => d.list.find(x => x.id === id), keep);
+  window.ANNS = { get tab() { return !!d.tab; } };
 
   // one change to the spreadsheet; true when it was saved
   async function send(op, btn, label, msg, before) {

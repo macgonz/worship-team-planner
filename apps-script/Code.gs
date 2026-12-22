@@ -60,7 +60,7 @@ var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Sch
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
-  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments';
+  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -434,12 +434,13 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's7'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's8'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
   seen += PropertiesService.getScriptProperties().getProperty('as_' + me.user) || '';
+  fv += '_' + likeVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -490,6 +491,8 @@ function save_(me, ops) {
         markMinSeen_(me, op.ids, base_()); pushMine = true;
       } else if (op.t === 'annseen') {
         markAnnSeen_(me, op.ids, base_()); pushMine = true;
+      } else if (op.t === 'like') {
+        if (!writeLike_(me, op)) rejected++;
       } else if (op.t === 'ann') {
         if (!canAnn_(me)) { rejected++; return; }
         var al = writeAnn_(me, op); if (!al) { rejected++; return; }
@@ -756,7 +759,7 @@ function saveFile_(me, req) {
 function dailyBackup() {
   try { ensureTriggers_(); } catch (e) { /* the backup still runs */ }
   var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
-  d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_(); d.announcements = annRead_(); d.groups = grpRead_();
+  d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_(); d.announcements = annRead_(); d.groups = grpRead_(); d.likes = likes_();
   d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
   subfolder_('backups').createFile('BHBCapp backup ' + stamp + '.json', JSON.stringify(d), 'application/json');
 }
@@ -802,12 +805,12 @@ function onSheetEdit(e) {
 
 // Tabs some people get on top of the usual ones, from the "Extra tabs" column of the Access tab.
 // A Super User gets all of them.
-var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor']; // pastor: may post in Pastor's Corner
+var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor', 'announce']; // pastor: may post in Pastor's Corner; announce: may post announcements
 function tabsOf_(v) {
   var out = [];
   String(v || '').toLowerCase().split(/[,;\/\n]+/).forEach(function (w) {
     w = w.trim();
-    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : '';
+    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : /^announ/.test(w) ? 'announce' : '';
     if (t && out.indexOf(t) < 0) out.push(t);
   });
   return out;
@@ -826,8 +829,8 @@ function ensureTabsCol_() {
     sh.getRange(2, col, last - 1, 1).setValues(vals);
   }
   sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
-    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor (separate with commas).').build());
+    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Announcement', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
+    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor, Announcement (separate with commas).').build());
   accReset_();
 }
 
@@ -1515,7 +1518,9 @@ var grpSheet_ = function () { return survSheet_(T_GRP, GRP_HEAD, [5, 6]); };
 var ANN_MIME = /^(application\/pdf|image\/|application\/msword|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.openxmlformats-officedocument\.)/;
 var READY = [['all', 'Everyone', null], ['wt', 'Worship Team', WT], ['ss', 'Teachers', TEACH], ['us', 'Ushers', ['ushers']]];
 var ANN_PICS = 30, ANN_DOCS = 5; // the most photos and files in one announcement
-function canAnn_(me) { return me.access !== 'user'; } // every kind of admin can post
+// Super Users, and the people a Super User ticks on the Admin tab
+function canAnn_(me) { return me.access === 'super' || (me.tabs || []).indexOf('announce') >= 0; }
+function isAdmin_(me) { return me.access !== 'user'; } // every kind of admin
 function json_(v, d) { try { return JSON.parse(v) || d; } catch (e) { return d; } }
 
 function annRead_() {
@@ -1555,7 +1560,7 @@ function annHits_(a, mine) { return a.to.some(function (id) { return mine.indexO
 
 // what this person gets: announcements for their groups, their own, and (Super User) all that are sent or scheduled
 function annFor_(me, b) {
-  var mine = myGroups_(me.user, b), gs = groups_(b), nameOf = {}, post = canAnn_(me), sup = me.access === 'super', seen = annSeen_(me.user);
+  var mine = myGroups_(me.user, b), gs = groups_(b), nameOf = {}, post = canAnn_(me), sup = me.access === 'super', seen = annSeen_(me.user), lk = likes_();
   gs.forEach(function (g) { nameOf[g.id] = g.name; });
   var list = [];
   (b.ann || []).forEach(function (a) {
@@ -1565,6 +1570,7 @@ function annFor_(me, b) {
     // a member only sees the names of groups they are in
     var o = { id: a.id, at: a.at, st: a.draft ? 'draft' : live ? 'live' : 'later', title: a.title, msg: a.msg, by: a.by, files: a.files, forMe: forMe, own: own || a.byU === me.user,
       tags: a.to.filter(function (id) { return edit || mine.indexOf(id) >= 0; }).map(function (id) { return nameOf[id] || a.names[id] || 'Removed group'; }), seen: seen.indexOf(a.id) >= 0 };
+    if (live) likeOn_(o, lk, me);
     if (edit) { o.edit = true; o.to = a.to; }
     list.push(o);
   });
@@ -1575,6 +1581,7 @@ function annFor_(me, b) {
     var at = {}; accessRows_().forEach(function (a, i) { at[a.user] = i; });
     out.groups = gs.map(function (g) { return { id: g.id, name: g.name, ready: !!g.ready, p: g.users.map(function (u) { return at[u]; }) }; });
   }
+  if (sup) out.tab = true; // the Admin tab may show the tick box
   if (sup) out.people = accessRows_().map(function (a) { return { u: a.user, n: a.name }; });
   return out;
 }
@@ -1612,7 +1619,7 @@ function annTick_(push) {
 
 // req: { name, mime, data (base64) }. A photo or file for an announcement.
 function annFile_(me, req) {
-  if (!canAnn_(me)) return { ok: false, error: 'Only admins can add files to announcements.' };
+  if (!canAnn_(me)) return { ok: false, error: 'You can’t post announcements.' };
   return putFile_(req, ANN_FOLDER_ID, ANN_MIME, 'Add a photo, a PDF, or a Word, Excel or PowerPoint file.');
 }
 // the same for a photo in Pastor's Corner
@@ -1672,11 +1679,12 @@ function pcRead_() {
 }
 function pcSees_(me, p) { return !p.draft || (p.byU === me.user && canPC_(me)); } // a draft is only for the one who writes it
 function pcFor_(me, b) {
-  var seen = annSeen_(me.user), can = canPC_(me);
+  var seen = annSeen_(me.user), can = canPC_(me), lk = likes_();
   return { post: can, list: (b.pc || []).filter(function (p) { return pcSees_(me, p); }).map(function (p) {
     var own = !!p.byU && p.byU === me.user;
-    return { id: p.id, at: p.at, draft: p.draft, kind: p.kind, title: p.title, by: p.by, ex: p.ex, mins: p.mins, pic: p.pic, yt: p.yt, tall: p.tall, nc: p.nc, ed: p.ed, own: own, edit: can && (own || me.access === 'super'),
+    var o = { id: p.id, at: p.at, draft: p.draft, kind: p.kind, title: p.title, by: p.by, ex: p.ex, mins: p.mins, pic: p.pic, yt: p.yt, tall: p.tall, nc: p.nc, ed: p.ed, own: own, edit: can && (own || me.access === 'super'),
       fresh: pcRecent_(p) && !own, seen: seen.indexOf(p.id) >= 0 };
+    return p.draft ? o : likeOn_(o, lk, me);
   }) };
 }
 function pcRecent_(p) { return !p.draft && p.at > Date.now() - MIN_NEW_DAYS * 864e5; }
@@ -1689,7 +1697,7 @@ function pcGet_(me, req) {
   var p = pcRows_().filter(function (x) { return x.id === String(req.id); })[0];
   if (!p || !pcSees_(me, p)) return { ok: false, gone: true, error: 'This post is no longer here.' };
   return { ok: true, id: p.id, text: p.text, pics: p.pics, ed: p.ed, comments: pccRows_().filter(function (c) { return c.post === p.id; }).map(function (c) {
-    var own = !!c.byU && c.byU === me.user; return { id: c.id, at: c.at, by: c.by, text: c.text, del: own || canAnn_(me) };
+    var own = !!c.byU && c.byU === me.user; return { id: c.id, at: c.at, by: c.by, text: c.text, del: own || isAdmin_(me) };
   }).sort(function (a, b) { return a.at - b.at; }) };
 }
 // op: { t:'pc', put: { id, kind, title, text, yt, pics, draft } } or { t:'pc', del: id }
@@ -1702,7 +1710,7 @@ function writePC_(me, op) {
   if (was && was.byU !== me.user && (me.access !== 'super' || was.draft)) return null;
   if (op.del) {
     if (!was) return { log: [] };
-    was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2);
+    was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(key);
     var cs = ss_().getSheetByName(T_PCC), cl = cs ? cs.getLastRow() : 0;
     if (cl >= 2) cs.getRange(2, 6, cl - 1, 1).getValues().map(function (r, n) { return json_(r[0], {}).post === key ? n + 2 : 0; }).filter(Number).reverse().forEach(function (n) { cs.deleteRow(n); });
     return { log: [was.draft ? 'Pastor’s Corner: deleted a draft' : 'Pastor’s Corner: deleted ' + was.title] };
@@ -1730,7 +1738,7 @@ function writePCC_(me, op) {
   if (op.del) {
     if (i < 0) return [];
     var own = json_(rows[i][5], {}).byU === me.user;
-    if (!own && !canAnn_(me)) return null;
+    if (!own && !isAdmin_(me)) return null;
     sh.deleteRow(i + 2); return ['Pastor’s Corner: deleted ' + (own ? 'their' : rows[i][2] + '’s') + ' comment on ' + rows[i][1]];
   }
   if (i >= 0) return []; // sent twice: already here
@@ -1740,6 +1748,46 @@ function writePCC_(me, op) {
   sh.getRange(row, 2, 1, 5).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   sh.getRange(row, 1, 1, 6).setValues([[new Date(), p.title, me.name, text, str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify({ byU: me.user, post: p.id })]]);
   return ['Pastor’s Corner: commented on ' + p.title];
+}
+
+/* ===================== Hopefuls: likes ===================== */
+// "Likes": one row per announcement or post that has likes. Phones get the number, and whether this person liked it; not who did.
+// A like does not raise the data version: many people like at the same time, and the rest of the data stays the same.
+// 'likeVer' is part of the stamp instead, so the next load brings the new numbers.
+var LIKE_HEAD = ['Post', 'Likes', 'ID', 'For the app'];
+var likeSheet_ = function () { return survSheet_(T_LIKE, LIKE_HEAD, [3, 4]); };
+function likeVer_() { return PropertiesService.getScriptProperties().getProperty('likeVer') || ''; }
+function likeNew_() { MEMO_.likes = null; PropertiesService.getScriptProperties().setProperty('likeVer', Utilities.getUuid().slice(0, 8)); }
+// { post id: [user names] }
+function likes_() {
+  if (MEMO_.likes) return MEMO_.likes;
+  var key = 'likes_' + likeVer_(), o = cacheGet_(key); if (o) return (MEMO_.likes = o);
+  o = {}; var sh = ss_().getSheetByName(T_LIKE);
+  if (sh && lastRow_(sh) >= 2) vals_(sh, 2, 1, lastRow_(sh) - 1, 4).forEach(function (r) { var l = json_(r[3], []); if (String(r[2]) && l.length) o[String(r[2])] = l; });
+  cachePut_(key, o, 21600);
+  return (MEMO_.likes = o);
+}
+function likeOn_(o, lk, me) { var l = lk[o.id] || []; o.nl = l.length; o.liked = l.indexOf(me.user) >= 0; return o; }
+// op: { t:'like', id, on }. False when this person can't see that post.
+function writeLike_(me, op) {
+  var id = String(op.id || ''), b = base_(), title = '';
+  (b.ann || []).forEach(function (a) { if (a.id === id && annLive_(a) && (me.access === 'super' || a.byU === me.user || annHits_(a, myGroups_(me.user, b)))) title = a.title; });
+  (b.pc || []).forEach(function (p) { if (p.id === id && !p.draft) title = p.title; });
+  if (!id || !title) return false;
+  var sh = likeSheet_(), last = sh.getLastRow(), i = -1, rows = last >= 2 ? sh.getRange(2, 1, last - 1, 4).getValues() : [];
+  rows.forEach(function (r, n) { if (String(r[2]) === id) i = n; });
+  var l = i >= 0 ? json_(rows[i][3], []) : [], has = l.indexOf(me.user) >= 0;
+  if (has === !!op.on) return true;
+  l = op.on ? l.concat([me.user]) : l.filter(function (u) { return u !== me.user; });
+  var row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
+  sh.getRange(row, 1).setNumberFormat('@'); sh.getRange(row, 3, 1, 2).setNumberFormat('@');
+  sh.getRange(row, 1, 1, 4).setValues([[title, l.length, id, JSON.stringify(l)]]);
+  likeNew_(); return true;
+}
+function likeDrop_(id) {
+  var sh = ss_().getSheetByName(T_LIKE), last = sh ? sh.getLastRow() : 0; if (last < 2) return;
+  sh.getRange(2, 3, last - 1, 1).getValues().map(function (r, n) { return String(r[0]) === id ? n + 2 : 0; }).filter(Number).reverse().forEach(function (n) { sh.deleteRow(n); });
+  likeNew_();
 }
 
 /* ===================== Ministries: Tools (songs) ===================== */
@@ -1841,7 +1889,7 @@ function writeAnn_(me, op) {
   var old = was ? was.files || [] : [];
   if (op.del) {
     if (!was) return { log: [] };
-    old.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2);
+    old.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(String(op.del));
     return { log: [wasDraft ? 'Announcement: deleted a draft' : 'Announcement: deleted ' + rows[i][1]] };
   }
   var title = str_(x.title, 120), msg = String(x.msg == null ? '' : x.msg).trim().slice(0, 5000), draft = !!x.draft;
@@ -1895,6 +1943,14 @@ function annUser_(from, to) {
     var s = ss.getSheetByName(t[0]); if (!s || s.getLastRow() < 2) return;
     s.getRange(2, t[1], s.getLastRow() - 1, 1).getValues().forEach(function (r, i) { var x = json_(r[0], {}); if (x.byU !== from) return; x.byU = to; s.getRange(i + 2, t[1]).setValue(JSON.stringify(x)); });
   });
+  var k = ss.getSheetByName(T_LIKE);
+  if (k && k.getLastRow() > 1) {
+    k.getRange(2, 4, k.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
+      var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
+      l = l.map(function (u) { return u === from ? to : u; }).filter(String); k.getRange(i + 2, 2).setValue(l.length); k.getRange(i + 2, 4).setValue(JSON.stringify(l));
+    });
+    likeNew_();
+  }
   var pr = PropertiesService.getScriptProperties(), seen = pr.getProperty('as_' + from);
   if (seen) { if (to) pr.setProperty('as_' + to, seen); pr.deleteProperty('as_' + from); }
 }
@@ -2511,7 +2567,7 @@ function styleSchedule_(sh) {
 // The Access tab from the app: who can log in, their access level and extra sections, password resets.
 var LEVELS = { user: ['User', ''], wt: ['Admin', 'Worship Team'], ss: ['Admin', 'Sunday School Teachers'], us: ['Admin', 'Usher'], full: ['Admin', 'Full Access'], super: ['Admin', 'Super User'] };
 var LEVEL_NAME = { user: 'Member', wt: 'Worship Team admin', ss: 'Teaching admin', us: 'Usher admin', full: 'Full Access', super: 'Super User' };
-var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor' };
+var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor', announce: 'Announcement' };
 function adminLog_(me, lines) {
   if (!lines.length) return;
   var ls = sheet_(T_LOG), now = new Date();
@@ -2581,7 +2637,7 @@ function admin_(me, req) {
         if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
-        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner' }[t]; }).join(', ') : 'none'));
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
         if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
       }
     } else if (req.op === 'del') {
