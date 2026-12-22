@@ -763,7 +763,7 @@ nav.tabs a.svdot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 @media(min-width:761px){nav.tabs a.svdot::after{top:8px;left:26px;width:9px;height:9px}}
 
 /* ---------- Calendar ---------- */
-.k-sun{--c:#f08a3c}.k-pm{--c:light-dark(#1e3257,#8fb2ff)}.k-church{--c:#2e9d5b}.k-feed{--c:#7c4dff}
+.k-sun{--c:#f08a3c}.k-pm{--c:light-dark(#1e3257,#8fb2ff)}.k-church{--c:#2e9d5b}.k-bday{--c:#e0559a}.k-anniv{--c:#0b8fa0}.k-feed{--c:#7c4dff}
 .clmon{min-width:9em;text-align:center}
 .clacts{margin:0 0 12px}
 .clacts[hidden]{display:none}

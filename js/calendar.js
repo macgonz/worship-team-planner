@@ -18,7 +18,9 @@
   const t12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + ':' + pad2(m) + (h < 12 ? ' AM' : ' PM'); };
   const hm24 = t => { const m = String(t || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/); if (!m) return ''; let h = +m[1]; if (m[3]) { if (h === 12) h = 0; if (m[3] === 'pm') h += 12; } return pad2(h) + ':' + (m[2] || '00'); };
   const FEEDC = ['#7c4dff', '#0f8b8d', '#c2185b', '#8d6e63', '#5c6bc0', '#2e7d32'];
-  const KINDS = { sun: 'Sunday service', pm: 'Prayer meeting', church: 'Church event' };
+  const KINDS = { sun: 'Sunday service', pm: 'Prayer meeting', church: 'Church event', bday: 'Birthday', anniv: 'Wedding anniversary' };
+  // an all-day event named "…'s birthday" or "… wedding anniversary" gets its own colour and its own on/off button
+  const kindOf = e => e.s ? 'church' : /\bbirthday$/i.test(e.t) ? 'bday' : /\bwedding anniversary$/i.test(e.t) ? 'anniv' : 'church';
 
   let cal = { can: false, events: [], pm: [], feeds: [] };
   const c0 = load(CKEY);
@@ -67,7 +69,8 @@
     cal.pm.forEach(x => { const d = dOf(x.k); if (d >= a && d <= b) add({ kind: 'pm', src: 'pm', t: 'Wednesday prayer meeting', short: 'Prayer meeting', k0: x.k, k1: x.k, s: '', e: '', p: '', n: x.note || '' }); });
     cal.events.forEach(e => {
       const { out: ss, span } = starts(e, a, b);
-      ss.forEach(d => add({ kind: 'church', src: 'church', id: e.id, ev: e, t: e.t, k0: kOf(d), k1: kOf(addDays(d, span)), s: e.s, e: e.e, p: e.p, n: e.n, rep: e.rep }));
+      const kind = kindOf(e);
+      ss.forEach(d => add({ kind, src: kind, id: e.id, ev: e, t: e.t, k0: kOf(d), k1: kOf(addDays(d, span)), s: e.s, e: e.e, p: e.p, n: e.n, rep: e.rep }));
     });
     cal.feeds.forEach((f, i) => (f.ev || []).forEach(e => {
       const s = dOf(e.k), en = e.ek ? dOf(e.ek) : s; if (en < a || s > b) return;
@@ -93,7 +96,7 @@
 
   /* ---------- page ---------- */
   function drawFilters() {
-    const chips = [['sun', 'Sundays'], ['pm', 'Prayer meetings'], ['church', 'Church events']].concat(cal.feeds.map((f, i) => ['f:' + f.id, f.name, FEEDC[i % FEEDC.length]]));
+    const chips = [['sun', 'Sundays'], ['pm', 'Prayer meetings'], ['church', 'Church events']].concat([['bday', 'Birthdays'], ['anniv', 'Weddings']].filter(([v]) => cal.events.some(e => kindOf(e) === v)), cal.feeds.map((f, i) => ['f:' + f.id, f.name, FEEDC[i % FEEDC.length]]));
     $('clFilt').innerHTML = chips.map(([v, l, c]) => `<button class="chip clchip" data-src="${esc(v)}" aria-pressed="${!hidden.has(v)}"><i class="cldot k-${v.startsWith('f:') ? 'feed' : v}"${c ? ` style="background:${c}"` : ''}></i><span>${esc(l)}</span></button>`).join('');
   }
   $('clFilt').addEventListener('click', e => {
@@ -182,7 +185,7 @@
       (o.kind === 'sun' ? '<p class="hint">See the line-up in Schedules › Worship Team.</p>' : o.kind === 'pm' ? '<p class="hint">See who leads in the Schedules tab (if you have it) or on your Me tab.</p>' : '');
     $('clVJoin').innerHTML = o.kind === 'pm' && d0 >= today0() ? BHBC_JOIN.btn(o.n, 'now') : '';
     $('clVClose').classList.toggle('pri', !$('clVJoin').firstChild); // one orange button at a time
-    $('clVEdit').hidden = !(cal.can && o.kind === 'church');
+    $('clVEdit').hidden = !(cal.can && o.ev);
     openModal('clView', 'clVClose');
   }
   $('clVClose').onclick = () => closeModal('clView');
@@ -329,7 +332,7 @@
   }
   function churchIn(a, b) {
     const out = [];
-    cal.events.forEach(e => { const { out: ss, span } = starts(e, a, b); ss.forEach(d => out.push({ t: e.t || 'Church event', d0: d, d1: addDays(d, span), s: e.s, e: e.e, p: e.p })); });
+    cal.events.filter(e => kindOf(e) === 'church').forEach(e => { const { out: ss, span } = starts(e, a, b); ss.forEach(d => out.push({ t: e.t || 'Church event', d0: d, d1: addDays(d, span), s: e.s, e: e.e, p: e.p })); });
     return out.sort((x, y) => x.d0 - y.d0 || (x.s || '99').localeCompare(y.s || '99') || x.t.localeCompare(y.t));
   }
   const up = d => fmt(d, { month: 'short' }).toUpperCase(), wk = d => fmt(d, { weekday: 'short' }).toUpperCase();
