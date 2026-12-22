@@ -277,7 +277,7 @@ const filled=day=>WR.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
 // ---------- small view helpers ----------
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
 const initials=p=>{const w=String(p).trim().split(/\s+/);return (w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2)).toUpperCase()};
-const av=(p,cls)=>`<i class="av ${cls||''}" style="--h:${hue(p)}" aria-hidden="true">${esc(initials(p))}</i>`;
+const av=(p,cls)=>`<i class="av ${cls||''}" style="--h:${hue(p)}" aria-hidden="true">${esc(initials(p))}</i>`;window.BHBC_AV=av;
 const pill=(cls,t)=>`<span class="pill ${cls}">${t}</span>`;
 const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 
@@ -937,7 +937,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||(v==='admin'&&a==='super')||v==='calendar',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='groups':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce',()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

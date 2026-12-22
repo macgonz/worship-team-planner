@@ -302,7 +302,7 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-// Four tabs. Schedules and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
+// Schedules, Ministries and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
 const TABS = [
   ['me', [['', [['me', 'Me']]]]],
   ['schedules', [['Worship Speaker', [['smonth', 'Month'], ['steam', 'Team']]],
@@ -312,8 +312,9 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['', [['calendar', 'Calendar']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
-  ['admin', [['', [['admin', 'People']]]]]];
+  ['admin', [['', [['admin', 'People'], ['groups', 'Groups']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
 // the Team pages of Worship Speaker, Worship Team, Teaching and Ushers share one page on screen
 const PAGE = { tteam: 'team', uteam: 'team', steam: 'team' };
@@ -331,13 +332,18 @@ function layoutTabs() {
   $('moreMenu').innerHTML = shown.slice(4).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
 }
 function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
-$('t-more').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
+$('t-more').onclick = e => { e.stopPropagation(); if (!$('secPop').hidden) { closeSecPop(); return; } const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
 document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
-$('moreMenu').addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
+$('moreMenu').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  closeMore();
+  if (secsOf(a.dataset.tab).length > 1) { e.preventDefault(); e.stopPropagation(); openSecPop(a.dataset.tab); } // Officers: choose the section, as from the tab bar
+});
 $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (b) location.hash = '#' + b.dataset.to; });
 // Phones: Schedules and Officers open a menu of their sections above the tab bar.
 // line icons in the tab bar's style; praying hands from Phosphor Icons (MIT, vendor/licenses)
 const SECICON = {
+  Announcement: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l8 4V6l-8 4zM18.5 9a4 4 0 0 1 0 6"/></svg>',
   'Worship Speaker': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>',
   'Sunday Summary': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   'Worship Team': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
@@ -350,12 +356,12 @@ const SECICON = {
 };
 const phone = () => matchMedia('(max-width:760px)').matches;
 const secsOf = tab => { const t = TABS.find(x => x[0] === tab); return t ? t[1].filter(s => s[0] && firstOk(s[1])) : []; };
-function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; document.body.classList.remove('secunder'); $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
+function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; document.body.classList.remove('secunder'); $('t-more').setAttribute('aria-expanded', 'false'); $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
 function openSecPop(tab, under) {
-  const a = $('t-' + tab), secs = secsOf(tab), cur = tabOf(document.body.dataset.view || '') === tab ? secOf(document.body.dataset.view) : null;
+  const t0 = $('t-' + tab), a = t0.classList.contains('inmore') && phone() ? $('t-more') : t0, secs = secsOf(tab), cur = tabOf(document.body.dataset.view || '') === tab ? secOf(document.body.dataset.view) : null;
   $('secPop').innerHTML = secs.map(s => { const ic = SECICON[s[0]] || '';
     return `<a href="#${firstOk(s[1])}" role="menuitem"${s === cur ? ' class="on" aria-current="true"' : ''}><span class="spic" aria-hidden="true">${ic}</span><span class="spt"><b>${esc(s[0])}</b></span>${s === cur ? '<span class="spck" aria-hidden="true">✓</span>' : ''}</a>`; }).join('');
-  $('secPop').setAttribute('aria-label', a.textContent.trim());
+  $('secPop').setAttribute('aria-label', t0.textContent.trim());
   $('secPop').hidden = false; $('secShade').hidden = false; a.setAttribute('aria-expanded', 'true');
   $('secPop').classList.toggle('under', !!under); document.body.classList.toggle('secunder', !!under);
   if (under) { $('secPop').style.top = ($('secTitle').getBoundingClientRect().bottom + 6) + 'px'; $('secPop').style.left = '14px'; ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true }); return; }
@@ -366,15 +372,17 @@ function openSecPop(tab, under) {
   $('secPop').style.left = left + 'px'; $('secPop').style.setProperty('--px', (cx - left) + 'px');
   ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true });
 }
-['schedules', 'officers'].forEach(tab => $('t-' + tab).addEventListener('click', e => {
+['schedules', 'ministries', 'officers'].forEach(tab => $('t-' + tab).addEventListener('click', e => {
   if (!phone() || secsOf(tab).length < 2) return;
   e.preventDefault(); e.stopPropagation();
   if (!$('secPop').hidden && $('t-' + tab).hasAttribute('aria-expanded')) closeSecPop(); else { closeSecPop(); openSecPop(tab); }
 }));
-$('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t, t === 'schedules'); });
+$('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t, TOPTABS.includes(t)); });
 // Phones, Schedules pages: one line on top holds the section name, the page's main button and a ⋯ menu.
 // These stand in for the page's own buttons (hidden by the theme on phones), so what a person may use stays decided in one place.
+const TOPTABS = ['schedules', 'ministries'];
 const TOPACT = {
+  announce: [['anAdd'], []],
   sunday: [['wsum'], ['shareSun', 'auto', 'clear', 'dopen']],
   month: [['msum'], ['segWho', 'segDays', 'rebuildMonth', 'buildYear', 's-pdf', 's-xlsx', 's-gsheet', 's-copy']],
   team: [['addPeople'], []],
@@ -383,7 +391,7 @@ const TOPACT = {
 };
 ['s', 't', 'u'].forEach(k => { TOPACT[k + 'month'] = [[k + 'mPv', k + 'mShare'], [k + 'mAuto', k + 'mShare']]; if (k !== 's') TOPACT[k + 'year'] = [[k + 'yShare'], [k + 'yAuto']]; });
 const TOPNAME = { addPeople: '+ Add', segDays: 'Show Sundays' };
-const topOf = h => tabOf(h) === 'schedules' ? TOPACT[PAGE[h] || h] : null;
+const topOf = h => TOPTABS.includes(tabOf(h)) ? TOPACT[PAGE[h] || h] : null;
 // allowed for this person: neither it nor anything around it on the page is switched off
 const topOn = id => { let e = $(id); if (!e) return false; for (; e && e.tagName !== 'SECTION'; e = e.parentElement) if (e.hidden || e.classList.contains('nope')) return false; return true; };
 function topBar() {
@@ -470,7 +478,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.50';
+const APP_VERSION = '3.51';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
@@ -522,7 +530,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    home-screen icon where the phone shows one (iPhone Home Screen app, installed app on a computer). */
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#meNote'); if (!b) return;
-  (document.querySelector('#meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  (document.querySelector('#meAnn .card, #meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 window.BHBC_NOTE = (function () {
   const n = {};
