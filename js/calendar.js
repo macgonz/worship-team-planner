@@ -104,6 +104,7 @@
     const v = b.dataset.src; if (hidden.has(v)) hidden.delete(v); else hidden.add(v);
     store(FKEY, [...hidden]); render();
   });
+  let early = false; // the days before today are open in the list
   function render() {
     $('clAdd').hidden = $('setCal').hidden = !cal.can;
     $('clMon').textContent = fmt(mon, { month: 'long', year: 'numeric' });
@@ -121,8 +122,10 @@
     }
     $('clGrid').innerHTML = h;
     // list
-    const ks = Object.keys(map).sort((x, y) => dOf(x) - dOf(y));
-    $('clList').innerHTML = !ks.length ? `<div class="card pad"><p class="sub">Nothing on the calendar for ${esc(fmt(mon, { month: 'long' }))}${hidden.size ? ' (some calendars are hidden above)' : ''}.</p></div>` :
+    // this month starts at today; the days before it wait behind one button
+    const all = Object.keys(map).sort((x, y) => dOf(x) - dOf(y)), old = all.filter(k => dOf(k) < today0());
+    const fold = !early && old.length && b >= today0(), ks = fold ? all.slice(old.length) : all;
+    $('clList').innerHTML = (fold ? `<button type="button" class="linkb clearly" id="clEarly">Show earlier this month</button>` : '') + (!ks.length ? `<div class="card pad"><p class="sub">${fold ? 'Nothing more on the calendar this month' : 'Nothing on the calendar for ' + esc(fmt(mon, { month: 'long' }))}${hidden.size ? ' (some calendars are hidden above)' : ''}.</p></div>` :
       ks.map(k => {
         const d = dOf(k);
         return `<h3 class="sech clh${k === t ? ' today' : ''}${d < today0() ? ' past' : ''}" id="cl-${k}">${esc(fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }))}${k === t ? ' · Today' : ''}</h3><div class="card clrows">` +
@@ -131,12 +134,12 @@
             `<span class="clwhen">${esc(whenOf(o))}</span><span class="clwhat"><b>${esc(o.t)}</b>` +
             `<small>${esc([o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).join(' · '))}</small>` +
             (o.mine && o.mine.length ? `<span class="meroles">${o.mine.map(r => `<span class="merole">You: ${esc(r)}</span>`).join('')}</span>` : '') + '</span></button>' + (join ? join + '</div>' : ''); }).join('') + '</div>';
-      }).join('');
+      }).join(''));
     render.map = map;
   }
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const move = n => {
-    mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; render();
+    mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; early = false; render();
     const g = $('clGrid'); g.style.transform = '';
     if (!calm() && g.animate) g.animate([{ transform: `translateX(${n * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
   };
@@ -162,13 +165,13 @@
   $('clGrid').addEventListener('click', e => {
     if ($('clGrid').dataset.swiped) return;
     const b = e.target.closest('[data-k]'); if (!b) return;
-    sel = b.dataset.k; render();
+    sel = b.dataset.k; if (dOf(sel) < today0()) early = true; render();
     const h = $('cl-' + sel);
     if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' });
     else if (cal.can) openEdit(null, sel);
     else toast('Nothing on ' + fmt(dOf(sel), { weekday: 'long', month: 'short', day: 'numeric' }) + '.');
   });
-  $('clList').addEventListener('click', e => { const b = e.target.closest('.clrow'); if (b) openView(render.map[b.dataset.k][+b.dataset.i]); });
+  $('clList').addEventListener('click', e => { if (e.target.closest('#clEarly')) { early = true; render(); return; } const b = e.target.closest('.clrow'); if (b) openView(render.map[b.dataset.k][+b.dataset.i]); });
 
   /* ---------- one event ---------- */
   let V = null;

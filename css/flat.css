@@ -14,14 +14,14 @@ button.ghostwarn,button.ghostwarn:hover{color:var(--warn)!important}
 .seg,.secbar .seg.subnav,.seg3{display:flex;gap:22px;justify-content:flex-start;width:auto;max-width:none;padding:0!important;border:0;border-radius:0!important;background:none!important;box-shadow:none!important;overflow-x:auto;scrollbar-width:none}
 .seg::-webkit-scrollbar,.seg3::-webkit-scrollbar{display:none}
 .seg[hidden],.seg3[hidden],.seg button[hidden],.seg3 button[hidden]{display:none!important}
-.seg button,.seg3 button,.seg3.c4 button,body:is([data-tab=schedules],[data-tab=ministries]) .subnav button,body:is([data-tab=schedules],[data-tab=ministries]) .view>.seg button,.secs button,.anchips button,.chip:not(.clchip),label.chip{flex:none;width:auto;min-height:44px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-size:14.5px!important;font-weight:600;white-space:nowrap}
-.seg button[aria-pressed=true],.seg3 button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries]) .subnav button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries]) .view>.seg button[aria-pressed=true],.secs button[aria-pressed=true],.anchips button[aria-pressed=true],.chip:not(.clchip)[aria-pressed=true],label.chip:has(input:checked){color:var(--ink)!important;background:linear-gradient(var(--acc),var(--acc)) 0 calc(100% - 6px)/100% 3px no-repeat!important}
+.seg button,.seg3 button,.seg3.c4 button,body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .subnav button,body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.seg button,.secs button,.anchips button,.chip:not(.clchip),label.chip{flex:none;width:auto;min-height:44px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-size:14.5px!important;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true],.seg3 button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .subnav button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.seg button[aria-pressed=true],.secs button[aria-pressed=true],.anchips button[aria-pressed=true],.chip:not(.clchip)[aria-pressed=true],label.chip:has(input:checked){color:var(--ink)!important;background:linear-gradient(var(--acc),var(--acc)) 0 calc(100% - 6px)/100% 3px no-repeat!important}
 .anchips,.chips{gap:4px 20px!important}
 
 /* arrows, gear, close, more: the sign alone */
-.arr,.arr2,.gear,.hbtn,.gear:hover,.hbtn:hover,#topMore summary,body:is([data-tab=schedules],[data-tab=ministries]) #topMore summary,.xsg{background:none;border:0;border-radius:8px;box-shadow:none;color:var(--ink)}
+.arr,.arr2,.gear,.hbtn,.gear:hover,.hbtn:hover,#topMore summary,body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) #topMore summary,.xsg{background:none;border:0;border-radius:8px;box-shadow:none;color:var(--ink)}
 .sectitle:not([hidden]){background:none!important;box-shadow:none!important;border-radius:0!important}
-body:is([data-tab=schedules],[data-tab=ministries]) .topgo,.topgo{background:none!important;box-shadow:none;color:var(--peachink)!important;padding:0 6px!important}
+body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .topgo,.topgo{background:none!important;box-shadow:none;color:var(--peachink)!important;padding:0 6px!important}
 
 /* people: face and name, no capsule */
 button.nm,.lrow .nm,.tln .nm,.nm{background:none;border:0;border-radius:8px;box-shadow:none;padding:0 2px;font-size:14.5px;min-height:44px}
@@ -160,3 +160,24 @@ body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-ar
 /* the page itself is blurred (a blur behind the window leaves a sharp strip under the tabs in Chrome) */
 body:has(#ntModal:not([hidden])){overflow:hidden}body:has(#ntModal:not([hidden])) .toast{visibility:hidden}
 body:has(#ntModal:not([hidden])) :is(main,nav.tabs,header.app .wrap>:not(nav)){filter:blur(9px) saturate(1.3)}
+
+/* one main button per page: the same solid block as in pop-ups; everything else stays words */
+@media(max-width:760px){:root:root body .secbar button.topgo:not([hidden]){background:var(--acc)!important;color:#171B26!important;border-radius:6px;padding:0 16px!important;min-height:44px;text-decoration:none}}
+:root:root body .view button:is(#clAdd,#fnAddEx,#svAdd,#mnAdd,#adAdd,#grAdd,#anAdd,#pcAdd,#tlAdd,#addPeople){background:var(--acc)!important;color:#171B26!important;border-radius:6px!important;padding:0 18px!important;min-height:44px;text-decoration:none}
+/* orange words are for things you can tap */
+:root{--peachink:light-dark(#AD4C00,#ffb066);--mute:light-dark(#5C6371,#a7b3c7)}
+header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
+.dbox b{color:var(--ink)}
+/* easier to read and to tap */
+.lrow .nm,.tln .nm{min-height:44px}.lrow,.tln{padding-top:3px;padding-bottom:3px}
+.clearly{display:block;margin:0 auto 6px}
+@media(max-width:760px){
+ nav.tabs a,nav.tabs .tmore,nav.tabs a span,nav.tabs .tmore span{font-size:12.5px!important}
+ /* the title bar names the page, so the page does not say it again */
+ body:is([data-view=calendar],[data-view=admin],[data-view=groups]) .view>.vhead>div:first-child,#p-finance>.vhead>div:first-child,#p-survey>.vhead,#p-finance>.fnacts,#mnAdd,#adAdd,#grAdd{display:none!important}
+ #p-calendar>.vhead,#p-finance>.vhead{margin-bottom:6px}
+ #p-calendar .mnav,#p-finance .mnav{position:relative;justify-content:space-between}#p-calendar .mnav b,#p-finance .mnav b{flex:1;text-align:center}
+ #p-calendar #clToday{order:9}
+ #p-admin>.vhead,#p-groups>.vhead{display:none}
+}
+:root:root body .view button:is(#adAdd,#grAdd){margin:4px 0 12px}

@@ -104,7 +104,6 @@
     $('fnDel').hidden = !!E.isNew;
     openModal('fnModal', E.isNew ? 'fnAmt' : 'fnDesc');
   }
-  $('fnAddIn').onclick = () => openEntry(null, 'income');
   $('fnAddEx').onclick = () => openEntry(null, 'expense');
   $('fnTIn').onclick = () => setType('income'); $('fnTEx').onclick = () => setType('expense');
   $('fnList').addEventListener('click', e => { const b = e.target.closest('.fnrow'); if (!b) return; const r = fin.rows.find(x => x.id === b.dataset.id); if (r) openEntry(r); });

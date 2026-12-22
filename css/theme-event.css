@@ -134,19 +134,19 @@ input[type=search],#adSearch{border-radius:999px}
 .topgo,#topMore{display:none}
 /* phones, Schedules pages: one top line (section name, main button, more), then the tabs, the date and the list */
 @media(max-width:760px){
- body:is([data-tab=schedules],[data-tab=ministries]) header.app .top{display:none}
- body:is([data-tab=schedules],[data-tab=ministries]) header.app{padding-top:0!important;padding-bottom:0!important;min-height:0}
- body:is([data-tab=schedules],[data-tab=ministries]) main.band,body:is([data-tab=schedules],[data-tab=ministries]) main>.wrap{padding-top:0}
- body:is([data-tab=schedules],[data-tab=ministries]):not(.viewas) main.band{padding-top:env(safe-area-inset-top)}
- body:is([data-tab=schedules],[data-tab=ministries]) .secbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 16px 6px!important;margin-bottom:6px}
- body:is([data-tab=schedules],[data-tab=ministries]) .secbar .subnav{grid-column:1/-1;border-radius:999px;padding:3px}
- body:is([data-tab=schedules],[data-tab=ministries]) .subnav button,body:is([data-tab=schedules],[data-tab=ministries]) .view>.seg button{min-height:44px!important;border-radius:999px!important;font-size:15px!important}
- body:is([data-tab=schedules],[data-tab=ministries]) .seg button[aria-pressed=true]{box-shadow:none}
- body:is([data-tab=schedules],[data-tab=ministries]) .sectitle:not([hidden]){justify-content:flex-start;background:none!important;box-shadow:none;margin:0;min-height:44px;font-size:clamp(16px,4.9vw,21px)!important;letter-spacing:-.02em}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) header.app .top{display:none}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) header.app{padding-top:0!important;padding-bottom:0!important;min-height:0}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) main.band,body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) main>.wrap{padding-top:0}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]):not(.viewas) main.band{padding-top:env(safe-area-inset-top)}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .secbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 16px 6px!important;margin-bottom:6px}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .secbar .subnav{grid-column:1/-1;border-radius:999px;padding:3px}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .subnav button,body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.seg button{min-height:44px!important;border-radius:999px!important;font-size:15px!important}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .seg button[aria-pressed=true]{box-shadow:none}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .sectitle:not([hidden]){justify-content:flex-start;background:none!important;box-shadow:none;margin:0;min-height:44px;font-size:clamp(16px,4.9vw,21px)!important;letter-spacing:-.02em}
  .sectitle b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- body:is([data-tab=schedules],[data-tab=ministries]) .sectitle:not(.one)::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 10px;border-right:2.2px solid;border-bottom:2.2px solid;transform:rotate(45deg)}
- body:is([data-tab=schedules],[data-tab=ministries]) .topgo:not([hidden]){display:block;min-height:44px;padding:0 clamp(12px,4.2vw,18px);font-size:15px}
- body:is([data-tab=schedules],[data-tab=ministries]) #topMore:not([hidden]){display:block}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .sectitle:not(.one)::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 10px;border-right:2.2px solid;border-bottom:2.2px solid;transform:rotate(45deg)}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .topgo:not([hidden]){display:block;min-height:44px;padding:0 clamp(12px,4.2vw,18px);font-size:15px}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) #topMore:not([hidden]){display:block}
  #topMore summary{width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(23,27,38,.08)}
  #topMore .list{min-width:230px;border:0;border-radius:18px;max-height:70vh;overflow:auto}
  #topMore .list button{min-height:46px;box-shadow:none;font-size:15.5px}
@@ -155,14 +155,14 @@ input[type=search],#adSearch{border-radius:999px}
  .secpop.under:not([hidden]){bottom:auto}
  .secpop.under::after{display:none}
  body.secunder .secbar{z-index:0} /* lets the shade and the menu sit above the top line */
- body:is([data-tab=schedules],[data-tab=ministries]) .topgo{background:var(--ink)!important;color:var(--bg)!important}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .topgo{background:var(--ink)!important;color:var(--bg)!important}
  /* the page's own buttons are in the top line now */
- body:is([data-tab=schedules],[data-tab=ministries]) .view>.acts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team .vhead,#p-prayer>.vhead,#lineup>.grph:first-child{display:none!important}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team .vhead,#p-prayer>.vhead,#lineup>.grph:first-child{display:none!important}
  /* date line */
- body:is([data-tab=schedules],[data-tab=ministries]) .shead{margin:0 0 10px;min-height:48px;align-items:center}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .shead{margin:0 0 10px;min-height:48px;align-items:center}
  .shead .hd{flex:1;line-height:1.35}
- body:is([data-tab=schedules],[data-tab=ministries]) .shead h2,#p-month .vhead h2{font-size:18px;line-height:1.35;letter-spacing:-.01em}
- body:is([data-tab=schedules],[data-tab=ministries]) .shead .arr{width:44px;height:44px;min-height:44px;flex:none}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .shead h2,#p-month .vhead h2{font-size:18px;line-height:1.35;letter-spacing:-.01em}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .shead .arr{width:44px;height:44px;min-height:44px;flex:none}
  .hd small,.hd .hstat,.hd .spkline:not([hidden]){display:inline!important;margin:0!important;font-size:13.5px!important}
  .hd small:empty,.hd .hstat:empty{display:none!important}
  .hd small~.hstat::before,.hd small~.spkline::before{content:" · ";color:var(--mute)}

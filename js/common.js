@@ -312,10 +312,10 @@ const TABS = [
     ['Ushers', [['umonth', 'Month'], ['uyear', 'Year'], ['uteam', 'Team']]],
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
-  ['calendar', [['', [['calendar', 'Calendar']]]]],
+  ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
   ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Pastor’s Corner', [['pastor', 'Pastor’s Corner']]], ['Tools', [['tools', 'Tools']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
-  ['admin', [['', [['admin', 'People'], ['groups', 'Groups']]]]]];
+  ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
 // the Team pages of Worship Speaker, Worship Team, Teaching and Ushers share one page on screen
 const PAGE = { tteam: 'team', uteam: 'team', steam: 'team' };
@@ -383,11 +383,16 @@ function openSecPop(tab, under) {
 $('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = tabOf(document.body.dataset.view); if (secsOf(t).length > 1) openSecPop(t, TOPTABS.includes(t)); });
 // Phones, Schedules pages: one line on top holds the section name, the page's main button and a ⋯ menu.
 // These stand in for the page's own buttons (hidden by the theme on phones), so what a person may use stays decided in one place.
-const TOPTABS = ['schedules', 'ministries'];
+const TOPTABS = ['schedules', 'ministries', 'calendar', 'officers', 'admin'];
 const TOPACT = {
   announce: [['anAdd'], []],
   pastor: [['pcAdd'], []],
   tools: [['tlAdd'], []],
+  finance: [['fnAddEx'], ['fnOpen', 'fnCats', 'fnReport']],
+  survey: [['svAdd'], []],
+  meetings: [['mnAdd'], []],
+  admin: [['adAdd'], []],
+  groups: [['grAdd'], []],
   sunday: [['wsum'], ['shareSun', 'auto', 'clear', 'dopen']],
   month: [['msum'], ['segWho', 'segDays', 'rebuildMonth', 'buildYear', 's-pdf', 's-xlsx', 's-gsheet', 's-copy']],
   team: [['addPeople'], []],
@@ -395,7 +400,7 @@ const TOPACT = {
   prayer: [['pmShare'], ['pmAuto', 'pmN']]
 };
 ['s', 't', 'u'].forEach(k => { TOPACT[k + 'month'] = [[k + 'mPv', k + 'mShare'], [k + 'mAuto', k + 'mShare']]; if (k !== 's') TOPACT[k + 'year'] = [[k + 'yShare'], [k + 'yAuto']]; });
-const TOPNAME = { addPeople: '+ Add', segDays: 'Show Sundays' };
+const TOPNAME = { addPeople: '+ Add', mnAdd: '+ Upload', segDays: 'Show Sundays' };
 const topOf = h => TOPTABS.includes(tabOf(h)) ? TOPACT[PAGE[h] || h] : null;
 // allowed for this person: neither it nor anything around it on the page is switched off
 const topOn = id => { let e = $(id); if (!e) return false; for (; e && e.tagName !== 'SECTION'; e = e.parentElement) if (e.hidden || e.classList.contains('nope')) return false; return true; };
