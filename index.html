@@ -89,6 +89,7 @@
   <div id="meNext"></div>
   <div id="mePush"></div>
   <div id="meAnn"></div>
+  <div id="mePc"></div>
   <div id="meMin"></div>
   <div id="meSurvey"></div>
   <div class="mehdr"><h3 class="sech mehd" id="msHead">Coming up</h3>
@@ -345,6 +346,19 @@
 <section id="p-announce" class="view" hidden>
   <div class="anbar"><div class="anchips" id="anFil" role="group" aria-label="Show"></div><button class="pri" id="anAdd" type="button" hidden>+ Create</button></div>
   <div id="anList"><div class="card pad"><p class="sub">Loading…</p></div></div>
+</section>
+<section id="p-pastor" class="view" hidden>
+  <div id="pcHome">
+    <div class="anbar"><div class="anchips" id="pcFil" role="group" aria-label="Show"></div><button class="pri" id="pcAdd" type="button" hidden>+ Write</button></div>
+    <div id="pcList"><div class="card pad"><p class="sub">Loading…</p></div></div>
+  </div>
+  <div id="pcRead" hidden>
+    <button class="tlback" id="pcBack" type="button">All posts</button>
+    <div id="pcBody"></div>
+    <div id="pcCm"></div>
+    <div class="pccbox" id="pcCBox" hidden><textarea id="pcCText" rows="1" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"></textarea><button class="dark" id="pcCSend" type="button" disabled>Send</button></div>
+    <p class="fieldmsg" id="pcCErr" role="alert"></p>
+  </div>
 </section>
 <section id="p-tools" class="view" hidden>
   <div id="tlPick">
@@ -895,6 +909,30 @@
     <div class="sfoot"><button id="anCancel" type="button">Cancel</button><button id="anDraft" type="button">Save draft</button><button class="dark" id="anSave" type="button">Post now</button></div>
   </div>
 </div>
+<div class="modal bs" id="pcModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pcTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="pcTitle">New post</h2>
+    <div id="pcIn">
+      <div class="seg" id="pcKind" role="group" aria-label="Kind"><button type="button" id="pcBlog" aria-pressed="true">Blog</button><button type="button" id="pcVlog" aria-pressed="false">Vlog</button></div>
+      <label for="pcName">Title</label>
+      <input id="pcName" maxlength="120" autocomplete="off">
+      <div id="pcLinkBox" hidden><label for="pcLink">YouTube link</label>
+        <input id="pcLink" type="url" inputmode="url" maxlength="300" autocomplete="off" placeholder="https://youtu.be/…">
+        <p class="hint" id="pcLinkTip" aria-live="polite"></p>
+        <div class="svvf" id="pcSeen" hidden><img alt="The video’s picture"></div></div>
+      <label for="pcText" id="pcTextL">Text</label>
+      <textarea id="pcText" rows="9" maxlength="20000"></textarea>
+      <div class="pcbar"><button type="button" id="pcH">Heading</button><button type="button" id="pcV">Bible verse</button></div>
+      <p class="hint">Lines with # become headings. Lines with &gt; become Bible verses.</p>
+      <div id="pcPicBox"><div id="pcFiles"></div>
+        <div class="anup"><label class="mnup" id="pcUp"><input type="file" id="pcPick" accept="image/*" multiple hidden><span id="pcUpT">Add photos</span></label></div>
+        <p class="hint" id="pcUpN" aria-live="polite"></p></div>
+    </div>
+    <p class="fieldmsg" id="pcErr" role="alert"></p>
+    <div class="sfoot"><button id="pcCancel" type="button">Cancel</button><button id="pcDraft" type="button">Save draft</button><button class="dark" id="pcSave" type="button">Post now</button></div>
+  </div>
+</div>
 <div class="modal tlpv" id="tlView" hidden>
   <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tlPvT">
     <header><button id="tlPvX" type="button">Close</button><h2 id="tlPvT">Preview</h2><button id="tlPvZ" type="button" aria-pressed="false">Zoom in</button></header>
@@ -968,6 +1006,7 @@
 <script src="js/admin.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/announce.js"></script>
+<script src="js/pastor.js"></script>
 <script src="js/tools.js"></script>
 </body>
 </html>
