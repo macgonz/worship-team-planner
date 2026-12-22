@@ -144,7 +144,6 @@
       <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
       ${pics.length > 1 ? PHOTOS.grid(pics.slice(1)).replace(/data-ph="(\d+)" aria-label="[^"]*"/g, (m, i) => `data-ph="${+i + 1}" aria-label="Open photo ${+i + 2} of ${pics.length}"`) : ''}
-      ${p.kind === 'vlog' && p.yt ? `<p class="pcyt"><a href="https://www.youtube.com/watch?v=${esc(p.yt)}" target="_blank" rel="noopener">Open in YouTube</a></p>` : ''}
       ${p.edit || p.nl !== undefined ? `<div class="anft">${LIKES.btn(p)}<span class="grow"></span>${p.edit ? `<button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button>` : ''}</div>` : ''}</div></article>`;
     drawComments();
   }

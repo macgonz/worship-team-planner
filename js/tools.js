@@ -27,11 +27,11 @@
   const keepSongs = () => { all[type] = songs; store(LKEY, { me: me(), songs: all }); };
   const byId = id => (songs || []).find(s => s.id === id);
 
-  async function get(fresh) {
+  async function get() {
     const t = type, by = me(); asked[t] = true;
     const end = (st, err) => { if (by !== who) return err; states[t] = st; if (st) asked[t] = false; if (t === type) { state = st; draw(); } return err; };
     try {
-      const j = await BHBC.call('songs', fresh ? { type: t, fresh: 1 } : { type: t });
+      const j = await BHBC.call('songs', { type: t });
       if (!j.ok) return end(/unknown action/i.test(j.error || '') ? 'old' : 'fail', j.error);
       if (t === 'l' && j.type !== 'l') return end('old', 'Lyrics are not switched on yet.'); // a script from before v3.57 answers with the chords
       if (by !== who) return '';
@@ -46,7 +46,7 @@
   function draw() {
     const usable = !!songs && state !== 'old', L = type === 'l';
     $('tlTypeL').setAttribute('aria-pressed', String(L)); $('tlTypeC').setAttribute('aria-pressed', String(!L));
-    $('tlAdd').hidden = $('tlFresh').hidden = !usable; $('tlSearch').disabled = !usable;
+    $('tlAdd').hidden = !usable; $('tlSearch').disabled = !usable;
     $('tlSearch').placeholder = usable ? 'Search ' + plural(songs.length, 'song') : 'Search songs';
     const have = KEYS.filter(k => usable && songs.some(s => s.k === k)).concat(usable ? [...new Set(songs.map(s => s.k))].filter(k => k && !KEYS.includes(k)).sort() : []);
     if (fil && !have.includes(fil)) fil = '';
@@ -77,7 +77,6 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.again) { state = ''; draw(); get(); } else if (b.dataset.key) openSong(byId(b.dataset.key));
   });
-  $('tlFresh').onclick = e => busy(e.currentTarget, 'Looking…', async () => { const err = await get(true); toast(err || plural(songs.length, 'song') + ' in the folder.'); });
   $('tlClear').onclick = () => { picks = []; keepPicks(); draw(); };
 
   /* ---------- order and make ---------- */
