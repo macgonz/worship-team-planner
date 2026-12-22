@@ -129,9 +129,9 @@
       const m = myPm[k], note = (m && m.note) || pmNote[k] || '';
       items.push({ kind: 'pm', k, s: '19:00', title: 'Prayer meeting', sub: [note, m && m.focus && !/^none$/i.test(m.focus) ? 'Prayer focus: ' + m.focus : ''].filter(Boolean).join('. '), you: m ? m.parts.join(', ') : '', pmNote: note });
     });
-    if (window.BHBC_CAL) BHBC_CAL.between(t, addDays(end, -1)).filter(o => o.kind === 'church' || o.kind === 'feed').forEach(o => {
+    if (window.BHBC_CAL) BHBC_CAL.between(t, addDays(end, -1)).filter(o => o.kind !== 'sun' && o.kind !== 'pm').forEach(o => {
       if (dOf(o.k0) < t) return; // started before today: it is on the calendar
-      items.push({ kind: o.kind, k: o.k0, s: o.s || '', title: o.t, sub: [o.s ? t12(o.s) : o.k0 !== o.k1 ? 'Until ' + fmt(dOf(o.k1), { month: 'short', day: 'numeric' }) : 'All day', o.p].filter(Boolean).join(', '), color: o.color, ev: o });
+      items.push({ kind: o.kind, k: o.k0, s: o.s || '', title: o.t, sub: [o.s ? t12(o.s) : o.k0 !== o.k1 ? 'Until ' + fmt(dOf(o.k1), { month: 'short', day: 'numeric' }) : o.kind === 'bday' || o.kind === 'anniv' ? '' : 'All day', o.p].filter(Boolean).join(', '), color: o.color, ev: o });
     });
     items.sort((a, b) => dOf(a.k) - dOf(b.k) || (a.s || '00:00').localeCompare(b.s || '00:00'));
     rows = items;
