@@ -3,6 +3,7 @@
 'use strict';
 (function () {
   const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, UPS = 3, MAX_MB = 10, NEW_DAYS = 30;
+  const { when, low, text } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
   const isPic = f => /^image\//.test(f.mime || '');
@@ -26,17 +27,6 @@
     d = x.ann || (x.me ? Object.assign({ old: true }, EMPTY) : d);
     d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
   });
-
-  const when = ms => {
-    const t = new Date(ms), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), diff = Math.round((day(n) - day(t)) / 864e5);
-    const hm = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return (diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff === -1 ? 'Tomorrow' : fmt(t, Object.assign({ month: 'short', day: 'numeric' }, t.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }))) + ', ' + hm;
-  };
-  const low = s => s.replace(/^(Today|Yesterday|Tomorrow)/, w => w.toLowerCase());
-  // the message as typed, with web links that open
-  const text = s => String(s).split(/(https?:\/\/[^\s<>"]+)/).map((p, i) => {
-    if (!(i % 2)) return esc(p);
-    const u = p.replace(/[.,;:!?)]+$/, ''); return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>${esc(p.slice(u.length))}`; }).join('');
 
   /* ---------- Me tab ---------- */
   const fresh = () => { const cut = Date.now() - NEW_DAYS * 864e5; return d.list.filter(a => a.st === 'live' && a.forMe && !a.own && a.at > cut && !seen.has(a.id)); };
@@ -89,18 +79,20 @@
     const pics = a.files.filter(isPic), files = a.files.filter(f => !isPic(f)), isOpen = open.has(a.id), long = a.msg.length > 190 || a.msg.split('\n').length > 4;
     const isNew = dots.has(a.id) || (a.forMe && fresh().includes(a));
     const time = a.st === 'draft' ? 'Draft' : a.st === 'later' ? 'Goes out ' + low(when(a.at)) : when(a.at);
-    return `<article class="card ancard" data-id="${esc(a.id)}"><div class="anwho">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
+    return `<article class="card ancard" data-id="${esc(a.id)}">${pics.length ? `<button type="button" class="pcpic" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}">${PHOTOS.whole(pics[0].fid)}</button>` : ''}<div class="pcin">
       <h3>${esc(a.title)}</h3>${a.msg ? `<p class="anmsg${long && !isOpen ? ' clip' : ''}">${text(a.msg)}</p>` : ''}
       ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
-      ${PHOTOS.grid(pics)}
+      ${PHOTOS.grid(pics.slice(1), 1)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
       ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
-      <div class="anft">${LIKES.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
+      <div class="pcby">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
+      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></div></article>`;
   }
   $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
-  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
+  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; if (f.classList.contains('pcpic')) { f.remove(); return; } f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
+  PHOTOS.learn($('anList'));
   $('anList').addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b || b.dataset.like) return;
+    const b = e.target.closest('button'); if (!b || b.dataset.like || b.dataset.cm) return;
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
     if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
     if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }
@@ -109,7 +101,7 @@
     if (await send({ t: 'ann', del: a.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== a); keep(); render(); toast('Announcement deleted.'); refresh(); }
   });
 
-  LIKES.wire($('anList'), id => d.list.find(x => x.id === id), keep);
+  [LIKES, COMMENTS].forEach(x => x.wire($('anList'), id => d.list.find(a => a.id === id), keep));
   window.ANNS = { get tab() { return !!d.tab; } };
 
   // one change to the spreadsheet; true when it was saved
@@ -242,6 +234,7 @@
     // show it at once; the spreadsheet's copy follows
     const was = d.list.find(a => a.id === form.id), name = Object.fromEntries((d.groups || []).map(g => [g.id, g.name]));
     const a = { id: form.id, at: form.live ? was.at : at || Date.now(), st: draft ? 'draft' : at ? 'later' : 'live', title, msg: op.put.msg, by: was ? was.by : me(), files: op.put.files, forMe: !!(was && was.forMe), own: was ? was.own : true, tags: op.put.to.map(g => name[g]), edit: true, to: op.put.to };
+    if (a.st === 'live') ['nl', 'nc'].forEach(k => { if (d.list.some(x => x[k] !== undefined)) a[k] = was && was[k] || 0; }); a.liked = !!(was && was.liked);
     if (form.live && !a.own) fil = 'all';
     d.list = [a].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep(); render();
     toast(draft ? 'Draft saved.' : form.live ? 'Announcement saved.' : at ? 'Scheduled for ' + low(when(at)) + '.' : 'Announcement posted.'); refresh();
@@ -287,6 +280,6 @@
     d.groups = d.groups.filter(x => x !== g); keep(); closeModal('grModal'); drawGroups(); toast('Group removed.'); refresh();
   };
 
-  window.BHBC_POST = { when, low, text, smaller, uploadAll }; // for Pastor's Corner
+  Object.assign(BHBC_POST, { smaller, uploadAll }); // for Pastor's Corner
   render(); drawGroups();
 })();

@@ -79,25 +79,18 @@
     if (!playing) return; const n = [...$('pcList').children].find(x => x.dataset.id === playing); playing = '';
     if (n) n.firstElementChild.innerHTML = n.md;
   }
-  // a photo keeps its own shape; the shape is remembered, so the list does not jump while it loads
-  const SKEY = 'bhbc-pc-shape', shape = load(SKEY) || {};
-  const shapeOf = fid => shape[fid] ? ` style="aspect-ratio:${+shape[fid]}"` : ' class="wait"';
   const meta = p => (p.draft ? 'Draft' : when(p.at).replace(/, [^,]*$/, '')) + (p.kind === 'blog' && !p.draft ? ', ' + p.mins + ' min read' : '');
   const href = p => '#pastor?p=' + encodeURIComponent(p.id);
   const media = p => p.kind === 'vlog' ? (p.yt ? `<div class="pcpic pcv${p.tall ? ' tall' : ''}"><button type="button" data-play="${esc(p.id)}" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="" loading="lazy">${PLAY}</button></div>` : '')
-    : p.pic ? `<a class="pcpic" href="${href(p)}" tabindex="-1" aria-hidden="true"><img src="${drive(p.pic, 1200)}" alt="" loading="lazy" data-fid="${esc(p.pic)}"${shapeOf(p.pic)}></a>` : '';
+    : p.pic ? `<a class="pcpic" href="${href(p)}" tabindex="-1" aria-hidden="true">${PHOTOS.whole(p.pic)}</a>` : '';
   function words(p) {
     return `<a class="pcgo" href="${href(p)}"><span class="pcin"><b class="pct">${esc(p.title)}</b>${p.ex ? `<span class="pcex">${esc(p.ex)}</span>` : ''}
       <span class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${isNew(p) ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</span></span></a>`;
   }
-  const foot = p => LIKES.btn(p) + (p.nc ? `<a class="pcnc" href="${href(p)}">${plural(p.nc, 'comment')}</a>` : '');
+  const foot = p => LIKES.btn(p) + COMMENTS.btn(p);
   $('pcFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
   $('pcList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = e.target.parentElement; if (s.querySelector('.pcplay')) e.target.remove(); else s.remove(); } }, true);
-  $('pcList').addEventListener('load', e => {
-    const i = e.target, f = i.dataset && i.dataset.fid; if (!f || !i.naturalWidth) return;
-    const r = +(i.naturalWidth / i.naturalHeight).toFixed(3); i.className = ''; i.style.aspectRatio = r;
-    if (shape[f] !== r) { shape[f] = r; const k = Object.keys(shape); if (k.length > 200) delete shape[k[0]]; store(SKEY, shape); }
-  }, true);
+  PHOTOS.learn($('pcList'));
   // a video plays right there in the list, one at a time
   $('pcList').addEventListener('click', e => {
     const b = e.target.closest('[data-play]'); if (!b) return; const p = d.list.find(x => x.id === b.dataset.play); if (!p) return;
@@ -143,14 +136,14 @@
     $('pcBody').innerHTML = `<article class="card pcpost">${p.kind === 'vlog' ? (p.yt ? `<div class="svvf pcvid${p.tall ? ' tall' : ''}"><button type="button" id="pcPlay" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="">${PLAY}</button></div>` : '') : p.pic ? `<button type="button" class="pccover" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}"><img src="${drive(p.pic, 1200)}" alt=""></button>` : ''}
       <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
-      ${pics.length > 1 ? PHOTOS.grid(pics.slice(1)).replace(/data-ph="(\d+)" aria-label="[^"]*"/g, (m, i) => `data-ph="${+i + 1}" aria-label="Open photo ${+i + 2} of ${pics.length}"`) : ''}
-      ${p.edit || p.nl !== undefined ? `<div class="anft">${LIKES.btn(p)}<span class="grow"></span>${p.edit ? `<button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button>` : ''}</div>` : ''}</div></article>`;
+      ${pics.length > 1 ? PHOTOS.grid(pics.slice(1), 1) : ''}
+      ${p.edit || !p.draft ? `<div class="anft">${LIKES.btn(p)}${COMMENTS.btn(p)}<span class="grow"></span>${p.edit ? `<button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button>` : ''}</div>` : ''}</div></article>`;
     drawComments();
   }
   function drawComments() {
     const p = d.list.find(x => x.id === cur); if (!p || !full || p.draft) { $('pcCm').innerHTML = ''; $('pcCBox').hidden = true; return; }
     const l = full.comments;
-    $('pcCm').innerHTML = `<h3 class="sech">${l.length ? plural(l.length, 'comment') : 'Comments'}</h3>` + (l.length ? `<div class="card pccms">${l.map(c => `<div class="pccm${c.wait ? ' wait' : ''}" data-c="${esc(c.id)}">${window.BHBC_AV ? BHBC_AV(c.by) : ''}<div><p class="pccw"><b>${esc(c.by)}</b><small>${c.wait ? 'Sending…' : esc(when(c.at))}</small></p><p class="pcct">${links(c.text)}</p></div>${c.del && !c.wait ? `<button class="linkb" type="button" data-cdel="${esc(c.id)}" aria-label="Delete the comment by ${esc(c.by)}">Delete</button>` : ''}</div>`).join('')}</div>` : '<p class="sub pcfirst">Be the first to comment.</p>');
+    $('pcCm').innerHTML = `<h3 class="sech">${l.length ? plural(l.length, 'comment') : 'Comments'}</h3>` + (l.length ? '<div class="card">' + COMMENTS.rows(l) + '</div>' : '<p class="sub pcfirst">Be the first to comment.</p>');
     $('pcCBox').hidden = false;
   }
   async function fetchPost() {
@@ -160,7 +153,7 @@
       if (!j.ok) { if (j.gone) { gone = id; store(OKEY, { me: me(), list: kept().filter(x => x.id !== id) }); d.list = d.list.filter(x => x.id !== id); full = null; keep(); render(); drawPost(); refresh(); } else if (!full) drawPost(d.old ? '' : j.error || 'Could not open the post.'); return; }
       const f = { id, text: j.text, pics: j.pics, ed: j.ed, comments: j.comments }, same = full && full.ed === f.ed && full.text === f.text;
       const wait = full ? full.comments.filter(c => c.wait && !f.comments.some(x => x.id === c.id)) : [];
-      keepFull(f); full = Object.assign({}, f, { comments: f.comments.concat(wait) }); const p = d.list.find(x => x.id === id); if (p) { p.nc = f.comments.length; p.ed = f.ed; keep(); } sig = sigOf(p);
+      keepFull(f); full = Object.assign({}, f, { comments: f.comments.concat(wait) }); const p = d.list.find(x => x.id === id); if (p) { p.nc = f.comments.length; p.ed = f.ed; COMMENTS.paint(p); keep(); } sig = sigOf(p);
       if (!p) { if (again !== id) { again = id; refresh(); } return; } // once: the list comes and draws it
       if (same) drawComments(); else drawPost(); // a video that is playing goes on
       markSeen(id);
@@ -182,6 +175,7 @@
     const b = e.target.closest('button'), p = d.list.find(x => x.id === cur); if (!b || !p) return;
     if (b.id === 'pcAgain') { drawPost(); fetchPost(); }
     else if (b.id === 'pcPlay') b.parentElement.innerHTML = player(p);
+    else if (b.dataset.cm) { $('pcCBox').scrollIntoView({ block: 'center' }); $('pcCText').focus({ preventScroll: true }); }
     else if (b.dataset.ph) PHOTOS.open(full ? full.pics : [{ fid: p.pic }], +b.dataset.ph, p.title);
     else if (b.id === 'pcEdit') openForm(p);
     else if (b.id === 'pcDel') {
@@ -194,7 +188,7 @@
   const size = () => { const t = $('pcCText'); t.style.height = 'auto'; t.style.height = Math.min(180, Math.max(48, t.scrollHeight + 3)) + 'px'; $('pcCSend').disabled = !t.value.trim(); };
   $('pcCText').oninput = () => { $('pcCErr').textContent = ''; size(); };
   const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); };
-  const count = f => { const p = d.list.find(x => x.id === f.id); if (p) { p.nc = f.comments.filter(c => !c.wait).length; if (cur === f.id) sig = sigOf(p); keep(); render(); } };
+  const count = f => { const p = d.list.find(x => x.id === f.id); if (p) { p.nc = f.comments.filter(c => !c.wait).length; if (cur === f.id) sig = sigOf(p); COMMENTS.paint(p); keep(); render(); } };
   // it shows at once; when it can't be sent, the words go back in the box
   $('pcCSend').onclick = async () => {
     const t = $('pcCText').value.trim(), f = full; if (!t || !f) return;
@@ -292,6 +286,7 @@
   $('pcDraft').onclick = e => submit(true, e.currentTarget);
 
   ['pcList', 'pcBody'].forEach(id => LIKES.wire($(id), x => d.list.find(p => p.id === x), keep));
+  COMMENTS.wire($('pcList'), x => d.list.find(p => p.id === x), keep);
   window.PASTOR = { get old() { return !!d.old; } };
   render(); renderMe(); show();
 })();

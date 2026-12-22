@@ -948,6 +948,15 @@
     <footer><button id="tlPvDocx" type="button">Word file</button><button class="dark" id="tlPvPdf" type="button">PDF file</button></footer>
   </div>
 </div>
+<div class="modal bs" id="cmModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="cmh"><div><h2 id="cmTitle">Comments</h2><p class="sub" id="cmOn"></p></div><button id="cmClose" type="button">Close</button></div>
+    <div id="cmList"></div>
+    <div class="pccbox"><textarea id="cmText" rows="1" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"></textarea><button class="dark" id="cmSend" type="button" disabled>Send</button></div>
+    <p class="fieldmsg" id="cmErr" role="alert"></p>
+  </div>
+</div>
 <div class="modal bs" id="tlModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tlTitle">
     <div class="grab" aria-hidden="true"></div>
@@ -1014,6 +1023,8 @@
 <script src="js/admin.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/likes.js"></script>
+<script src="js/post.js"></script>
+<script src="js/comments.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/pastor.js"></script>
 <script src="js/tools.js"></script>

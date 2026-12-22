@@ -182,7 +182,7 @@ function base_(fresh) {
   pmSeed_();
   MEMO_.grid = [];
   b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(), mins: minRead_(),
-    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_(), ann: annRead_(), grps: grpRead_(), pc: pcRead_() };
+    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_(), ann: annRead_(pccN_()), grps: grpRead_(), pc: pcRead_() };
   MEMO_.grid = null;
   annNext_(b.ann);
   cachePut_(key, b, BASE_SECS);
@@ -434,7 +434,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's8'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's9'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
@@ -1523,13 +1523,13 @@ function canAnn_(me) { return me.access === 'super' || (me.tabs || []).indexOf('
 function isAdmin_(me) { return me.access !== 'user'; } // every kind of admin
 function json_(v, d) { try { return JSON.parse(v) || d; } catch (e) { return d; } }
 
-function annRead_() {
+function annRead_(n) { // n: how many comments each post has, when that is wanted
   var sh = ss_().getSheetByName(T_ANN), out = [];
   if (!sh || lastRow_(sh) < 2) return out;
   vals_(sh, 2, 1, lastRow_(sh) - 1, 9).forEach(function (r) {
     var id = String(r[7]).trim(); if (!id) return;
     var x = json_(r[8], {}), at = r[0] instanceof Date ? r[0].getTime() : 0, draft = /^draft/i.test(String(r[5])) || !at;
-    out.push({ id: id, at: at, draft: draft, title: String(r[1]).trim(), msg: String(r[2]), by: String(r[4]).trim(), byU: x.byU || '', to: x.to || [], names: x.names || {}, files: x.files || [] });
+    out.push({ id: id, at: at, draft: draft, title: String(r[1]).trim(), msg: String(r[2]), by: String(r[4]).trim(), byU: x.byU || '', to: x.to || [], names: x.names || {}, files: x.files || [], nc: n ? n[id] || 0 : undefined });
   });
   return out.sort(function (a, b) { return b.at - a.at; });
 }
@@ -1555,6 +1555,7 @@ function groups_(b) {
   return list;
 }
 function myGroups_(user, b) { return groups_(b).filter(function (g) { return g.users.indexOf(user) >= 0; }).map(function (g) { return g.id; }); }
+function annSees_(me, a, b) { return annLive_(a) && (me.access === 'super' || a.byU === me.user || annHits_(a, myGroups_(me.user, b))); }
 function annLive_(a) { return !a.draft && a.at <= Date.now(); }
 function annHits_(a, mine) { return a.to.some(function (id) { return mine.indexOf(id) >= 0; }); }
 
@@ -1570,7 +1571,7 @@ function annFor_(me, b) {
     // a member only sees the names of groups they are in
     var o = { id: a.id, at: a.at, st: a.draft ? 'draft' : live ? 'live' : 'later', title: a.title, msg: a.msg, by: a.by, files: a.files, forMe: forMe, own: own || a.byU === me.user,
       tags: a.to.filter(function (id) { return edit || mine.indexOf(id) >= 0; }).map(function (id) { return nameOf[id] || a.names[id] || 'Removed group'; }), seen: seen.indexOf(a.id) >= 0 };
-    if (live) likeOn_(o, lk, me);
+    if (live) { likeOn_(o, lk, me); o.nc = a.nc || 0; }
     if (edit) { o.edit = true; o.to = a.to; }
     list.push(o);
   });
@@ -1667,9 +1668,21 @@ function pccRows_() {
     var x = json_(r[5], {}); return { id: String(r[4]).trim(), at: r[0] instanceof Date ? r[0].getTime() : 0, by: String(r[2]).trim(), text: String(r[3]), post: x.post || '', byU: x.byU || '' };
   }).filter(function (c) { return c.id && c.text; });
 }
+function pccN_() { var n = {}; pccRows_().forEach(function (c) { n[c.post] = (n[c.post] || 0) + 1; }); return n; } // { post id: number of comments }
+function pccDrop_(id) {
+  var cs = ss_().getSheetByName(T_PCC), cl = cs ? cs.getLastRow() : 0; if (cl < 2) return;
+  cs.getRange(2, 6, cl - 1, 1).getValues().map(function (r, n) { return json_(r[0], {}).post === id ? n + 2 : 0; }).filter(Number).reverse().forEach(function (n) { cs.deleteRow(n); });
+}
+function pccOf_(me, id) {
+  return pccRows_().filter(function (c) { return c.post === id; }).map(function (c) {
+    var own = !!c.byU && c.byU === me.user; return { id: c.id, at: c.at, by: c.by, text: c.text, del: own || isAdmin_(me) };
+  }).sort(function (a, b) { return a.at - b.at; });
+}
+// the announcement with this id, when it is out and this person gets it
+function annOne_(me, id) { var b = base_(); return (b.ann || []).filter(function (a) { return a.id === id && annSees_(me, a, b); })[0]; }
 // the list, without the full texts
 function pcRead_() {
-  var n = {}; pccRows_().forEach(function (c) { n[c.post] = (n[c.post] || 0) + 1; });
+  var n = pccN_();
   return pcRows_().map(function (p) {
     var plain = p.text.replace(/^[#>]\s*/gm, '').replace(/\s+/g, ' ').trim();
     p.ex = plain.length > 180 ? plain.slice(0, 180).replace(/\s+\S*$/, '') + '…' : plain;
@@ -1692,13 +1705,12 @@ function pcNew_(u, b) {
   var seen = null;
   return (b.pc || []).filter(function (p) { if (!pcRecent_(p) || p.byU === u.user) return false; seen = seen || annSeen_(u.user); return seen.indexOf(p.id) < 0; });
 }
-// req: { id }. One post with its text, photos and comments.
+// req: { id }. One post with its text, photos and comments; for an announcement only the comments.
 function pcGet_(me, req) {
+  var an = annOne_(me, String(req.id)); if (an) return { ok: true, id: an.id, comments: pccOf_(me, an.id) };
   var p = pcRows_().filter(function (x) { return x.id === String(req.id); })[0];
   if (!p || !pcSees_(me, p)) return { ok: false, gone: true, error: 'This post is no longer here.' };
-  return { ok: true, id: p.id, text: p.text, pics: p.pics, ed: p.ed, comments: pccRows_().filter(function (c) { return c.post === p.id; }).map(function (c) {
-    var own = !!c.byU && c.byU === me.user; return { id: c.id, at: c.at, by: c.by, text: c.text, del: own || isAdmin_(me) };
-  }).sort(function (a, b) { return a.at - b.at; }) };
+  return { ok: true, id: p.id, text: p.text, pics: p.pics, ed: p.ed, comments: pccOf_(me, p.id) };
 }
 // op: { t:'pc', put: { id, kind, title, text, yt, pics, draft } } or { t:'pc', del: id }
 // Returns { log, push }, or null when this person may not change that post.
@@ -1710,9 +1722,7 @@ function writePC_(me, op) {
   if (was && was.byU !== me.user && (me.access !== 'super' || was.draft)) return null;
   if (op.del) {
     if (!was) return { log: [] };
-    was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(key);
-    var cs = ss_().getSheetByName(T_PCC), cl = cs ? cs.getLastRow() : 0;
-    if (cl >= 2) cs.getRange(2, 6, cl - 1, 1).getValues().map(function (r, n) { return json_(r[0], {}).post === key ? n + 2 : 0; }).filter(Number).reverse().forEach(function (n) { cs.deleteRow(n); });
+    was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(key); pccDrop_(key);
     return { log: [was.draft ? 'Pastor’s Corner: deleted a draft' : 'Pastor’s Corner: deleted ' + was.title] };
   }
   var title = str_(x.title, 120), text = String(x.text == null ? '' : x.text).trim(), draft = !!x.draft && !(was && !was.draft), vlog = x.kind === 'vlog'; // once posted, it stays posted
@@ -1739,15 +1749,15 @@ function writePCC_(me, op) {
     if (i < 0) return [];
     var own = json_(rows[i][5], {}).byU === me.user;
     if (!own && !isAdmin_(me)) return null;
-    sh.deleteRow(i + 2); return ['Pastor’s Corner: deleted ' + (own ? 'their' : rows[i][2] + '’s') + ' comment on ' + rows[i][1]];
+    sh.deleteRow(i + 2); return ['Hopefuls: deleted ' + (own ? 'their' : rows[i][2] + '’s') + ' comment on ' + rows[i][1]];
   }
   if (i >= 0) return []; // sent twice: already here
   var text = String(x.text == null ? '' : x.text).trim().slice(0, PCC_TEXT); if (!text) throw new Error('Write a comment first.');
-  var p = pcRows_().filter(function (q) { return q.id === String(x.post) && !q.draft; })[0]; if (!p) throw new Error('This post is no longer here.');
+  var an = annOne_(me, String(x.post)), p = an || pcRows_().filter(function (q) { return q.id === String(x.post) && !q.draft; })[0]; if (!p) throw new Error('This post is no longer here.');
   var row = Math.max(last, 1) + 1;
   sh.getRange(row, 2, 1, 5).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   sh.getRange(row, 1, 1, 6).setValues([[new Date(), p.title, me.name, text, str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify({ byU: me.user, post: p.id })]]);
-  return ['Pastor’s Corner: commented on ' + p.title];
+  return [(an ? 'Announcement' : 'Pastor’s Corner') + ': commented on ' + p.title];
 }
 
 /* ===================== Hopefuls: likes ===================== */
@@ -1771,7 +1781,7 @@ function likeOn_(o, lk, me) { var l = lk[o.id] || []; o.nl = l.length; o.liked =
 // op: { t:'like', id, on }. False when this person can't see that post.
 function writeLike_(me, op) {
   var id = String(op.id || ''), b = base_(), title = '';
-  (b.ann || []).forEach(function (a) { if (a.id === id && annLive_(a) && (me.access === 'super' || a.byU === me.user || annHits_(a, myGroups_(me.user, b)))) title = a.title; });
+  (b.ann || []).forEach(function (a) { if (a.id === id && annSees_(me, a, b)) title = a.title; });
   (b.pc || []).forEach(function (p) { if (p.id === id && !p.draft) title = p.title; });
   if (!id || !title) return false;
   var sh = likeSheet_(), last = sh.getLastRow(), i = -1, rows = last >= 2 ? sh.getRange(2, 1, last - 1, 4).getValues() : [];
@@ -1889,7 +1899,7 @@ function writeAnn_(me, op) {
   var old = was ? was.files || [] : [];
   if (op.del) {
     if (!was) return { log: [] };
-    old.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(String(op.del));
+    old.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(String(op.del)); pccDrop_(String(op.del));
     return { log: [wasDraft ? 'Announcement: deleted a draft' : 'Announcement: deleted ' + rows[i][1]] };
   }
   var title = str_(x.title, 120), msg = String(x.msg == null ? '' : x.msg).trim().slice(0, 5000), draft = !!x.draft;
