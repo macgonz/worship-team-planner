@@ -113,9 +113,10 @@ function save(){if(!ON()||canEdit('rehearsal'))syncRL();
 const CACHE='bhbc-cache';
 let base=null,myVer=0,pushT=0,pushing=false,pullT=0,myStamp='',loading=false;
 // the copy on this phone; its stamp says which spreadsheet data it matches, and is left out while changes wait to be saved
-function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).length;store(CACHE,{me:myName(),ver:myVer,stamp:clean?myStamp:'',data:now})}
+function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).length;store(CACHE,{me:myName(),ver:myVer,stamp:clean?myStamp:'',data:church?Object.assign({},now,{church}):now})}
 // the stamp to send with the first load: only when this phone also has the other tabs' copies
 function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!==me.name)return '';
+ if(!c.data||!c.data.church)return ''; // a copy from before v3.62 has no prayer meeting link
  const keys=['bhbc-pm','bhbc-surv','bhbc-cal'].concat(hasTab('finance')?['bhbc-fin']:[]);
  // a copy from before the script had announcements is not complete, even when the sheet has not changed since
  const an=load('bhbc-ann');if(!an||an.me!==me.name||!an.d||an.d.old||!Array.isArray(an.d.list))return '';
@@ -741,7 +742,7 @@ async function sendSuper(fromSettings){const ops=[];
  try{const j=await BHBC.call('save',{ops});if(!j.ok||j.rejected)throw new Error(j.error||'Not allowed.');
   // the first link: a script from before v3.59 drops it without a word, so look whether it was kept
   let kept=true;if(pm&&had===undefined){const d=await BHBC.call('load',{});kept=!!(d.church&&d.church.pm===pm)}
-  church={name:settings.name,time:settings.time,pm:kept?pm:undefined};if(window.BHBC_HOME)BHBC_HOME.render();if(window.BHBC_CAL&&BHBC_CAL.render)BHBC_CAL.render();if(window.BHBC_PM)BHBC_PM.render();myVer=j.ver||myVer;toast(kept?'Saved to the spreadsheet for everyone.':'The link was not saved. Deploy the new Apps Script (New version), then try again.')}
+  church={name:settings.name,time:settings.time,pm:kept?pm:undefined};if(window.BHBC_HOME)BHBC_HOME.render();if(window.BHBC_CAL&&BHBC_CAL.render)BHBC_CAL.render();if(window.BHBC_PM)BHBC_PM.render();myVer=j.ver||myVer;keep();toast(kept?'Saved to the spreadsheet for everyone.':'The link was not saved. Deploy the new Apps Script (New version), then try again.')}
  catch(e){toast('Could not save to the spreadsheet: '+e.message)}}sheetNote();
 
 // team file (Excel)
