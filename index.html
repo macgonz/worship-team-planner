@@ -364,7 +364,8 @@
       <p class="lbl">Each song starts</p>
       <div class="seg" role="group" aria-label="Each song starts"><button type="button" id="tlPage" aria-pressed="true">On a new page</button><button type="button" id="tlFlow" aria-pressed="false">Right after</button></div>
       <p class="hint" id="tlFlowTip" hidden>A song goes under the one before it only when all of it fits on that page.</p>
-      <div class="tlgo"><button id="tlDocx" type="button">Word file</button><button class="dark" id="tlPdf" type="button">PDF file</button></div>
+      <button class="dark tlsee" id="tlSee" type="button">Preview</button>
+      <div class="tlgo"><button id="tlDocx" type="button">Word file</button><button id="tlPdf" type="button">PDF file</button></div>
       <p class="fieldmsg" id="tlErr" role="alert"></p>
       <div id="tlDone" role="status" hidden></div>
     </div>
@@ -891,6 +892,14 @@
       <input type="datetime-local" id="anAt" aria-label="Date and time" hidden></div>
     <p class="fieldmsg" id="anErr" role="alert"></p>
     <div class="sfoot"><button id="anCancel" type="button">Cancel</button><button id="anDraft" type="button">Save draft</button><button class="dark" id="anSave" type="button">Post now</button></div>
+  </div>
+</div>
+<div class="modal tlpv" id="tlView" hidden>
+  <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tlPvT">
+    <header><button id="tlPvX" type="button">Close</button><h2 id="tlPvT">Preview</h2><button id="tlPvZ" type="button" aria-pressed="false">Zoom in</button></header>
+    <div class="tlpvs"><div class="seg" role="group" aria-label="Each song starts"><button type="button" id="tlPvPage">On a new page</button><button type="button" id="tlPvFlow">Right after</button></div><p id="tlPvN" role="status"></p></div>
+    <div class="tlpages" id="tlPages" tabindex="0" aria-label="Pages"></div>
+    <footer><button id="tlPvDocx" type="button">Word file</button><button class="dark" id="tlPvPdf" type="button">PDF file</button></footer>
   </div>
 </div>
 <div class="modal bs" id="tlModal" hidden>

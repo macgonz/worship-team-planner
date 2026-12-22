@@ -143,6 +143,50 @@
   }
   $('tlPdf').onclick = e => make('pdf', e.currentTarget);
   $('tlDocx').onclick = e => make('docx', e.currentTarget);
+
+  /* ---------- preview ---------- */
+  let V = null, eye = null; // V: { pages, starts, loose, list }
+  async function look(btn, msg) {
+    const list = picks.map(byId).filter(Boolean); if (!list.length) return false;
+    return busy(btn, 'Opening…', async () => {
+      const [bytes] = await Promise.all([fetchAll(list), engine()]);
+      let p; try { p = await SONGFILE.preview(bytes, flow); } catch (e) { throw e.userMessage ? e : fail('The preview could not be made. Try again, or leave out the song you added last.'); }
+      V = Object.assign(p, { list }); pages(); return true;
+    }, msg);
+  }
+  // pages near the screen are drawn, the others are let go, so long files don't fill the phone's memory
+  function pages() {
+    const box = $('tlPages'), n = V.pages.length; if (eye) eye.disconnect();
+    $('tlPvN').textContent = plural(V.list.length, 'song') + ', ' + plural(n, 'page');
+    $('tlPvPage').setAttribute('aria-pressed', String(!flow)); $('tlPvFlow').setAttribute('aria-pressed', String(flow));
+    let last = 0;
+    box.innerHTML = V.pages.map((p, i) => {
+      const on = V.list.map((s, k) => k).filter(k => V.starts[k] === i + 1), name = on.length ? on.map(k => V.list[k].n).join(', ') : V.list[last].n + ', continued', odd = on.filter(k => V.loose[k]);
+      if (on.length) last = on[on.length - 1];
+      return `<figure><figcaption><b>${i + 1}</b> <span>${esc(name)}</span></figcaption>${odd.length ? `<p class="tlodd">Check this page. ${odd.length < on.length ? esc(odd.map(k => V.list[k].n).join(', ')) + ' uses' : 'This song uses'} a font the PDF doesn’t have, so the Word file is safer.</p>` : ''}` +
+        `<canvas data-i="${i}" role="img" aria-label="Page ${i + 1}: ${esc(name)}" width="0" height="0" style="aspect-ratio:${p.w}/${p.h}"></canvas></figure>`; }).join('');
+    eye = new IntersectionObserver(es => es.forEach(e => { const c = e.target; if (e.isIntersecting) paint(c); else { c.width = c.height = 0; } }), { root: box, rootMargin: '60% 0px' });
+    box.querySelectorAll('canvas').forEach(c => eye.observe(c));
+  }
+  const paint = c => V.pages[+c.dataset.i].paint(c, Math.min(2400, c.clientWidth * Math.max(2, devicePixelRatio || 1)));
+  function zoom(on, c, fx, fy) {
+    const box = $('tlPages'); box.classList.toggle('big', on); $('tlPvZ').textContent = on ? 'Zoom out' : 'Zoom in'; $('tlPvZ').setAttribute('aria-pressed', String(on));
+    if (c) { const r = c.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollBy(r.left + r.width * fx - (b.left + b.width / 2), r.top + r.height * fy - (b.top + b.height / 2)); }
+    box.querySelectorAll('canvas').forEach(x => { if (x.width) paint(x); });
+  }
+  const isBig = () => $('tlPages').classList.contains('big');
+  $('tlPages').addEventListener('click', e => { const c = e.target.closest('canvas'); if (!c) return; const r = c.getBoundingClientRect(); zoom(!isBig(), c, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); });
+  $('tlPvZ').onclick = () => { // keeps the page in the middle of the screen
+    const b = $('tlPages').getBoundingClientRect(), mid = b.top + b.height / 2, c = [...$('tlPages').querySelectorAll('canvas')].find(x => x.getBoundingClientRect().bottom > mid) || null, r = c && c.getBoundingClientRect();
+    zoom(!isBig(), c, isBig() ? .5 : .25, r ? Math.max(0, (mid - r.top) / r.height) : 0); };
+  $('tlSee').onclick = async e => { const b = e.currentTarget; $('tlErr').textContent = '';
+    if (!(await look(b, $('tlErr'))) || $('tlMake').hidden || document.body.dataset.view !== 'tools') return;
+    zoom(false); openModal('tlView', 'tlPvX'); $('tlPages').scrollTo(0, 0); };
+  const again = async (v, b) => { if (v === flow) return; setFlow(v); if (await look(b, $('tlPvN'))) $('tlPages').scrollTo(0, 0); };
+  $('tlPvPage').onclick = e => again(false, e.currentTarget); $('tlPvFlow').onclick = e => again(true, e.currentTarget);
+  $('tlPvX').onclick = () => closeModal('tlView');
+  $('tlPvPdf').onclick = () => { closeModal('tlView'); $('tlPdf').click(); }; $('tlPvDocx').onclick = () => { closeModal('tlView'); $('tlDocx').click(); };
+
   $('tlDone').addEventListener('click', async e => {
     if (e.target.id !== 'tlShare' || !made) return;
     try { await navigator.share({ files: [made], title: made.name.replace(/\.\w+$/, '') }); } catch (er) { if (!er || er.name !== 'AbortError') toast('The file could not be shared. It is in your downloads.'); }
