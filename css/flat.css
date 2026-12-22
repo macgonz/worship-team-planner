@@ -196,7 +196,7 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
 #mDays .you,#mTable .you{font-weight:600}
 .msun.past .mw b,#mTable .past td,#mTable .past button{color:var(--mute)}
 #mTable{display:none}
-@media(min-width:1000px){
+@media(min-width:1180px){
  :root:root main .wrap>#p-month{max-width:1040px}
  #mDays{display:none!important}#mTable:not([hidden]){display:block;margin-top:12px;overflow-x:auto}
  #mTable table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.5}
@@ -206,5 +206,4 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
  #mTable tbody tr{border-top:1px solid var(--line);cursor:pointer}#mTable tbody tr:hover{background:var(--soft)}
  #mTable tbody button{border:0;padding:0;min-height:0;font-size:14.5px;font-weight:600;color:var(--ink)}#mTable tbody small{display:block;font-size:13px}
 }
-@media(min-width:1000px){body[data-view=month] .secbar{max-width:1040px}body[data-view=month] .secbar .subnav{margin:0}}
 @media(max-width:374px){nav.tabs a,nav.tabs .tmore,nav.tabs a span,nav.tabs .tmore span{font-size:11.5px!important}}

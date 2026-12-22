@@ -452,6 +452,11 @@ function secBar(h) {
   $('secPills').hidden = secs.length < 2;
   $('secTitle').hidden = !titled; $('secTitle').classList.toggle('one', secs.length < 2);
   if (sec) $('secTitle').innerHTML = `<b>${esc(sec[0])}</b>${secs.length > 1 ? '<span class="vh">, change section</span>' : ''}`;
+  // wide screens: the sections sit under their tab in the side menu
+  const side = $('sideSecs'), at = $('t-' + tabOf(h));
+  side.hidden = secs.length < 2; if (at) at.after(side);
+  side.innerHTML = secs.map(s => `<a href="#${firstOk(s[1])}"${s === sec ? ' aria-current="page"' : ''}>${esc(s[0])}</a>`).join('');
+  document.querySelectorAll('nav.tabs>a').forEach(a => a.classList.toggle('open', a === at && secs.length > 1));
   $('secPills').innerHTML = secs.map(s => `<button type="button" data-to="${firstOk(s[1])}" aria-pressed="${s === sec}">${esc(s[0])}</button>`).join('');
   $('subNav').hidden = pages.length < 2;
   $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');

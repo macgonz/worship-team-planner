@@ -1,0 +1,53 @@
+/* Wide screens: the main menu stands on the left, with the sections of the current tab under it.
+   Each page starts with one title line (name, main button, more), as on phones, and everything shares one left edge.
+   Phones and narrow windows are not touched. */
+.sidesecs{display:none}
+@media(min-width:1000px){
+ body{padding-left:240px}
+ :root:root header.app{position:fixed;left:0;top:0;bottom:0;z-index:14;width:240px;padding:22px 0 14px!important;background:var(--card)!important;border-right:1px solid var(--line);border-radius:0!important;overflow-y:auto;overflow-x:hidden}
+ header.app .wrap{display:flex;flex-direction:column;min-height:100%;margin:0}
+ header.app .top{display:contents}
+ header.app .church{padding:0 14px 20px 20px;gap:10px}
+ header.app .mark{width:40px;height:40px}
+ header.app h1{font-size:18px}
+ header.app .kicker{font-size:12px;white-space:normal;line-height:1.25}
+ header.app .hbtns{order:3;margin:auto 0 0;padding-top:14px}
+ header.app .gear{width:100%;height:44px;justify-content:flex-start;gap:12px;padding:0 20px;border-radius:0;font-size:15px;font-weight:600;color:var(--mute)}
+ header.app .gear:hover{background:var(--soft);color:var(--ink)}
+ header.app .gear svg{width:22px;height:22px;padding:1px}
+ nav.tabs{flex-direction:column;align-items:stretch;gap:2px;margin:0}
+ nav.tabs>a{align-self:stretch;margin:0!important;justify-content:flex-start}
+ nav.tabs a{min-height:44px;padding:0 20px!important;gap:12px!important;font-size:15px!important;box-shadow:none!important}
+ nav.tabs a:hover,.sidesecs a:hover{background:var(--soft)}
+ nav.tabs>a[aria-current=page]{background:linear-gradient(var(--acc),var(--acc)) 0 50%/3px 26px no-repeat;color:var(--ink)}
+ nav.tabs>a.open[aria-current=page]{background:none}
+ nav.tabs a.svdot::after{top:10px;left:32px}
+ .sidesecs:not([hidden]){display:block;margin-bottom:8px}
+ nav.tabs .sidesecs a{display:flex;align-items:center;min-height:40px;padding:0 16px 0 54px!important;font-size:14.5px!important;font-weight:500;color:var(--mute);text-decoration:none}
+ nav.tabs .sidesecs a[aria-current=page]{background:linear-gradient(var(--acc),var(--acc)) 0 50%/3px 26px no-repeat;color:var(--ink);font-weight:600}
+ nav.tabs a:focus-visible,header.app .gear:focus-visible{outline-offset:-3px}
+
+ /* the page: one column, one left edge */
+ main.band{padding:26px 40px 48px}
+ main>.wrap{max-width:1040px}
+ :root:root main .wrap>.view,:root:root body main .secbar{margin-left:0;margin-right:auto}
+ :root:root body main .secbar{max-width:820px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;margin-bottom:14px;position:relative;z-index:12}
+ :root:root body main .secbar[hidden]{display:none!important}
+ :root:root body[data-view=month] main .secbar{max-width:1040px}
+ :root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=prayer]) main .secbar{max-width:720px}
+ #secPills{display:none}
+ .sectitle:not([hidden]){display:block;padding:0;border:0;min-height:44px;text-align:left;font-size:26px!important;color:var(--ink)!important;pointer-events:none}
+ .sectitle b{font-weight:600}
+ .secbar .subnav:not([hidden]){grid-column:1/-1;margin:0!important}
+ :root:root body .secbar button.topgo:not([hidden]){display:block;background:var(--acc)!important;color:#171B26!important;border-radius:6px;padding:0 18px!important;min-height:44px;text-decoration:none}
+ #topMore:not([hidden]){display:block}
+ #topMore summary{width:44px;height:44px}
+ #topMore .list{min-width:230px}#topMore .list button{min-height:44px}
+ .toppick{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:15px;font-weight:500}.toppick select{width:auto}
+ /* what the title line already says or does is not repeated on the page */
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,#p-finance>.fnacts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team>.vhead,#p-prayer>.vhead,#p-survey>.vhead,#p-admin>.vhead,#p-groups>.vhead,#p-finance>.vhead>div:first-child,#p-calendar>.vhead>div:first-child,#lineup>.grph:first-child{display:none!important}
+ :root:root body .view button:is(#anAdd,#pcAdd,#tlAdd,#svAdd,#mnAdd,#adAdd,#grAdd){display:none!important}
+ #p-finance>.vhead,#p-calendar>.vhead{justify-content:flex-start}
+ #p-finance .mnav,#p-calendar .mnav{margin-left:-12px}
+}
+@media(min-width:1000px) and (max-width:1179px){main.band{padding-left:28px;padding-right:28px}}
