@@ -90,7 +90,7 @@
   <div id="mePc"></div>
   <div id="meMin"></div>
   <div id="meSurvey"></div>
-  <div id="mePush"></div></div>
+  </div>
   <div id="meNext"></div>
   <div class="mehdr"><h3 class="sech mehd" id="msHead">Coming up</h3>
     <div class="seg meseg" role="group" aria-label="Show"><button type="button" id="meMine" aria-pressed="true">Mine</button><button type="button" id="meAll" aria-pressed="false">Everything</button></div></div>
@@ -806,6 +806,16 @@
     <div class="frow"><div><label for="taMax" id="taMaxLbl">Each teacher at most</label><select id="taMax"></select></div></div>
     <div class="taprev" id="taPrev" role="status"></div>
     <div class="sfoot"><button id="taCancel">Cancel</button><button class="dark" id="taGo">Assign</button></div>
+  </div>
+</div>
+<div class="modal glass" id="ntModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ntTitle" aria-describedby="ntBody">
+    <svg class="ntbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <h2 id="ntTitle">Turn on notifications</h2>
+    <div id="ntBody"></div>
+    <p class="msg err" id="ntErr" role="alert"></p>
+    <button class="pri" id="ntOn" type="button">Turn on</button>
+    <button class="linkb" id="ntNo" type="button">Not now</button>
   </div>
 </div>
 <div class="modal settings" id="settings" hidden>

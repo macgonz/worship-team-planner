@@ -1,14 +1,14 @@
-/* Phone notices. A one-time card on the Me tab asks to turn them on. The phone's notice service gives an address
+/* Phone notices. A pop-up asks to turn them on each time the app starts, until they are on. The phone's notice service gives an address
    (endpoint) that is sent to the spreadsheet's script; when something new comes in for this person (a new announcement,
    new minutes, a new survey) the script pushes to it, and sw.js shows the notice. Opening the Me tab clears the notices. */
 'use strict';
 (function () {
-  const EP = 'bhbc-push-ep', WHO = 'bhbc-push-who', NO = 'bhbc-push-no';
+  const EP = 'bhbc-push-ep', WHO = 'bhbc-push-who', KEY = 'bhbc-push-key';
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  let vapid = '', authKept = '';
+  let vapid = localStorage.getItem(KEY) || '', authKept = '';
 
   const keyBytes = b64 => { const s = b64.replace(/-/g, '+').replace(/_/g, '/'), p = s + '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(p), c => c.charCodeAt(0)); };
   async function reg() {
@@ -39,30 +39,47 @@
     return true;
   }
 
-  function render() {
-    const box = $('mePush');
-    const off = !BHBC.online || !me() || !vapid || localStorage.getItem(NO) === me();
-    let html = '';
-    if (!off && can() && Notification.permission === 'default') {
-      html = `<div class="card svnote"><div class="svnb"><p class="eyebrow">Notifications</p><b>Get a notice on this phone</b><p class="sub">When a new announcement, minutes or survey comes in.</p></div>` +
-        `<div class="mnnb"><button class="pri" id="pushOn">Turn on</button><button class="linkb pushx" id="pushNo">Not now</button></div></div>`;
-    } else if (!off && ios && !standalone() && !can()) {
-      html = `<div class="card svnote"><div class="svnb"><p class="eyebrow">Notifications</p><b>Get notices on your iPhone</b><p class="sub">In Safari, tap Share, then Add to Home Screen. Open BHBC Portal from the Home Screen and turn notices on there.</p></div>` +
-        `<div class="mnnb"><button class="linkb pushx" id="pushNo">Not now</button></div></div>`;
-    }
-    box.innerHTML = html;
+  /* The pop-up: every time the app is started, until notices are on. "Not now" closes it for this time only. */
+  const ASK = 'bhbc-push-ask', AWAY = 30 * 60e3; // coming back after half an hour counts as starting the app again
+  const kind = () => {
+    if (!BHBC.online || !me() || BHBC.me.viewAs || !vapid) return '';
+    if (can()) return Notification.permission === 'default' ? 'ask' : Notification.permission === 'denied' ? 'blocked' : '';
+    return ios && !standalone() ? 'home' : '';
+  };
+  const steps = l => '<ol>' + l.map(s => '<li>' + s + '</li>').join('') + '</ol>';
+  const TEXT = {
+    ask: () => ['Turn on notifications', '<p>Know right away when there is a new announcement, Pastor’s Corner post or survey.</p>', 'Turn on'],
+    blocked: () => ['Notifications are blocked', '<p>To turn them on:</p>' + steps(ios ? ['Open the <b>Settings</b> app.', 'Tap <b>Notifications</b>, then <b>BHBC Portal</b>.', 'Turn on <b>Allow Notifications</b>, then come back here.']
+      : /Android/.test(navigator.userAgent) ? ['Open your phone’s <b>Settings</b>, then <b>Apps</b>.', 'Tap <b>BHBC Portal</b>. If it is not there, tap <b>Chrome</b>.', 'Tap <b>Notifications</b> and allow them, then come back here.']
+      : ['Click the icon at the left of the web address.', 'Allow <b>Notifications</b>.', 'Load the page again.']), ''],
+    home: () => ['Get notifications on your iPhone', '<p>First put the app on your Home Screen:</p>' + steps(['In Safari, tap <b>Share</b>.', 'Tap <b>Add to Home Screen</b>.', 'Open <b>BHBC Portal</b> from there and tap <b>Turn on</b>.']), ''],
+  };
+  const shut = () => { if (!$('ntModal').hidden) closeModal('ntModal'); };
+  function ask() {
+    const k = kind(); if (!k) { shut(); return; }
+    if (!$('ntModal').hidden || sessionStorage.getItem(ASK) || !$('login').hidden || document.hidden || navigator.onLine === false) return;
+    if (document.querySelector('.modal:not([hidden])')) { setTimeout(ask, 3000); return; } // after the window that is open now
+    const [title, body, on] = TEXT[k]();
+    $('ntTitle').textContent = title; $('ntBody').innerHTML = body; $('ntOn').hidden = !on; $('ntErr').textContent = '';
+    sessionStorage.setItem(ASK, '1'); openModal('ntModal', on ? 'ntOn' : 'ntNo');
   }
-  $('mePush').addEventListener('click', async e => {
-    const btn = e.target.closest('button'); if (!btn) return;
-    if (btn.id === 'pushNo') { localStorage.setItem(NO, me()); render(); return; }
-    if (btn.id !== 'pushOn') return;
-    await busy(btn, 'Turning on…', async () => {
-      const p = await Notification.requestPermission();
-      if (p !== 'granted') { toast('Notices are off. You can allow them later in the phone’s settings for BHBC Portal.'); return; }
-      if (await ensure(true)) toast('Notices are on for this phone.');
-    });
-    render();
+  $('ntNo').onclick = shut;
+  $('ntOn').onclick = () => busy($('ntOn'), 'Turning on…', async () => {
+    const p = await Notification.requestPermission();
+    if (p === 'denied') { shut(); sessionStorage.removeItem(ASK); ask(); return; } // now with the way to allow them
+    if (p !== 'granted') return;
+    if (await ensure(true)) { shut(); toast('Notifications are on for this device.'); }
+  }, $('ntErr'));
+  let left = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { left = Date.now(); return; }
+    if (left && Date.now() - left > AWAY) sessionStorage.removeItem(ASK);
+    // allowed in the phone's settings meanwhile
+    if (vapid && me() && can() && Notification.permission === 'granted' && !$('ntModal').hidden) { shut(); ensure(true).then(y => { if (y) toast('Notifications are on for this device.'); }).catch(() => {}); return; }
+    ask();
   });
+  if (!me()) sessionStorage.removeItem(ASK); // logged out: ask again after the next log-in
+  BHBC.ready().then(() => setTimeout(ask, 600)); // the key is known from last time, so there is no need to wait for the spreadsheet
 
   // opening the Me tab clears the notices in the phone's notification list (and the dot on the app icon)
   function clearShown() {
@@ -74,8 +91,8 @@
 
   document.addEventListener('bhbcdata', e => {
     const d = e.detail || {};
-    if (d.vapid) vapid = d.vapid;
-    keepAuth(); render(); clearShown();
+    if (d.vapid && d.vapid !== vapid) { vapid = d.vapid; try { localStorage.setItem(KEY, vapid); } catch (e2) { /* storage off */ } }
+    keepAuth(); ask(); clearShown();
     if (vapid && can() && Notification.permission === 'granted') ensure(false).catch(() => {});
   });
 })();

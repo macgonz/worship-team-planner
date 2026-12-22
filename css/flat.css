@@ -145,3 +145,18 @@ body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-ar
 @media(max-width:430px){.anft{gap:0 4px!important}.anft .likeb,.anft .cmb{font-size:14px;gap:5px;padding-right:6px}.anft .aned{gap:0}.anft .aned .linkb{font-size:14px;padding:0 5px}}
 @media(max-width:400px){.anft:has(.aned) :is(.likeb,.cmb) span{display:none}} /* icon and number only, where the words don't fit */
 #setCal[hidden]{display:none!important}
+/* Turn on notifications: a small window over the app, seen through frosted glass */
+.modal.glass{align-items:center;padding:24px;z-index:40;background:light-dark(#fff3ea59,#0b142680)!important;animation:ntin .25s ease-out}
+.modal.glass .sheet{width:min(340px,100%);margin:auto;padding:28px 24px 14px!important;text-align:center;border-radius:20px;background:light-dark(#ffffffc7,#18233bcc)!important;border:1px solid light-dark(#ffffffe6,#ffffff26)!important;box-shadow:0 20px 50px light-dark(#5a321e2e,#0008)!important}
+.modal.glass .ntbell{width:44px;height:44px;color:var(--peachink);display:block;margin:0 auto 12px}
+.modal.glass h2{margin:0 0 8px;font-size:21px}
+#ntBody{font-size:15px;line-height:1.5;color:var(--ink)}#ntBody p{margin:0}#ntBody b{font-weight:600}
+#ntBody ol{text-align:left;margin:10px 0 0;padding-left:22px}#ntBody li{margin:0 0 8px}
+#ntErr{margin:8px 0 0}#ntErr:empty{display:none}
+#ntOn{display:block;width:100%;min-height:48px;margin-top:20px;font-size:16px}#ntOn[hidden]{display:none!important}
+#ntNo{display:block;width:100%;min-height:44px;margin:6px 0 0}
+@keyframes ntin{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.modal.glass{animation:none}}
+/* the page itself is blurred (a blur behind the window leaves a sharp strip under the tabs in Chrome) */
+body:has(#ntModal:not([hidden])){overflow:hidden}body:has(#ntModal:not([hidden])) .toast{visibility:hidden}
+body:has(#ntModal:not([hidden])) :is(main,nav.tabs,header.app .wrap>:not(nav)){filter:blur(9px) saturate(1.3)}
