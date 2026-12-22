@@ -68,7 +68,7 @@
     } finally { L('lgGo').disabled = false; }
   }
 
-  const clearCaches = () => ['bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann'].forEach(k => localStorage.removeItem(k));
+  const clearCaches = () => ['bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-songs'].forEach(k => localStorage.removeItem(k));
 
   /* ---------- Admin: view the app as someone else (view only, 2 hours) ---------- */
   const AKEY = 'bhbc-admin-session';
