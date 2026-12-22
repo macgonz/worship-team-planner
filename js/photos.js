@@ -4,8 +4,8 @@
 (function () {
   const src = (f, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w' + w;
   const page = f => 'https://drive.google.com/file/d/' + encodeURIComponent(f.fid) + '/view';
-  const grid = l => !l.length ? '' : `<div class="phgrid n${Math.min(l.length, 5)}">` + l.map((f, i) =>
-    `<button type="button" data-ph="${i}" aria-label="Open photo ${i + 1} of ${l.length}"><img src="${src(f, l.length === 1 ? 1200 : 800)}" alt="" loading="lazy"></button>`).join('') + '</div>';
+  const grid = l => !l.length ? '' : `<div class="phgrid n${Math.min(l.length, 5)}">` + l.slice(0, 5).map((f, i) =>
+    `<button type="button" data-ph="${i}" aria-label="Open photo ${i + 1} of ${l.length}"><img src="${src(f, l.length === 1 ? 1200 : 800)}" alt="" loading="lazy">${i === 4 && l.length > 5 ? `<em aria-hidden="true">+${l.length - 5}</em>` : ''}</button>`).join('') + '</div>';
 
   const box = document.createElement('div'); box.id = 'phView'; box.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Photos');
@@ -18,7 +18,7 @@
   function mark() {
     q('header span').textContent = list.length > 1 ? (at + 1) + ' of ' + list.length : ''; q('header a').href = page(list[at]);
     q('.prev').hidden = at === 0; q('.next').hidden = at === list.length - 1;
-    q('.phdots').innerHTML = list.length > 1 ? list.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('') : '';
+    q('.phdots').innerHTML = list.length > 1 && list.length < 13 ? list.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('') : '';
     // this photo and the ones beside it are loaded, so a swipe shows the next one at once
     [at, at + 1, at - 1].forEach(i => { const im = row.children[i] && row.children[i].querySelector('img'); if (im && !im.src) im.src = im.dataset.src; });
     [...row.children].forEach((s, i) => { s.inert = i !== at; if (i !== at) s.classList.remove('big'); });

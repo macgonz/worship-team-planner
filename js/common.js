@@ -302,7 +302,7 @@ function showSheetLink(el, url, lead) {
 }
 
 /* ---------- tabs ---------- */
-// Schedules, Ministries and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
+// Schedules, Hopefuls (id: ministries) and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
 const TABS = [
   ['me', [['', [['me', 'Me']]]]],
   ['schedules', [['Worship Speaker', [['smonth', 'Month'], ['steam', 'Team']]],
@@ -480,7 +480,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.54';
+const APP_VERSION = '3.55';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';

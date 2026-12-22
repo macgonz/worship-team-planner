@@ -1,8 +1,8 @@
-/* Ministries tab: announcements. Admins write them for one or more groups; the script sends each person only the ones
+/* Hopefuls tab (was Ministries): announcements. Admins write them for one or more groups; the script sends each person only the ones
    for their groups. Admin tab: the groups (Super User only). New announcements show on the Me tab until they are read. */
 'use strict';
 (function () {
-  const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, MAX_MB = 10, NEW_DAYS = 30;
+  const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, UPS = 3, MAX_MB = 10, NEW_DAYS = 30;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
   const isPic = f => /^image\//.test(f.mime || '');
@@ -113,7 +113,7 @@
     saving++;
     try {
       return await busy(btn, label, async () => {
-        if (before) await before();
+        if (before && (await before()) === false) return false;
         const j = await BHBC.call('save', { ops: [op] });
         if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || 'Not saved. Please try again.').replace(/^Error: /, '') });
         if (j.rejected) { toast('Your account can’t change this.'); return false; }
@@ -135,6 +135,7 @@
     const next = new Date(Date.now() + 864e5); next.setHours(8, 0, 0, 0);
     $('anAt').value = local(F.later ? a.at : next); $('anAt').min = local(Date.now());
     $('anWhen').hidden = F.live; $('anDraft').hidden = F.live || (!!a && a.st === 'later'); $('anErr').textContent = '';
+    $('anSave').disabled = $('anDraft').disabled = $('anFiles').inert = $('anUpP').inert = $('anUpF').inert = false;
     drawForm(); drawFiles(); openModal('anModal', a ? 'anName' : 'anCancel');
   }
   function drawForm() {
@@ -145,9 +146,18 @@
     $('anNow').setAttribute('aria-pressed', String(!F.later)); $('anLater').setAttribute('aria-pressed', String(F.later)); $('anAt').hidden = !F.later;
     $('anSave').textContent = F.live ? 'Save' : F.later ? 'Schedule' : 'Post now';
   }
+  // up to d.maxP photos and 5 files; a script from before that takes 5 in all
+  const room = (form, pics) => d.maxP ? (pics ? d.maxP : MAX_FILES) - form.files.filter(f => isPic(f) === pics).length : MAX_FILES - form.files.length;
+  const limit = pics => d.maxP ? 'Up to ' + (pics ? d.maxP + ' photos.' : MAX_FILES + ' files.') : 'Up to ' + MAX_FILES + ' photos and files.';
+  const face = f => f.fid ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w400' : f.url || (f.url = URL.createObjectURL(f.file));
+  const drop = f => { if (f.url) { URL.revokeObjectURL(f.url); delete f.url; } };
   function drawFiles() {
-    $('anFiles').innerHTML = F.files.map((f, i) => `<div class="mnfl"><span class="mnf ${isPic(f) ? 'img' : /pdf/.test(f.mime) ? 'pdf' : 'doc'}">${esc(f.name)}</span><button class="linkb" data-i="${i}" type="button" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');
-    $('anUpP').hidden = $('anUpF').hidden = F.files.length >= MAX_FILES;
+    const rows = F.files.map((f, i) => [f, i]), n = rows.filter(x => isPic(x[0])).length;
+    $('anFiles').innerHTML = (n ? '<div class="anthumbs">' + rows.filter(x => isPic(x[0])).map(([f, i], k) => `<div><img src="${esc(face(f))}" alt="Photo ${k + 1}"><button data-i="${i}" type="button" aria-label="Remove photo ${k + 1}"></button></div>`).join('') + '</div>' : '') +
+      rows.filter(x => !isPic(x[0])).map(([f, i]) => `<div class="mnfl"><span class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}">${esc(f.name)}</span><button class="linkb" data-i="${i}" type="button" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');
+    $('anUpP').hidden = room(F, true) < 1; $('anUpF').hidden = room(F, false) < 1; $('anUpPT').textContent = F.prep || (n ? 'Add more photos' : 'Add photos');
+    $('anUpN').textContent = n ? plural(n, 'photo') + (d.maxP ? ' of ' + d.maxP : '') : 'You can choose several photos at once.';
+    $('anSave').disabled = $('anDraft').disabled = !!F.prep;
   }
   const stash = () => { if (!F || !F.isNew) return; const title = $('anName').value, msg = $('anMsg').value; if (title.trim() || msg.trim()) store(DKEY, { me: me(), title, msg, to: [...F.to] }); else localStorage.removeItem(DKEY); };
   $('anName').oninput = $('anMsg').oninput = stash;
@@ -156,7 +166,8 @@
     stash(); drawForm(); const n = $('anTo').querySelector(`[data-g="${CSS.escape(g)}"]`); if (n) n.focus(); };
   $('anNow').onclick = () => { F.later = false; drawForm(); };
   $('anLater').onclick = () => { F.later = true; drawForm(); $('anAt').scrollIntoView({ block: 'center' }); };
-  $('anFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { F.files.splice(+b.dataset.i, 1); drawFiles(); } };
+  $('anFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b && !F.prep) { F.files.splice(+b.dataset.i, 1).forEach(drop); $('anErr').textContent = ''; drawFiles(); } };
+  $('anFiles').addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Photo' })); }, true);
   // phone photos are made smaller before they are sent; a kind the browser can't open is sent as it is
   async function smaller(f) {
     try {
@@ -169,36 +180,53 @@
     } catch (e) { return f; }
   }
   const pick = pics => async e => {
-    const got = [...e.target.files], form = F; e.target.value = ''; $('anErr').textContent = '';
+    const got = [...e.target.files], form = F; e.target.value = ''; $('anErr').textContent = ''; if (pics && form.prep) return;
+    let n = 0, left = 0;
     for (const f0 of got) {
-      if (form.files.length >= MAX_FILES) { $('anErr').textContent = 'Up to ' + MAX_FILES + ' photos and files.'; break; }
+      n++;
+      if (room(form, pics) < 1) { left = got.length - n + 1; break; }
+      if (pics && form === F) { form.prep = got.length > 1 ? 'Getting ' + n + ' of ' + got.length + '…' : 'Getting the photo…'; $('anUpPT').textContent = form.prep; $('anSave').disabled = $('anDraft').disabled = true; }
       const mime = f0.type || EXT[(f0.name.split('.').pop() || '').toLowerCase()] || '';
       if (pics ? !/^image\//.test(mime) : !Object.values(EXT).includes(mime)) { $('anErr').textContent = f0.name + (pics ? ' is not a photo.' : ' is not a PDF, Word, Excel or PowerPoint file.'); continue; }
       const f = pics ? await smaller(f0) : f0;
       if (f.size > MAX_MB * 1048576) { $('anErr').textContent = f0.name + ' is over ' + MAX_MB + ' MB.'; continue; }
       form.files.push({ file: f, name: f.name, mime: f.type || mime });
     }
-    if (form === F) drawFiles();
+    if (pics) form.prep = '';
+    if (form !== F) { form.files.forEach(drop); return; }
+    if (left) $('anErr').textContent = limit(pics) + ' ' + left + (left === 1 ? ' was' : ' were') + ' left out.';
+    drawFiles();
   };
   $('anPickP').addEventListener('change', pick(true)); $('anPickF').addEventListener('change', pick(false));
   $('anAdd').onclick = () => openForm(null);
-  $('anCancel').onclick = () => closeModal('anModal');
+  $('anCancel').onclick = () => { if (F.sending) F.stop = true; closeModal('anModal'); };
   async function submit(draft, btn) {
     const msg = $('anErr'), title = $('anName').value.trim(), at = F.later && !draft ? new Date($('anAt').value).getTime() : 0; msg.textContent = '';
     if (!draft && !F.to.size) { msg.textContent = 'Choose who should see it.'; return; }
     if (!title) { msg.textContent = 'Give the announcement a title.'; $('anName').focus(); return; }
     if (F.later && !draft && !(at > Date.now())) { msg.textContent = 'Choose a date and time that is still to come.'; $('anAt').focus(); return; }
     const op = { t: 'ann', put: { id: F.id, title, msg: $('anMsg').value.trim(), to: [...F.to], draft, at } }, form = F;
+    // nothing else can be tapped while it is sent, apart from Cancel, which stops the uploads
+    form.sending = true; const other = btn === $('anSave') ? $('anDraft') : $('anSave'); other.disabled = true; $('anFiles').inert = $('anUpP').inert = $('anUpF').inert = true;
     const ok = await send(op, btn, draft ? 'Saving…' : F.live ? 'Saving…' : at ? 'Scheduling…' : 'Posting…', msg, async () => {
-      for (const f of form.files) {
-        if (!f.file) continue;
+      // three at a time, in the order they were chosen; what was sent is kept, so a second try only sends the rest
+      const todo = form.files.filter(f => f.file), all = todo.length; let done = 0, bad = null;
+      const tell = () => { if (all > 1) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (done < all ? (done + 1) + ' of ' + all + '…' : 'Saving…'); if (all && form === F) $('anUpN').textContent = 'Uploading. Please keep the app open.'; };
+      const next = async () => { while (todo.length && !bad && !form.stop) { const f = todo.shift(); try { await up(f); done++; tell(); } catch (e) { bad = bad || e; } } };
+      const up = async f => {
         const j = await BHBC.call('annfile', { name: f.name, mime: f.mime, data: await to64(f.file) });
         if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'The file was not uploaded. Please try again.' });
         f.fid = j.fid; f.name = j.name || f.name; delete f.file;
-      }
+      };
+      tell(); await Promise.all(Array.from({ length: UPS }, next));
+      if (form.stop) return false;
+      if (bad) throw all > 1 ? Object.assign(new Error(bad.message), { userMessage: done + ' of ' + all + ' uploaded. ' + (bad.userMessage || 'Check the connection.') + ' Tap the button again to send the rest.' }) : bad;
       op.put.files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime }));
     });
+    form.sending = false; if (form === F) { other.disabled = false; $('anFiles').inert = $('anUpP').inert = $('anUpF').inert = false; drawFiles(); }
+    if (form.stop && !ok) { form.files.forEach(drop); toast(draft ? 'Draft not saved.' : 'Stopped. Nothing was posted.'); return; }
     if (!ok) return;
+    form.files.forEach(drop);
     if (form.isNew) localStorage.removeItem(DKEY);
     closeModal('anModal'); fil = draft ? 'draft' : at ? 'later' : 'own';
     // show it at once; the spreadsheet's copy follows
