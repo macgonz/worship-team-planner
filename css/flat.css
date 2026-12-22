@@ -64,7 +64,7 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 /* action words start at the left edge, close together */
 .adadd{width:auto;margin:0;padding:0!important}
 .view>.acts{gap:0 22px;justify-content:flex-start}.view>.acts>button{flex:none;width:auto;padding:0}
-.clsum{text-align:left}#clSum{padding:0}
+.clsum{text-align:center}#clSum{padding:0}
 /* Calendar: what shows is a coloured dot and a word; what is hidden is faint and struck through */
 .clfilt{display:flex;flex-wrap:wrap;gap:0 18px;padding:0 0 6px}
 .clfilt .chip.clchip,.clfilt .chip.clchip[aria-pressed]{min-height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:13.5px;font-weight:500;white-space:nowrap}
@@ -74,7 +74,7 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 #p-calendar .clacts,#p-finance .acts,.view .fnacts{display:flex!important;flex-wrap:wrap;gap:0 24px;justify-content:flex-start}
 #p-calendar .clacts[hidden],#p-finance .acts[hidden],.view .acts [hidden]{display:none!important}
 #p-calendar .clacts button,#p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
-#p-calendar .clsum,#p-calendar .clsum button{text-align:left;justify-content:flex-start}
+#p-calendar .clsum,#p-calendar .clsum button{justify-content:center}
 #p-admin button[aria-pressed]{margin-right:12px}
 .adp>span:last-child,.adp em,.adp i{border-radius:5px!important}
 .modal .btns button,.modal .acts button,.modal .mbtns button,#modal button,#wmodal button,#pmModal button,#fnRModal button,#evsModal button{min-height:44px!important}
@@ -138,3 +138,5 @@ body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-ar
 #cmModal .sheet{display:flex;flex-direction:column;max-height:85vh;max-height:85svh}
 .cmh{display:flex;align-items:flex-start;gap:12px}.cmh>div{flex:1;min-width:0}#cmModal h2{margin:0}.cmh .sub{margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmList{flex:1 1 auto;min-height:150px;overflow:auto;overscroll-behavior:contain}#cmList .pccms{padding:0}#cmModal .pccbox{flex:none}
+/* Calendar: Add and Linked calendars under the month, then Download Summary, all centred */
+#p-calendar .clacts{justify-content:center;margin:12px 0 0}#p-calendar .clacts:not([hidden])+.clsum{margin-top:0}
