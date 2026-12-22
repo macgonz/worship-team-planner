@@ -361,3 +361,4 @@ input[type=search],#adSearch{border-radius:999px}
 .thp i{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--b)}
 .thp i:nth-child(1){top:12px;height:7px;right:45%;background:var(--c)}.thp i:nth-child(2){top:27px;height:46px}.thp i:nth-child(3){bottom:12px;height:16px;border-radius:8px;background:var(--acc)}
 .thp.au i:nth-child(1){background:#171B26}.thp.au i:nth-child(2){background:linear-gradient(90deg,#fff 50%,#22314f 50%)}
+.setacc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.setacc p{margin:0;min-width:0}.setacc button{flex:none;min-height:44px}
