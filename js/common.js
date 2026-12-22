@@ -312,7 +312,7 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['', [['calendar', 'Calendar']]]]],
-  ['ministries', [['Announcement', [['announce', 'Announcement']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Tools', [['tools', 'Tools']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['', [['admin', 'People'], ['groups', 'Groups']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
@@ -343,6 +343,7 @@ $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-t
 // Phones: Schedules and Officers open a menu of their sections above the tab bar.
 // line icons in the tab bar's style; praying hands from Phosphor Icons (MIT, vendor/licenses)
 const SECICON = {
+  Tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   Announcement: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l8 4V6l-8 4zM18.5 9a4 4 0 0 1 0 6"/></svg>',
   'Worship Speaker': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>',
   'Sunday Summary': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
@@ -383,6 +384,7 @@ $('secTitle').addEventListener('click', e => { e.stopPropagation(); const t = ta
 const TOPTABS = ['schedules', 'ministries'];
 const TOPACT = {
   announce: [['anAdd'], []],
+  tools: [['tlAdd'], ['tlFresh']],
   sunday: [['wsum'], ['shareSun', 'auto', 'clear', 'dopen']],
   month: [['msum'], ['segWho', 'segDays', 'rebuildMonth', 'buildYear', 's-pdf', 's-xlsx', 's-gsheet', 's-copy']],
   team: [['addPeople'], []],
@@ -478,7 +480,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.51';
+const APP_VERSION = '3.52';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
@@ -544,3 +546,8 @@ window.BHBC_NOTE = (function () {
   }
   return { set(k, v) { n[k] = v || 0; return update(); }, get total() { return Object.keys(n).reduce((s, k) => s + n[k], 0); } };
 })();
+
+// shown by a page whose part of the spreadsheet's script is not running yet; Super Users get the steps
+window.oldScript = what => `<div class="card pad mnempty"><p>${what} not switched on yet.</p>` + (window.BHBC && BHBC.me && BHBC.me.access === 'super' ?
+  '<p class="sub">The new script has to be deployed first. No new tab is needed in the spreadsheet.</p><ol class="steps"><li>In the spreadsheet, open Extensions, then Apps Script.</li><li>Replace everything in Code.gs with the new script and save it.</li><li>Choose Deploy, then Manage deployments.</li><li>Tap the pencil, choose New version, then Deploy.</li><li>Come back to this page.</li></ol>' :
+  '<p class="sub">Please check again later.</p>') + '</div>';

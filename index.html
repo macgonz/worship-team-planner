@@ -346,6 +346,30 @@
   <div class="anbar"><div class="anchips" id="anFil" role="group" aria-label="Show"></div><button class="pri" id="anAdd" type="button" hidden>+ Create</button></div>
   <div id="anList"><div class="card pad"><p class="sub">Loading…</p></div></div>
 </section>
+<section id="p-tools" class="view" hidden>
+  <div id="tlPick">
+    <div class="anbar"><input id="tlSearch" type="search" placeholder="Search songs" autocomplete="off" aria-label="Search songs"><button id="tlFresh" type="button">Look in Drive again</button><button class="pri" id="tlAdd" type="button">+ Add song</button></div>
+    <div class="anchips tlkeys" id="tlKeys" role="group" aria-label="Key"></div>
+    <div id="tlList"><div class="card pad"><p class="sub">Loading…</p></div></div>
+    <div class="tlbar" id="tlBar" hidden><span id="tlCount" aria-live="polite"></span><button id="tlClear" type="button">Clear</button><button id="tlNext" type="button">Next</button></div>
+  </div>
+  <div id="tlMake" hidden>
+    <button class="tlback" id="tlBack" type="button">Pick songs</button>
+    <div class="card pad tlform">
+      <label for="tlName">File name</label>
+      <input id="tlName" maxlength="90" autocomplete="off">
+      <p class="lbl">Order</p>
+      <p class="hint">Drag the handle to move a song.</p>
+      <ol id="tlOrder"></ol>
+      <p class="lbl">Each song starts</p>
+      <div class="seg" role="group" aria-label="Each song starts"><button type="button" id="tlPage" aria-pressed="true">On a new page</button><button type="button" id="tlFlow" aria-pressed="false">Right after</button></div>
+      <p class="hint" id="tlFlowTip" hidden>A song goes under the one before it only when all of it fits on that page.</p>
+      <div class="tlgo"><button id="tlDocx" type="button">Word file</button><button class="dark" id="tlPdf" type="button">PDF file</button></div>
+      <p class="fieldmsg" id="tlErr" role="alert"></p>
+      <div id="tlDone" role="status" hidden></div>
+    </div>
+  </div>
+</section>
 <section id="p-groups" class="view" hidden>
   <div class="vhead"><div><h2>Groups</h2><p class="sub">Who an announcement can be sent to.</p></div></div>
   <button class="pri adadd" id="grAdd" type="button">+ Add group</button>
@@ -869,6 +893,21 @@
     <div class="sfoot"><button id="anCancel" type="button">Cancel</button><button id="anDraft" type="button">Save draft</button><button class="dark" id="anSave" type="button">Post now</button></div>
   </div>
 </div>
+<div class="modal bs" id="tlModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tlTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="tlTitle">Add a song</h2>
+    <div id="tlFileBox"><p class="lbl">Word file (.docx)</p><div class="mnfl" id="tlFileRow" hidden><span class="mnf doc" id="tlFile"></span></div>
+      <label class="mnup"><input type="file" id="tlPickF" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><span id="tlPickT">Choose file</span></label></div>
+    <div id="tlSongBox"><label for="tlSong">Song title</label>
+      <input id="tlSong" maxlength="100" autocomplete="off"></div>
+    <p class="lbl">Key</p>
+    <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
+    <p class="hint" id="tlHint"></p>
+    <p class="fieldmsg" id="tlSErr" role="alert"></p>
+    <div class="sfoot"><button id="tlCancel" type="button">Cancel</button><button class="dark" id="tlSave" type="button">Add song</button></div>
+  </div>
+</div>
 <div class="modal bs" id="grModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="grTitle">
     <div class="grab" aria-hidden="true"></div>
@@ -918,5 +957,6 @@
 <script src="js/home.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/announce.js"></script>
+<script src="js/tools.js"></script>
 </body>
 </html>

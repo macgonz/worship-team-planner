@@ -117,6 +117,8 @@ function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).lengt
 // the stamp to send with the first load: only when this phone also has the other tabs' copies
 function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!==me.name)return '';
  const keys=['bhbc-pm','bhbc-surv','bhbc-cal'].concat(hasTab('finance')?['bhbc-fin']:[]);
+ // a copy from before the script had announcements is not complete, even when the sheet has not changed since
+ const an=load('bhbc-ann');if(!an||an.me!==me.name||!an.d||an.d.old||!Array.isArray(an.d.list))return '';
  return keys.every(k=>{const x=load(k);return x&&x.me===me.name})?c.stamp:''}
 // changes made on the phone's copy while the load was on its way, put back on top of the newest data
 function replay(ops){ops.forEach(o=>{
@@ -782,6 +784,7 @@ const DUTIES={
  // Worship Speaker: Month and Team only; everyone sees it, the Worship Team admin and Full Access change it
  s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,all:true}};
 const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u',smonth:'s',steam:'s'};
+const GROUPS_WT=['lead','guitar','bass','piano','cajon','singers','rehearsal']; // who counts as the Worship Team, as in the script
 const inDuty=D=>{const me=myName();return !!me&&D.ids.some(r=>(team[r]||[]).includes(me))};
 const dutyView=D=>!ON()||D.all||access()===D.admin||fullish(access())||inDuty(D);
 const dutyEdit=D=>!readOnly&&D.ids.some(r=>canEdit(r));
@@ -937,7 +940,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.';$('meWho').textContent=$('setWho').textContent}
- setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='groups':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce',()=>ON()?'me':'sunday')}
+ setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='groups'&&v!=='tools':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?'))BHBC.logout()};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

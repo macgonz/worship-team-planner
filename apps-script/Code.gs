@@ -27,6 +27,7 @@ var MINUTES_FOLDER_ID = '1REXk7RvRo3O1q8MKRNbxrrhvJkXahfws';
 var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
 // The Drive folder for photos and files attached to announcements (Ministries tab).
 var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
+var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -97,7 +98,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   switch (req.action) {
     case 'load': {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
@@ -116,6 +117,9 @@ function handle_(req) {
     case 'minfile': return minFile_(me, req);
     case 'finfile': return finFile_(me, req);
     case 'annfile': return annFile_(me, req);
+    case 'songs': return songList_(me, req);
+    case 'songfiles': return songFiles_(me, req);
+    case 'songsave': return songSave_(me, req);
     case 'pushsub': return pushSub_(me, req);
     case 'pushunsub': return pushUnsub_(me, req);
     case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, text: nt.text }; }
@@ -424,12 +428,13 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
+var STAMP_V = 's2'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
   seen += PropertiesService.getScriptProperties().getProperty('as_' + me.user) || '';
-  return [ver_(), fv, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
+  return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
   var b = base_(), d = b.all;
@@ -1603,6 +1608,90 @@ function annFile_(me, req) {
 function annFileOk_(fid) {
   try { var ps = DriveApp.getFileById(fid).getParents(); while (ps.hasNext()) if (ps.next().getId() === ANN_FOLDER_ID) return true; } catch (e) {}
   return false;
+}
+
+/* ===================== Ministries: Tools (songs) ===================== */
+// The songs are the Word files in the Worship Songs folder. A song's key is kept in the file's description in Drive
+// ("Key: D"); songs that were there from the start get theirs from the list below. The app puts the picked files together.
+var SONG_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+var SONG_KEY = /^[A-G](#|b)?m?$/;
+var SONG_SEED = {
+  'A': "Dakilang Katapatan|Goodness of God (Key of A) (June 29 version)|Goodness of God (Key of A)|How Great Thou Art|I’d Rather Have Jesus|We Will Glorify - Crown Him|Wonderful, Merciful Savior",
+  'C': "All the Heavens|Behold Our God (Key of C) (November 17 version)|Behold Our God (Key of C)|Christ Our Hope in Life and Death|Crown Him with Many Crowns|God and God Alone (Key of C) (January 26 version)|God and God Alone (Key of C)|Holy Forever|Holy, Holy, Holy|My Worth is Not in What I Own|Now Unto Him|Oh, How Good it is|Whate’er My God Ordains is Right|When I Look Into Your Holiness|Who is on the Lord’s Side|Yet Not I but Through Christ in Me",
+  'D': "A Thousand Hallelujahs|Ang Tanging Alay Ko|At the Cross|Come Behold the Wondrous Mystery|Come Thou Fount of Every Blessing|Count Your Blessings|Fairest Lord Jesus (Key of D) (June 29 version)|Fairest Lord Jesus (Key of D)|Faith is the Victory|Give of Your Best to the Master|Have I Done My Best for Jesus|Have Thine Own Way, Lord|Heart of Worship|Help Us See Christ|Here I Am to Worship (Key of D) (March 30 version)|Here I Am to Worship (Key of D)|I Offer My Life|In Christ Alone|Jesus Name Above All Names - No Other Name|Katapatan Mo, Oh Diyos|Kay Buti-BUTI Mo Panginoon|King of Kings|Living Hope|My Faith Looks Up to Thee|O Church Arise (Key of D)|O Lord My Rock and My Redeemer|Only One Life to Offer|Refiner’s Fire - Lord I Give You My Heart (Medley)|Take My Life and Let it Be|The Love of God|Tunay Kang Matapat|Worthy of Worship",
+  'E': "All Hail the Power of Jesus Name|Hark the Herald Angels Sing|I Adore You|Lily of the Valley|Praise to the Lord the Almighty (Key of E) (October 6 version)|Praise to the Lord the Almighty (Key of E)|Take Time to Be Holy|The Wonder of Your Love|Tis So Sweet to Trust|We Give You Glory (Key of E)",
+  'F': "All Glory Be to Christ|Jesus is All the World to Me|Search Me, O God|We Give You Glory (Key of F)",
+  'G': "Goodness of God (Key of G)|I Am Resolved|I Stand Amazed in the Presence|Leaning on the Everlasting Arms|Magnificent|May the Lord Find Us Faithful|O Come All Ye Faithful|O Worship the King|Potter’s Hand|Redeemed How I Love to Proclaim it|Til We Meet (Benediction)|To God Be the Glory|Two Hands, One Heart|We Preach Christ (Key of G) (November 17 version)|We Preach Christ (Key of G)|Will Jesus Find Us Watching"
+};
+// the Worship Team, and every kind of admin
+function canSong_(me) {
+  if (me.access !== 'user') return true;
+  var team = base_().all.team || {};
+  return WT.some(function (r) { return (team[r] || []).indexOf(me.name) >= 0; });
+}
+function songNo_() { return { ok: false, error: 'Only the Worship Team and admins can use the songs.' }; }
+// [{ id, n: title, k: key, m: changed (ms) }], kept for six hours; fresh = look in Drive again
+function songs_(fresh) {
+  var list = fresh ? null : cacheGet_('songs1');
+  if (list) return list;
+  var seed = {}; Object.keys(SONG_SEED).forEach(function (k) { SONG_SEED[k].split('|').forEach(function (n) { seed[n] = k; }); });
+  list = [];
+  var it = DriveApp.getFolderById(SONG_FOLDER_ID).getFiles();
+  while (it.hasNext()) {
+    var f = it.next(), name = f.getName();
+    if (!/\.docx$/i.test(name)) continue;
+    name = name.replace(/\.docx$/i, '');
+    var said = /^Key:\s*(\S*)/.exec(f.getDescription() || ''), k = said ? said[1] : seed[name] || '';
+    list.push({ id: f.getId(), n: name, k: SONG_KEY.test(k) ? k : '', m: f.getLastUpdated().getTime() });
+  }
+  list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
+  cachePut_('songs1', list, 21600);
+  return list;
+}
+function songList_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  return { ok: true, songs: songs_(!!req.fresh) };
+}
+// req: { ids }. The Word files, as many as fit in one answer; the app asks again for the rest.
+function songFiles_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var out = {}, size = 0, known = {};
+  songs_().forEach(function (s) { known[s.id] = s; });
+  (req.ids || []).slice(0, 30).some(function (id) {
+    id = String(id);
+    if (!known[id]) { out[id] = null; return false; } // only files from the songs folder
+    try { var b = DriveApp.getFileById(id).getBlob().getBytes(); size += b.length; out[id] = Utilities.base64Encode(b); } catch (e) { out[id] = null; }
+    return size > 6 * 1048576;
+  });
+  return { ok: true, files: out };
+}
+// req: { name, key, data (base64) } adds a song; { id, key } changes the key of one
+function songSave_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var key = str_(req.key, 4); if (key && !SONG_KEY.test(key)) return { ok: false, error: 'Choose a key.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var list = songs_(), s;
+    if (req.id) {
+      s = list.filter(function (x) { return x.id === String(req.id); })[0];
+      if (!s) return { ok: false, error: 'That song is no longer in the Worship Songs folder.' };
+      DriveApp.getFileById(s.id).setDescription('Key: ' + key); s.k = key;
+    } else {
+      var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-').replace(/\.docx$/i, ''), bytes = Utilities.base64Decode(req.data || '');
+      if (!name) return { ok: false, error: 'Give the song a title.' };
+      if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+      if (bytes.length < 100 || bytes[0] !== 80 || bytes[1] !== 75) return { ok: false, error: 'Use a Word file (.docx).' };
+      list = songs_(true);
+      if (list.some(function (x) { return x.n.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'There is already a song named ' + name + '. For another version, add the key or the date to the title.' };
+      var f = DriveApp.getFolderById(SONG_FOLDER_ID).createFile(Utilities.newBlob(bytes, SONG_MIME, name + '.docx'));
+      f.setDescription('Key: ' + key);
+      s = { id: f.getId(), n: name, k: key, m: Date.now() }; list.push(s);
+      list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
+      sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Added the song ' + name]]);
+    }
+    cachePut_('songs1', list, 21600);
+    return { ok: true, song: s };
+  } finally { lock.releaseLock(); }
 }
 // op: { t:'ann', put: { id, title, msg, to: [group ids], files, draft, at (ms, when scheduled) } } or { t:'ann', del: id }
 // Returns { log, push }, or null when this person may not change that announcement.
