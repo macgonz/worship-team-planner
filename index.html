@@ -362,6 +362,7 @@
 </section>
 <section id="p-tools" class="view" hidden>
   <div id="tlPick">
+    <div class="seg tltype" role="group" aria-label="Type of songs"><button type="button" id="tlTypeL">Lyrics only</button><button type="button" id="tlTypeC">With chords</button></div>
     <div class="anbar"><input id="tlSearch" type="search" placeholder="Search songs" autocomplete="off" aria-label="Search songs"><button id="tlFresh" type="button">Look in Drive again</button><button class="pri" id="tlAdd" type="button">+ Add song</button></div>
     <div class="anchips tlkeys" id="tlKeys" role="group" aria-label="Key"></div>
     <div id="tlList"><div class="card pad"><p class="sub">Loading…</p></div></div>
@@ -372,12 +373,10 @@
     <div class="card pad tlform">
       <label for="tlName">File name</label>
       <input id="tlName" maxlength="90" autocomplete="off">
-      <p class="lbl">Order</p>
-      <p class="hint">Drag the handle to move a song.</p>
-      <ol id="tlOrder"></ol>
-      <p class="lbl">Each song starts</p>
-      <div class="seg" role="group" aria-label="Each song starts"><button type="button" id="tlPage" aria-pressed="true">On a new page</button><button type="button" id="tlFlow" aria-pressed="false">Right after</button></div>
-      <p class="hint" id="tlFlowTip" hidden>A song goes under the one before it only when all of it fits on that page.</p>
+      <p class="lbl" id="tlOrdT">Order</p>
+      <p class="hint" id="tlOrdH">Hold a song and drag it. Or tap it and choose its place.</p>
+      <ol id="tlOrder" aria-labelledby="tlOrdT" aria-describedby="tlOrdH"></ol>
+      <p class="vh" id="tlSay" aria-live="polite"></p>
       <button class="dark tlsee" id="tlSee" type="button">Preview</button>
       <div class="tlgo"><button id="tlDocx" type="button">Word file</button><button id="tlPdf" type="button">PDF file</button></div>
       <p class="fieldmsg" id="tlErr" role="alert"></p>
@@ -936,7 +935,7 @@
 <div class="modal tlpv" id="tlView" hidden>
   <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tlPvT">
     <header><button id="tlPvX" type="button">Close</button><h2 id="tlPvT">Preview</h2><button id="tlPvZ" type="button" aria-pressed="false">Zoom in</button></header>
-    <div class="tlpvs"><div class="seg" role="group" aria-label="Each song starts"><button type="button" id="tlPvPage">On a new page</button><button type="button" id="tlPvFlow">Right after</button></div><p id="tlPvN" role="status"></p></div>
+    <div class="tlpvs"><p id="tlPvN" role="status"></p></div>
     <div class="tlpages" id="tlPages" tabindex="0" aria-label="Pages"></div>
     <footer><button id="tlPvDocx" type="button">Word file</button><button class="dark" id="tlPvPdf" type="button">PDF file</button></footer>
   </div>
@@ -949,7 +948,7 @@
       <label class="mnup"><input type="file" id="tlPickF" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><span id="tlPickT">Choose file</span></label></div>
     <div id="tlSongBox"><label for="tlSong">Song title</label>
       <input id="tlSong" maxlength="100" autocomplete="off"></div>
-    <p class="lbl">Key</p>
+    <p class="lbl" id="tlKeyT">Key</p>
     <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
     <p class="hint" id="tlHint"></p>
     <p class="fieldmsg" id="tlSErr" role="alert"></p>

@@ -28,7 +28,8 @@ var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
 // The Drive folder for photos and files attached to announcements (Hopefuls tab).
 var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
 var PASTOR_FOLDER_ID = '1QWtII8pNGBJr1Cq-CKP64Aa8CyBGqfYN'; // photos of Pastor's Corner
-var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs
+var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs (with chords)
+var LYRICS_FOLDER_ID = '1QH-NuQNSriXpEcaniJjqRZXtBqfGWBtm'; // Songs Lyrics (lyrics only)
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -1739,7 +1740,7 @@ function writePCC_(me, op) {
 }
 
 /* ===================== Ministries: Tools (songs) ===================== */
-// The songs are the Word files in the Worship Songs folder. A song's key is kept in the file's description in Drive
+// The songs are the Word files in two folders: with chords (type c) and lyrics only (type l, no keys). A song's key is kept in the file's description in Drive
 // ("Key: D"); songs that were there from the start get theirs from the list below. The app puts the picked files together.
 var SONG_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 var SONG_KEY = /^[A-G](#|b)?m?$/;
@@ -1758,49 +1759,54 @@ function canSong_(me) {
   return WT.some(function (r) { return (team[r] || []).indexOf(me.name) >= 0; });
 }
 function songNo_() { return { ok: false, error: 'Only the Worship Team and admins can use the songs.' }; }
+function songType_(req) { return req.type === 'l' ? 'l' : 'c'; }
+function songFolder_(type) { return DriveApp.getFolderById(type === 'l' ? LYRICS_FOLDER_ID : SONG_FOLDER_ID); }
+function songCache_(type) { return type === 'l' ? 'songsl1' : 'songs1'; }
 // [{ id, n: title, k: key, m: changed (ms) }], kept for six hours; fresh = look in Drive again
-function songs_(fresh) {
-  var list = fresh ? null : cacheGet_('songs1');
+function songs_(type, fresh) {
+  var list = fresh ? null : cacheGet_(songCache_(type));
   if (list) return list;
   var seed = {}; Object.keys(SONG_SEED).forEach(function (k) { SONG_SEED[k].split('|').forEach(function (n) { seed[n] = k; }); });
   list = [];
-  var it = DriveApp.getFolderById(SONG_FOLDER_ID).getFiles();
+  var it = songFolder_(type).getFiles();
   while (it.hasNext()) {
     var f = it.next(), name = f.getName();
     if (!/\.docx$/i.test(name)) continue;
     name = name.replace(/\.docx$/i, '');
-    var said = /^Key:\s*(\S*)/.exec(f.getDescription() || ''), k = said ? said[1] : seed[name] || '';
+    var said = type === 'l' ? null : /^Key:\s*(\S*)/.exec(f.getDescription() || ''), k = type === 'l' ? '' : said ? said[1] : seed[name] || '';
     list.push({ id: f.getId(), n: name, k: SONG_KEY.test(k) ? k : '', m: f.getLastUpdated().getTime() });
   }
   list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
-  cachePut_('songs1', list, 21600);
+  cachePut_(songCache_(type), list, 21600);
   return list;
 }
 function songList_(me, req) {
   if (!canSong_(me)) return songNo_();
-  return { ok: true, songs: songs_(!!req.fresh) };
+  var type = songType_(req);
+  return { ok: true, type: type, songs: songs_(type, !!req.fresh) };
 }
-// req: { ids }. The Word files, as many as fit in one answer; the app asks again for the rest.
+// req: { type, ids }. The Word files, as many as fit in one answer; the app asks again for the rest.
 function songFiles_(me, req) {
   if (!canSong_(me)) return songNo_();
   var out = {}, size = 0, known = {};
-  songs_().forEach(function (s) { known[s.id] = s; });
+  songs_(songType_(req)).forEach(function (s) { known[s.id] = s; });
   (req.ids || []).slice(0, 30).some(function (id) {
     id = String(id);
-    if (!known[id]) { out[id] = null; return false; } // only files from the songs folder
+    if (!known[id]) { out[id] = null; return false; } // only files from the songs folders
     try { var b = DriveApp.getFileById(id).getBlob().getBytes(); size += b.length; out[id] = Utilities.base64Encode(b); } catch (e) { out[id] = null; }
     return size > 6 * 1048576;
   });
   return { ok: true, files: out };
 }
-// req: { name, key, data (base64) } adds a song; { id, key } changes the key of one
+// req: { type, name, key, data (base64) } adds a song; { id, key } changes the key of one with chords
 function songSave_(me, req) {
   if (!canSong_(me)) return songNo_();
-  var key = str_(req.key, 4); if (key && !SONG_KEY.test(key)) return { ok: false, error: 'Choose a key.' };
+  var type = songType_(req), key = type === 'l' ? '' : str_(req.key, 4); if (key && !SONG_KEY.test(key)) return { ok: false, error: 'Choose a key.' };
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    var list = songs_(), s;
+    var list = songs_(type), s;
     if (req.id) {
+      if (type === 'l') return { ok: false, error: 'Lyrics have no key.' };
       s = list.filter(function (x) { return x.id === String(req.id); })[0];
       if (!s) return { ok: false, error: 'That song is no longer in the Worship Songs folder.' };
       DriveApp.getFileById(s.id).setDescription('Key: ' + key); s.k = key;
@@ -1809,15 +1815,15 @@ function songSave_(me, req) {
       if (!name) return { ok: false, error: 'Give the song a title.' };
       if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
       if (bytes.length < 100 || bytes[0] !== 80 || bytes[1] !== 75) return { ok: false, error: 'Use a Word file (.docx).' };
-      list = songs_(true);
-      if (list.some(function (x) { return x.n.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'There is already a song named ' + name + '. For another version, add the key or the date to the title.' };
-      var f = DriveApp.getFolderById(SONG_FOLDER_ID).createFile(Utilities.newBlob(bytes, SONG_MIME, name + '.docx'));
-      f.setDescription('Key: ' + key);
+      list = songs_(type, true);
+      if (list.some(function (x) { return x.n.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'There is already a song named ' + name + '. For another version, add ' + (type === 'l' ? 'the date' : 'the key or the date') + ' to the title.' };
+      var f = songFolder_(type).createFile(Utilities.newBlob(bytes, SONG_MIME, name + '.docx'));
+      if (type === 'c') f.setDescription('Key: ' + key);
       s = { id: f.getId(), n: name, k: key, m: Date.now() }; list.push(s);
       list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
-      sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Added the song ' + name]]);
+      sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Added the ' + (type === 'l' ? 'lyrics ' : 'song ') + name]]);
     }
-    cachePut_('songs1', list, 21600);
+    cachePut_(songCache_(type), list, 21600);
     return { ok: true, song: s };
   } finally { lock.releaseLock(); }
 }

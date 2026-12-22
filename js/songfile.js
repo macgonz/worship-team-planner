@@ -1,6 +1,6 @@
 /* Combines song files (Word .docx) into one Word file or one PDF, on this device.
-   Word: every song keeps its own page setup, columns and styles, as a section of the new file.
-   PDF: the text is laid out from each song's own spacing, tabs and fonts, so a chord stays above its word.
+   Each song is laid out from its own spacing, tabs and fonts, so a chord stays above its word, then set in two columns:
+   short songs share a page. The Word file, the PDF and the preview all use the same pages.
    Used by the Tools page (js/tools.js). Loaded only when a file is made. */
 'use strict';
 window.SONGFILE = (function () {
@@ -61,92 +61,7 @@ window.SONGFILE = (function () {
     return { title: name || l[0] || '', key };
   }
 
-  /* ---------- Word ---------- */
-  const PARA = ['pStyle', 'rStyle', 'tblStyle', 'basedOn', 'next', 'link', 'styleLink', 'numStyleLink'];
-  // songs: from open(); newPage[i]: song i starts on a new page
-  async function word(songs, newPage) {
-    const first = songs[0], out = first.doc, imp = n => out.importNode(n, true);
-    const st = xml(`<w:styles xmlns:w="${W}"/>`), nb = xml(`<w:numbering xmlns:w="${W}"/>`), absN = [], numN = [], body = [];
-    let nid = 0;
-    songs.forEach((s, i) => {
-      const pre = 's' + (i + 1) + '_', root = s.styles.documentElement, dd = kid(root, 'docDefaults');
-      const dr = kid(kid(dd, 'rPrDefault'), 'rPr'), dp = kid(kid(dd, 'pPrDefault'), 'pPr');
-      let normal = '';
-      kids(root, 'style').forEach(x0 => {
-        const x = st.importNode(x0, true), type = at(x, 'type'), id = at(x, 'styleId'), def = on0(at(x, 'default'));
-        x.setAttributeNS(W, 'w:styleId', pre + id); x.removeAttributeNS(W, 'default');
-        const nm = kid(x, 'name'); if (nm) nm.setAttributeNS(W, 'w:val', (at(nm, 'val') || id) + ' (song ' + (i + 1) + ')');
-        PARA.forEach(t => kids(x, t).forEach(n => n.setAttributeNS(W, 'w:val', pre + at(n, 'val'))));
-        if (type === 'paragraph' && def) normal = pre + id;
-        // the file's own defaults go into its base styles, so songs with different defaults don't change each other
-        if (type === 'paragraph' && !kid(x, 'basedOn')) { fill(x, 'pPr', dp); fill(x, 'rPr', dr); }
-        st.documentElement.appendChild(x);
-      });
-      if (!normal) {
-        normal = pre + 'Base'; const x = st.importNode(xml(`<w:style xmlns:w="${W}" w:type="paragraph" w:styleId="${normal}"><w:name w:val="Base (song ${i + 1})"/></w:style>`).documentElement, true);
-        fill(x, 'pPr', dp); fill(x, 'rPr', dr); st.documentElement.appendChild(x);
-      }
-      // lists
-      const map = {};
-      if (s.numb) {
-        const am = {};
-        kids(s.numb.documentElement, 'abstractNum').forEach(a0 => { const a = nb.importNode(a0, true), id = ++nid; am[at(a, 'abstractNumId')] = id; a.setAttributeNS(W, 'w:abstractNumId', id);
-          ['nsid', 'tmpl'].forEach(t => kids(a, t).forEach(n => n.remove())); PARA.forEach(t => [...a.getElementsByTagNameNS(W, t)].forEach(n => n.setAttributeNS(W, 'w:val', pre + at(n, 'val')))); absN.push(a); });
-        kids(s.numb.documentElement, 'num').forEach(a0 => { const a = nb.importNode(a0, true), id = ++nid; map[at(a, 'numId')] = id; a.setAttributeNS(W, 'w:numId', id);
-          const r = kid(a, 'abstractNumId'); if (r) r.setAttributeNS(W, 'w:val', am[at(r, 'val')] || 0); numN.push(a); });
-      }
-      const renum = n => [...n.getElementsByTagNameNS(W, 'numId')].forEach(x => { const v = at(x, 'val'); if (v !== '0') x.setAttributeNS(W, 'w:val', map[v] || 0); });
-      [...st.documentElement.childNodes].filter(x => (at(x, 'styleId') || '').startsWith(pre)).forEach(renum);
-      const nodes = kids(s.body).map(n => imp(n)), last = nodes.length && nodes[nodes.length - 1].localName === 'sectPr' ? nodes.pop() : imp(xml(`<w:sectPr xmlns:w="${W}"><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`).documentElement);
-      nodes.forEach(n => {
-        renum(n); ['pStyle', 'rStyle', 'tblStyle'].forEach(t => [...n.getElementsByTagNameNS(W, t)].forEach(x => x.setAttributeNS(W, 'w:val', pre + at(x, 'val'))));
-        (n.localName === 'p' ? [n] : [...n.getElementsByTagNameNS(W, 'p')]).forEach(p => {
-          let pp = kid(p, 'pPr'); if (!pp) { pp = out.createElementNS(W, 'w:pPr'); p.insertBefore(pp, p.firstChild); }
-          if (!kid(pp, 'pStyle')) { const x = out.createElementNS(W, 'w:pStyle'); x.setAttributeNS(W, 'w:val', normal); pp.insertBefore(x, pp.firstChild); }
-          [...p.attributes].filter(a => /paraId|textId|rsid/i.test(a.name)).forEach(a => p.removeAttributeNode(a));
-        });
-      });
-      // how this song's section starts belongs to its first section
-      const secs = nodes.flatMap(n => [...n.getElementsByTagNameNS(W, 'sectPr')]).concat(last);
-      kids(secs[0], 'type').forEach(n => n.remove());
-      const ty = out.createElementNS(W, 'w:type'); ty.setAttributeNS(W, 'w:val', i && !newPage[i] ? 'continuous' : 'nextPage'); secs[0].insertBefore(ty, secs[0].firstChild);
-      if (i < songs.length - 1) {
-        if (!newPage[i + 1]) { // some room before a song that follows on the same page
-          // two empty lines: the one that ends a section can be left out when the file is shown
-          [500, 20].forEach(line => { const g = out.createElementNS(W, 'w:p'), gp = out.createElementNS(W, 'w:pPr'), sp = out.createElementNS(W, 'w:spacing');
-            Object.entries({ before: 0, after: 0, line, lineRule: 'exact' }).forEach(([k, v]) => sp.setAttributeNS(W, 'w:' + k, v)); gp.appendChild(sp); g.appendChild(gp); nodes.push(g); });
-        }
-        let p = nodes[nodes.length - 1];
-        if (!p || p.localName !== 'p' || p.getElementsByTagNameNS(W, 'sectPr').length) { p = out.createElementNS(W, 'w:p'); p.appendChild(out.createElementNS(W, 'w:pPr')); nodes.push(p); }
-        const pp = kid(p, 'pPr'), ch = kid(pp, 'pPrChange'); pp.insertBefore(last, ch); // after everything else in pPr
-      } else nodes.push(last);
-      body.push(...nodes);
-    });
-    while (first.body.firstChild) first.body.firstChild.remove();
-    body.forEach(n => first.body.appendChild(n));
-    absN.concat(numN).forEach(n => nb.documentElement.appendChild(n));
-    const ser = d => { const t = new XMLSerializer().serializeToString(d); return /^<\?xml/.test(t) ? t : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + t; };
-    const z = new JSZip(), R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-    z.file('[Content_Types].xml', H + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
-      `<Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/><Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/></Types>`);
-    z.file('_rels/.rels', H + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
-    z.file('word/_rels/document.xml.rels', H + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${R}/numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${R}/settings" Target="settings.xml"/></Relationships>`);
-    z.file('word/settings.xml', H + `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
-    z.file('word/document.xml', ser(out)); z.file('word/styles.xml', ser(st)); z.file('word/numbering.xml', ser(nb));
-    return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: CT + 'document' });
-  }
   const on0 = v => v != null && !/^(0|false|off)$/i.test(v);
-  const PORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl'];
-  const RORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'];
-  // add to a style's pPr or rPr the settings it doesn't have yet, keeping Word's fixed order
-  function fill(style, name, from) {
-    if (!from) return;
-    const doc = style.ownerDocument; let box = kid(style, name);
-    if (!box) { box = doc.createElementNS(W, 'w:' + name); const next = kids(style).find(n => ['tblPr', 'trPr', 'tcPr', 'tblStylePr'].concat(name === 'pPr' ? ['rPr'] : []).includes(n.localName)); style.insertBefore(box, next || null); }
-    kids(from).forEach(f => { const h = kid(box, f.localName); if (!h) box.appendChild(doc.importNode(f, true)); else [...f.attributes].forEach(a => { if (!h.hasAttributeNS(a.namespaceURI, a.localName) && a.namespaceURI !== XMLNS) h.setAttributeNS(a.namespaceURI, a.name, a.value); }); });
-    const ord = name === 'pPr' ? PORDER : RORDER, ix = n => { const i = ord.indexOf(n.localName); return i < 0 ? 999 : i; };
-    kids(box).map((n, i) => [n, i]).sort((a, b) => ix(a[0]) - ix(b[0]) || a[1] - b[1]).forEach(x => box.appendChild(x[0]));
-  }
 
   /* ---------- fonts (sizes in points) ---------- */
   // letter widths in 1/2048 of the size, as Word measures them (jsPDF rounds its own, which moves chords)
@@ -178,7 +93,7 @@ window.SONGFILE = (function () {
       case 'b': o.b = on(n); break; case 'i': o.i = on(n); break; case 'caps': o.caps = on(n); break; case 'vanish': o.hide = on(n); break;
       case 'u': o.u = v !== 'none'; break; case 'color': o.color = /^[0-9a-f]{6}$/i.test(v) ? v : ''; break; case 'vertAlign': o.va = v; break; case 'position': o.pos = +v / 2 || 0; break; case 'spacing': o.sp = +v / 20 || 0; break; } }); return o; };
     const P = (o, p) => { if (!p) return o; o = Object.assign({}, o); kids(p).forEach(n => { switch (n.localName) {
-      case 'jc': o.jc = at(n, 'val'); break; case 'contextualSpacing': o.ctx = on(n); break; case 'pageBreakBefore': o.pb = on(n); break;
+      case 'jc': o.jc = at(n, 'val'); break; case 'contextualSpacing': o.ctx = on(n); break;
       case 'spacing': o.before = on0(at(n, 'beforeAutospacing')) ? 280 : num(n, 'before', o.before); o.after = on0(at(n, 'afterAutospacing')) ? 280 : num(n, 'after', o.after); if (at(n, 'line')) { o.line = num(n, 'line', 240); o.rule = at(n, 'lineRule') || 'auto'; } break;
       case 'ind': o.left = num(n, 'left', num(n, 'start', o.left)); o.right = num(n, 'right', num(n, 'end', o.right)); if (at(n, 'hanging')) o.firstL = -num(n, 'hanging', 0); else o.firstL = num(n, 'firstLine', o.firstL); break;
       case 'tabs': { const t = new Map((o.tabs || []).map(x => [x[0], x[1]])); kids(n, 'tab').forEach(x => { const ps = num(x, 'pos', 0), v = at(x, 'val'); if (v === 'clear') t.delete(ps); else if (v !== 'bar') t.set(ps, v); }); o.tabs = [...t].sort((a, b) => a[0] - b[0]); break; }
@@ -190,7 +105,7 @@ window.SONGFILE = (function () {
       if (f.face === 'helvetica') { const t = (f.cal ? CALIBRI : ARIAL)[r.b ? 1 : 0]; let w = 0; for (const c of str) w += t[c] || 1139; return w * r.size * f.k / 2048; }
       pdf.setFont(f.face, r.b ? 'bold' : 'normal'); return pdf.getStringUnitWidth(str, { doKerning: false }) * r.size;
     };
-    const paras = [], secs = []; let loose = false;
+    const paras = [], secs = [];
     const walk = n => {
       if (n.localName === 'tbl') { [...n.getElementsByTagNameNS(W, 'p')].forEach(walk); return; }
       if (n.localName !== 'p') return;
@@ -204,10 +119,9 @@ window.SONGFILE = (function () {
         kids(run).forEach(c => { switch (c.localName) {
           case 't': { let t = c.textContent.replace(/[\r\n]+/g, ' '); if (c.getAttribute('xml:space') !== 'preserve') t = t.replace(/^[ \t]+|[ \t]+$/g, ''); t = plain(t).replace(/\t/g, ' '); if (q.caps) t = t.toUpperCase(); if (t) bits.push({ t, r: q }); break; }
           case 'tab': case 'ptab': bits.push({ tab: 1, r: q }); break; case 'noBreakHyphen': bits.push({ t: '-', r: q }); break;
-          case 'br': case 'cr': bits.push({ br: at(c, 'type') || 'line', r: q }); break; } });
+          case 'br': case 'cr': bits.push({ br: 1, r: q }); break; } });
       });
       p.bits = bits; p.mark = R(r, kid(pp, 'rPr')); paras.push(p);
-      bits.forEach(b => { if (b.t && b.t.trim() && !fontOf(b.r.font).exact) loose = true; });
       const sp = kid(pp, 'sectPr'); if (sp) secs.push({ sp, end: paras.length });
     };
     kids(s.body).forEach(walk); secs.push({ sp: kid(s.body, 'sectPr'), end: paras.length });
@@ -218,28 +132,27 @@ window.SONGFILE = (function () {
       const sz = kid(sp, 'pgSz'), mg = kid(sp, 'pgMar'), co = kid(sp, 'cols'), w = T(num(sz, 'w', 11906)), h = T(num(sz, 'h', 16838)), ml = T(num(mg, 'left', 720)) + T(num(mg, 'gutter', 0)), mr = T(num(mg, 'right', 720));
       const own = kids(co, 'col'), n = Math.max(1, Math.min(6, own.length || num(co, 'num', 1))), gap = T(num(co, 'space', 720)), inner = w - ml - mr; let x = ml;
       const cols = own.length && !on0(at(co, 'equalWidth')) ? own.map(c => { const o = { x, w: T(num(c, 'w', 1000)) }; x += o.w + T(num(c, 'space', 0)); return o; }) : Array.from({ length: n }, (_, i) => ({ x: ml + i * ((inner - gap * (n - 1)) / n + gap), w: (inner - gap * (n - 1)) / n }));
-      const pg = { w, h, top: Math.abs(T(num(mg, 'top', 720))), bottom: Math.abs(T(num(mg, 'bottom', 720))), cols, cont: at(kid(sp, 'type'), 'val') === 'continuous' };
+      const pg = { w, h, top: Math.abs(T(num(mg, 'top', 720))), bottom: Math.abs(T(num(mg, 'bottom', 720))), cols };
       const L = []; let prev = null;
       paras.slice(from, end).forEach(p => {
         const ctx = prev && p.ctx && prev.ctx && prev.sid === p.sid; // same style: no space between
         let gapB = T(p.before); if (prev) { if (ctx) gapB = 0; gapB = Math.max(gapB, prev.ctx && prev.sid === p.sid ? 0 : T(prev.after)); }
         const w0 = cols[0].w, left = T(p.left), right = w0 - T(p.right); let line = null, x0 = 0, nth = 0;
-        const start = () => { line = { it: [], up: 0, dn: 0, before: nth ? 0 : gapB, brk: '' }; x0 = left + (nth ? 0 : T(p.firstL)); nth++; };
+        const start = () => { line = { it: [], up: 0, dn: 0, before: nth ? 0 : gapB }; x0 = left + (nth ? 0 : T(p.firstL)); nth++; };
         const size = r => { const f = fontOf(r.font); line.up = Math.max(line.up, f.up * r.size + (r.pos || 0)); line.dn = Math.max(line.dn, f.dn * r.size); };
-        const done = brk => {
+        const done = () => {
           if (!line.up) size(p.mark);
           const mul = p.rule === 'auto' ? p.line / 240 : 0, H = line.up + line.dn; line.h = mul ? H * mul : p.rule === 'exact' ? T(p.line) : Math.max(H, T(p.line)); line.base = line.h - line.dn;
           const vis = line.it.filter(i => i.t.trim()), endX = vis.length ? vis[vis.length - 1].x + vis[vis.length - 1].w : left;
-          const sh = p.jc === 'center' ? (right - endX - 0) / 2 - 0 : p.jc === 'right' || p.jc === 'end' ? right - endX : 0; if (sh > 0) { const lead = p.jc === 'center' ? 0 : 0; line.it.forEach(i => { i.x += sh + lead; }); }
-          line.brk = brk || ''; L.push(line);
+          const sh = p.jc === 'center' ? (right - endX) / 2 : p.jc === 'right' || p.jc === 'end' ? right - endX : 0; if (sh > 0) line.it.forEach(i => { i.x += sh; });
+          line.c = p.jc === 'center'; L.push(line);
         };
         start();
-        if (p.pb) line.pb = true;
         // words: split so that a line can only turn at a space
         const words = []; p.bits.forEach(b => { if (!b.t) { words.push(b); return; } b.t.split(/( +)/).forEach(t => { if (t) words.push({ t, r: b.r }); }); });
         for (let i = 0; i < words.length; i++) {
           const b = words[i];
-          if (b.br) { size(b.r); done(b.br); start(); continue; }
+          if (b.br) { size(b.r); done(); start(); continue; }
           if (b.tab) { size(b.r); const own2 = p.tabs.find(t => T(t[0]) > x0 + .05), hang = p.firstL < 0 && x0 < left - .5 ? left : 0; let nx = own2 ? T(own2[0]) : (Math.floor((x0 + .05) / 36) + 1) * 36; if (hang && hang < nx) nx = hang; if (own2 && nx > right + 200) nx = (Math.floor((x0 + .05) / 36) + 1) * 36;
             if (nx > right && line.it.some(z => z.t.trim())) { done(); start(); continue; } x0 = nx; continue; }
           const f = fontOf(b.r.font), w = wide(b.t, b.r, f);
@@ -256,53 +169,137 @@ window.SONGFILE = (function () {
       });
       from = end; return { pg, L };
     });
-    return { parts, loose };
+    return { parts };
   }
   const CHORD = /^[(\[|:]*[A-G][#b♯♭]?(?:m|maj|min|M|sus|add|dim|aug|\+)*\d*(?:sus\d?|add\d+|maj\d|b\d|#\d)*(?:\/[A-G][#b]?)?[)\]|:,.]*$/;
   const HEAD = /^[\[(]?(verse|chorus|refrain|koro|bridge|pre-?chorus|intro|interlude|instrumental|ending|outro|tag|coda|taludtod|stanza|unang|ikalawang|ikatlong)\b.{0,14}$/i, said = l => l.it.map(i => i.t).join('').trim();
   // a line of chords only: it must stay with the words under it
   const chords = l => { const w = l.it.map(i => i.t).join('').split(/[\s\xa0]+|-+/).filter(x => /[A-Za-z]/.test(x)); return w.length > 0 && w.every(x => CHORD.test(x)); };
-  // put lines into columns no taller than H; next is the first line that did not fit on this page
-  function pour(L, n, H, keep) {
-    let c = 0, y = 0, most = 0, fresh = true, turned = false;
-    for (let i = 0; i < L.length; i++) {
-      const l = L[i];
-      if (turned && fresh && blank(l) && !l.brk) continue; // no empty line at the top after an automatic turn
-      const b = fresh && i ? 0 : l.before;
-      // chords keep the words under them, and a heading keeps the first line under it
-      let pair = 0;
-      if (!fresh && !l.brk) for (let j = i; j < i + 3 && L[j + 1] && !blank(L[j]) && !blank(L[j + 1]) && !L[j].brk && ((j === i && HEAD.test(said(L[j]))) || (chords(L[j]) && !chords(L[j + 1]))); j++) pair += L[j + 1].before + L[j + 1].h;
-      if (l.pb && i || (!fresh && y + b + l.h + pair > H + .5)) { if (++c >= n || l.pb && i) return { next: i, most }; y = 0; fresh = true; turned = true; i--; if (l.pb) l.pb = false; continue; }
-      if (keep) keep(l, c, y + b);
-      y += b + l.h; most = Math.max(most, y); fresh = false;
-      if (l.brk === 'column') { if (++c >= n) return { next: i + 1, most }; y = 0; fresh = true; turned = false; } else if (l.brk === 'page') return { next: i + 1, most };
-    }
-    return { next: L.length, most };
+  /* ---------- two columns ---------- */
+  // Every song is set to half a page wide. Short songs share a page; a song too long for one column goes on in the next.
+  const PW = 595.3, PH = 841.9, SIDE = 34, TOP = 36, GAP = 26, CW = (PW - 2 * SIDE - GAP) / 2, H = PH - 2 * TOP, SEP = 30;
+  const SIZE = { l: [12.5, 10.5], c: [11.5, 9.5] }; // text size, usual and smallest: lyrics only, with chords
+  const endOf = l => l.it.length ? l.it[l.it.length - 1].x + l.it[l.it.length - 1].w : 0, ends = ls => Math.max(0, ...ls.map(endOf));
+  const begins = ls => Math.min(...ls.filter(l => l.it.length).map(l => l.it[0].x));
+  const shift = (l, d) => { l.it = l.it.map(i => Object.assign({}, i, { x: i.x + d })); };
+  // a song's lines as words with their places, in the file's own size
+  function read(s, pdf) {
+    const L = [], n = {};
+    layout(s, pdf).parts.forEach(p => p.L.forEach(l => {
+      const it = []; l.it.forEach(i => (i.cut || [{ t: i.t, dx: 0, w: i.w }]).forEach(c => { if (c.t.trim()) { it.push({ t: c.t, x: i.x + c.dx, w: c.w, r: i.r, f: i.f }); n[i.r.size] = (n[i.r.size] || 0) + c.t.length; } }));
+      if (!it.length && (!L.length || !L[L.length - 1].it.length)) return; // one empty line at most
+      L.push({ it, up: l.up, dn: l.dn, h: l.h, before: l.before, c: l.c, ch: it.length > 0 && chords(l), head: it.length > 0 && HEAD.test(said(l)) });
+    }));
+    while (L.length && !L[L.length - 1].it.length) L.pop();
+    const left = L.filter(l => l.it.length && !l.c), x0 = left.length ? begins(left) : 0; left.forEach(l => shift(l, -x0));
+    // chords over a font this app can't measure may sit a little off their words
+    const odd = L.some((l, i) => l.ch && [l, L[i + 1]].some(x => x && x.it.some(z => !z.f.exact)));
+    return { L, odd, size: +((Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [12])[0]) };
   }
-  const blank = l => !l.it.some(i => i.t.trim());
-  // where everything goes: pages of { w, h, put: [line, x, y] }; flow: a song follows on the same page when all of it fits
-  function plan(songs, pdf, flow) {
-    const pages = [], starts = [], newPage = [], loose = []; let y = 0;
-    songs.forEach((s, si) => {
-      const lay = layout(s, pdf); loose.push(lay.loose);
-      lay.parts.forEach(({ pg, L }, pi) => {
-        const n = pg.cols.length, bottom = pg.h - pg.bottom, cur = pages[pages.length - 1], keep = top => (l, c, yy) => pages[pages.length - 1].put.push([l, pg.cols[c].x, top + yy]);
-        if (cur && cur.w === pg.w && cur.h === pg.h && (pi ? pg.cont : flow)) {
-          const top = y + (pi ? 0 : 26), room = bottom - top, fits = H => pour(L, n, H).next >= L.length;
-          if (room > 40 && fits(room)) { // even columns, as short as they can be
-            let lo = 0, hi = room; for (let k = 0; k < 24 && n > 1; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
-            const got = pour(L, n, hi, keep(top)); y = top + got.most; if (!pi) { starts[si] = pages.length; newPage[si] = false; } return;
-          }
-        }
-        let i = 0; if (!pi) { starts[si] = pages.length + 1; newPage[si] = true; }
-        do {
-          pages.push({ w: pg.w, h: pg.h, put: [] });
-          const got = pour(L.slice(i), n, bottom - pg.top, keep(pg.top)); y = pg.top + got.most; i += Math.max(1, got.next);
-          if (L.slice(i).every(blank)) break; // no empty page at the end
-        } while (i < L.length);
-      });
+  const words = l => { const w = []; l.it.forEach(i => { const p = w[w.length - 1]; if (p && i.x - p.b < .6) { p.b = i.x + i.w; p.t += i.t; } else w.push({ a: i.x, b: i.x + i.w, t: i.t }); }); return w; };
+  // a line too wide for the column (with the chords over it) is turned at one word, best after a comma and near the middle
+  function fold(ls) {
+    const a = begins(ls), b = ends(ls), mid = ls[0].c, W = b - a; if ((mid ? W : b) <= CW + .5) return [ls];
+    const all = ls.map(words), low = all[all.length - 1], lim = (mid ? a : 0) + CW, IN = 2.5; // a chord may start a hair before its word
+    const cut = low.map((w, i) => i ? { x: w.a, stop: /[,;.!?:–-]["’”]?$/.test(low[i - 1].t) } : null)
+      .concat(ls.length > 1 ? all[0].map((w, i) => i && w.a > low[low.length - 1].b ? { x: w.a } : null) : [])
+      .filter(c => c && c.x > a + 20 && all.every(q => q.every(w => (w.b <= c.x + .6 || w.a >= c.x - IN) && (w.a >= c.x - IN || w.b <= lim))));
+    if (!cut.length) return [ls];
+    const good = c => W > 2 * CW ? c.x : (c.stop ? .35 : 0) - Math.abs((c.x - a) / W - .56) - (b - c.x > CW - 12 ? 1 : 0), x = cut.sort((p, q) => good(q) - good(p))[0].x;
+    const one = ls.map(l => Object.assign({}, l, { it: l.it.filter(i => i.x < x - IN) })).filter((l, i) => l.it.length || i === ls.length - 1);
+    const two = ls.map(l => Object.assign({}, l, { before: 0, it: l.it.filter(i => i.x >= x - IN).map(i => Object.assign({}, i, { x: Math.max(0, i.x - x + (mid ? 0 : 12)) })) })).filter(l => l.it.length);
+    return [one, ...fold(two)];
+  }
+  // the song in one text size: { L: lines, h: height }
+  function fitted(song, size) {
+    const k = size / song.size, L = song.L.map(l => { const up = l.up * k, dn = l.dn * k;
+      return Object.assign({}, l, { up, dn, h: Math.min(l.h * k, (up + dn) * (l.it.length ? 1.08 : .75)), before: Math.min(l.before * k, size * (l.head ? .9 : .6)),
+        it: l.it.map(i => ({ t: i.t, x: i.x * k, w: i.w * k, f: i.f, r: Object.assign({}, i.r, { size: i.r.size * k, pos: (i.r.pos || 0) * k, sp: (i.r.sp || 0) * k }) })) }); }), out = [];
+    for (let i = 0; i < L.length; i++) {
+      const g = [L[i]], n = L[i + 1]; if (L[i].ch && n && n.it.length && !n.ch) { g.push(n); i++; }
+      if (!g[0].it.length) { out.push(g[0]); continue; }
+      const in0 = begins(g); if (!g[0].c && in0 > 40 && ends(g) > CW) g.forEach(l => shift(l, 16 - in0)); // a deep indent is given up first
+      fold(g).forEach(q => q.forEach((l, m) => { l.tie = m < q.length - 1 || l.head; out.push(l); }));
+    }
+    out.forEach((l, i) => { l.base = l.h - l.dn; if (l.head && out[i + 1] && !out[i + 1].it.length) out[i + 1].tie = true; if (l.c && l.it.length) shift(l, (CW - endOf(l) - l.it[0].x) / 2); });
+    return { L: out, h: out.reduce((a, l, i) => a + (i ? l.before : 0) + l.h, 0) };
+  }
+  // the largest size that keeps the song in one column, or the usual size over more
+  function best(song, type) { const [max, min] = SIZE[type]; for (let z = max; z >= min; z -= .5) { const r = fitted(song, z); if (r.h <= H) return r; } return fitted(song, max - .5); }
+  // where everything goes: pages of { w, h, put: [line, x, y, column], rules: [x, y], sep }; tie: a line stays with the next one
+  function plan(songs, pdf, type) {
+    const pages = [], starts = [], odd = []; let c = 1, y = H;
+    const add = () => pages.push({ w: PW, h: PH, put: [], rules: [], sep: false }), next = () => { if (++c > 1 || !pages.length) { add(); c = 0; } y = 0; };
+    const put = (L, c0, y0, dry) => {
+      let col = c0, at = y0;
+      for (let i = 0; i < L.length; i++) {
+        const sum = (to, stop) => { let n = 0, q = i; for (; q < to && !(q > i && stop(q)); q++) n += (q > i ? L[q].before : 0) + L[q].h; return n; };
+        let need = sum(L.length, q => !L[q - 1].tie);
+        const tied = i && L[i - 1].tie; if (!tied && (!i || !L[i - 1].it.length || L[i].head)) { const v = sum(L.length, q => !L[q - 1].tie && (!L[q].it.length || L[q].head)); if (v < H * .45) need = Math.max(need, v); } // a verse stays whole when it can
+        if (at > 0 && at + (i ? L[i].before : 0) + need > H + .5) { if (++col > 1) { if (dry) return null; add(); col = 0; } at = 0; if (!L[i].it.length) continue; }
+        if (at && i) at += L[i].before;
+        if (!dry) { const p = pages[pages.length - 1]; p.put.push([L[i], SIDE + col * (CW + GAP), TOP + at, col]); if (col) p.sep = true; }
+        at += L[i].h;
+      }
+      return [col, at];
+    };
+    songs.forEach((s, n) => {
+      const r = best(s, type), under = pages.length && y + SEP + (r.h <= H ? r.h : 0) <= H && (r.h <= H || (!c && put(r.L, 0, y + SEP, true)));
+      if (under) { pages[pages.length - 1].rules.push([SIDE + c * (CW + GAP), TOP + y + SEP / 2, c]); y += SEP; } else { if (r.h > H) c = 1; next(); }
+      starts[n] = pages.length; odd.push(s.odd); [c, y] = put(r.L, c, y);
     });
-    return { pages, starts, newPage, loose };
+    return { pages, starts, loose: odd };
+  }
+
+  /* ---------- Word: a page is a table row with two cells, so it opens the same in Word, Google Docs and on phones ---------- */
+  const SPACE = f => f.face === 'RobotoMono' ? .6001 : f.face === 'times' ? .25 : f.cal ? .226 : .278 * f.k;
+  const X = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const tw = v => Math.round(v * 20), near = (a, b) => Math.abs(a - b) < b * .4 + .2;
+  function para(l, before) {
+    let runs = '', open = null, txt = '', x = 0; const stops = [], first = l.it[0];
+    const rp = i => { const r = i.r, slim = i.f.face === 'helvetica' && i.f.k && i.f.k !== 1, f = X(i.f.face === 'times' ? i.f.exact ? r.font : 'Times New Roman' : i.f.exact && !slim ? r.font : 'Arial'), z = Math.max(2, Math.round(r.size * 2));
+      return `<w:rPr><w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}"/>${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.color ? `<w:color w:val="${r.color}"/>` : ''}${r.sp ? `<w:spacing w:val="${Math.round(r.sp * 20)}"/>` : ''}${slim ? `<w:w w:val="${Math.round(i.f.k * 100)}"/>` : ''}${r.pos ? `<w:position w:val="${Math.round(r.pos * 2)}"/>` : ''}<w:sz w:val="${z}"/><w:szCs w:val="${z}"/>${r.u ? '<w:u w:val="single"/>' : ''}</w:rPr>`; };
+    const flush = () => { if (txt) runs += `<w:r>${open}<w:t xml:space="preserve">${X(txt)}</w:t></w:r>`; txt = ''; };
+    // words with plain spaces between them are typed that way; anything set apart (a chord over its word) gets its own tab stop
+    const mid = l.c && !l.ch;
+    l.it.forEach((i, n) => {
+      const p = rp(i), gap = i.x - x, sp = SPACE(i.f) * i.r.size + (i.r.sp || 0); let lead = '';
+      if (n && gap > .6) { if (mid) lead = ' '.repeat(Math.max(1, Math.round(gap / sp))); else if (near(gap, sp) && !l.ch) lead = ' '; else { flush(); stops.push(tw(i.x)); runs += '<w:r><w:tab/></w:r>'; } }
+      if (p !== open) { if (lead) { txt += lead; lead = ''; } flush(); open = p; }
+      txt += lead + i.t; x = i.x + i.w;
+    }); flush();
+    // room past the edge, so a line that is a hair wider in Word doesn't turn
+    return `<w:p><w:pPr>${stops.length ? '<w:tabs>' + [...new Set(stops)].map(s => `<w:tab w:val="left" w:pos="${s}"/>`).join('') + '</w:tabs>' : ''}<w:spacing w:before="${tw(before)}" w:after="0" w:line="${Math.max(20, tw(l.h))}" w:lineRule="exact"/>` +
+      `<w:ind w:left="${mid ? -200 : first ? tw(first.x) : 0}" w:right="-200"/>${mid ? '<w:jc w:val="center"/>' : ''}</w:pPr>${runs}</w:p>`;
+  }
+  function word(pages) {
+    const cell = (p, c) => {
+      let y = TOP, out = ''; const rules = p.rules.filter(r => r[2] === c);
+      p.put.filter(q => q[3] === c).forEach(([l, , at]) => {
+        if (rules.length && rules[0][1] < at) { const r = rules.shift()[1];
+          out += `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="0" w:color="C9CDD6"/></w:pBdr><w:spacing w:before="0" w:after="0" w:line="${tw(r - y)}" w:lineRule="exact"/><w:rPr><w:sz w:val="8"/></w:rPr></w:pPr></w:p>`; y = r; }
+        out += para(l, Math.max(0, at - y)); y = at + l.h;
+      });
+      const line = c === 0 && p.sep ? '<w:tcBorders><w:right w:val="single" w:sz="4" w:space="0" w:color="C9CDD6"/></w:tcBorders>' : '';
+      return `<w:tc><w:tcPr><w:tcW w:w="${tw(CW + GAP / 2)}" w:type="dxa"/>${line}<w:tcMar><w:left w:w="${c ? tw(GAP / 2) : 0}" w:type="dxa"/><w:right w:w="${c ? 0 : tw(GAP / 2)}" w:type="dxa"/></w:tcMar></w:tcPr>${out || '<w:p/>'}</w:tc>`;
+    };
+    const w = tw(CW + GAP / 2), body = `<w:tbl><w:tblPr><w:tblW w:w="${2 * w}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${w}"/><w:gridCol w:w="${w}"/></w:tblGrid>` +
+      pages.map(p => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(H - 6)}" w:hRule="atLeast"/></w:trPr>${cell(p, 0)}${cell(p, 1)}</w:tr>`).join('') + '</w:tbl>' +
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>' +
+      `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${tw(TOP)}" w:right="${tw(SIDE)}" w:bottom="${tw(TOP - 14)}" w:left="${tw(SIDE)}" w:header="360" w:footer="300" w:gutter="0"/></w:sectPr>`;
+    const z = new JSZip(), R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.', HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const parts = {
+      document: `<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`,
+      styles: `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
+      settings: `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
+      // a computer without Roboto Mono uses Courier New, whose letters are as wide
+      fontTable: `<w:fonts xmlns:w="${W}"><w:font w:name="Roboto Mono"><w:altName w:val="Courier New"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font></w:fonts>`
+    }, names = Object.keys(parts), kind = n => n === 'document' ? 'document.main' : n;
+    z.file('[Content_Types].xml', HD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${names.map(n => `<Override PartName="/word/${n}.xml" ContentType="${CT}${kind(n)}+xml"/>`).join('')}</Types>`);
+    z.file('_rels/.rels', HD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
+    z.file('word/_rels/document.xml.rels', HD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.slice(1).map((n, i) => `<Relationship Id="rId${i + 1}" Type="${R}/${n}" Target="${n}.xml"/>`).join('')}</Relationships>`);
+    names.forEach(n => z.file('word/' + n + '.xml', HD + parts[n]));
+    return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: CT + 'document' });
   }
 
   /* ---------- PDF ---------- */
@@ -314,6 +311,8 @@ window.SONGFILE = (function () {
     [['regular', 'normal'], ['bold', 'bold']].forEach(([n, st], i) => { pdf.addFileToVFS('rm-' + n + '.ttf', mono[i]); pdf.addFont('rm-' + n + '.ttf', 'RobotoMono', st); });
     return pdf;
   }
+  // the thin lines between columns and between songs
+  const lined = p => p.rules.map(([x, y]) => [x, y, x + CW, y]).concat(p.sep ? [[PW / 2, TOP, PW / 2, PH - TOP]] : []);
   function draw(pdf, pages) {
     pages.forEach((p, i) => {
       if (i) pdf.addPage([p.w, p.h], p.w > p.h ? 'l' : 'p'); else { pdf.addPage([p.w, p.h], p.w > p.h ? 'l' : 'p'); pdf.deletePage(1); }
@@ -326,6 +325,7 @@ window.SONGFILE = (function () {
         pdf.text(it.t, x + it.x, base, o);
         if (r.u) { pdf.setDrawColor('#' + c); pdf.setLineWidth(.6); pdf.line(x + it.x, base + 1.4, x + it.x + it.w, base + 1.4); }
       }));
+      pdf.setDrawColor('#C9CDD6'); pdf.setLineWidth(.6); lined(p).forEach(l => pdf.line(...l));
     });
   }
   /* ---------- preview: the same pages, drawn on the screen ---------- */
@@ -345,21 +345,21 @@ window.SONGFILE = (function () {
       });
       g.setTransform(z, 0, 0, z, 0, 0); if (r.u) g.fillRect(x + it.x, base + 1.1, it.w, .6);
     }));
+    g.fillStyle = '#C9CDD6'; lined(p).forEach(([a, b, c, d]) => g.fillRect(a - .3, b - .3, Math.max(.6, c - a), Math.max(.6, d - b)));
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose }
-  async function preview(files, flow) {
-    const songs = []; for (const f of files) songs.push(await open(f));
-    const [pdf] = await Promise.all([blankPdf(), monoFont()]), p = plan(songs, pdf, flow);
+  // files: [bytes]; type: 'l' lyrics only, 'c' with chords
+  async function set(files, type) { const pdf = await blankPdf(), songs = []; for (const f of files) songs.push(read(await open(f), pdf)); return [pdf, plan(songs, pdf, type)]; }
+  // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose: [true where chords may sit a little off] }
+  async function preview(files, type) {
+    const [[, p]] = await Promise.all([set(files, type), monoFont()]);
     return { pages: p.pages.map(q => ({ w: q.w, h: q.h, paint: (c, px) => paint(c, q, px) })), starts: p.starts, loose: p.loose };
   }
-  // files: [bytes]; kind: 'pdf' or 'docx'; returns { blob, pages, loose: [true where a font isn't one the PDF knows] }
-  async function make(files, kind, flow) {
-    const songs = []; for (const f of files) songs.push(await open(f));
-    const pdf = await blankPdf(), p = plan(songs, pdf, flow);
-    if (kind === 'docx') return { blob: await word(songs, p.newPage), pages: p.pages.length, loose: p.loose.map(() => false) };
-    draw(pdf, p.pages);
-    return { blob: pdf.output('blob'), pages: p.pages.length, starts: p.starts, loose: p.loose };
+  // kind: 'pdf' or 'docx'; returns { blob, pages, starts, loose }
+  async function make(files, kind, type) {
+    const [pdf, p] = await set(files, type); let blob;
+    if (kind === 'docx') blob = await word(p.pages); else { draw(pdf, p.pages); blob = pdf.output('blob'); }
+    return { blob, pages: p.pages.length, starts: p.starts, loose: p.loose };
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
   return { load, open, guess, make, preview };

@@ -260,13 +260,19 @@ input[type=search],#adSearch{border-radius:999px}
 .tlform label,.tlform .lbl{display:block;font-weight:600;font-size:15px;margin:18px 0 6px}.tlform label:first-child{margin-top:0}
 .tlform #tlName{width:100%;min-height:48px;font:inherit;font-size:16px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px}
 .tlform .hint{margin:0 0 8px}
-#tlOrder{list-style:none;margin:0;padding:0;border-radius:16px;background:var(--bg);overflow:hidden}
-#tlOrder li{display:flex;align-items:center;gap:4px;min-height:54px;padding:4px 4px 4px 14px;background:var(--bg)}#tlOrder li+li{border-top:1px solid var(--line)}
-#tlOrder li.drag{background:var(--rose);position:relative;z-index:1}
-#tlOrder i{font-style:normal;min-width:24px;color:var(--mute);font-variant-numeric:tabular-nums}#tlOrder b{flex:1;min-width:0;font-weight:500;font-size:16px;line-height:1.35;overflow-wrap:anywhere}#tlOrder small{font-size:14px;color:var(--mute);margin-right:2px}
-#tlOrder button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--mute);display:grid;place-items:center}
-#tlOrder .tlmv{cursor:grab;touch-action:none}#tlOrder .tlmv::before{content:"";width:18px;height:12px;border:solid currentColor;border-width:2px 0;box-shadow:inset 0 5px 0 -3px var(--bg),inset 0 0 0 0;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
-#tlOrder .tlx::before{content:"";width:16px;height:16px;background:linear-gradient(45deg,transparent 46%,currentColor 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,currentColor 46% 54%,transparent 54%)}
+#tlOrder{list-style:none;margin:0;padding:0;position:relative;border-radius:16px;background:var(--bg)}
+#tlOrder li{background:var(--bg);border-radius:16px}#tlOrder.moving li{transition:transform .18s}
+#tlOrder .tlo{display:flex;align-items:stretch;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}#tlOrder li+li .tlo{border-top:1px solid var(--line)}
+#tlOrder button{border:0;background:none;box-shadow:none;color:var(--ink);border-radius:14px}
+#tlOrder .tlot{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:58px;padding:7px 0 7px 10px;text-align:left;font-weight:500;touch-action:pan-y}
+#tlOrder i{font-style:normal;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#tlOrder b{flex:1;min-width:0;font-weight:500;font-size:16px;line-height:1.35;overflow-wrap:anywhere}#tlOrder small{font-size:14px;color:var(--mute)}
+#tlOrder .tlmv{flex:none;width:56px;min-width:56px;padding:0;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none}#tlOrder .tlmv::before{content:"";width:20px;height:14px;background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
+#tlOrder li.drag{position:relative;z-index:2;background:var(--card);box-shadow:0 10px 28px #0f172a40;transition:none!important;cursor:grabbing}#tlOrder li.drag .tlo,#tlOrder li.drag+li .tlo{border-color:transparent}#tlOrder li.drag i,#tlOrder li.open i{background:var(--acc);color:#171B26}
+.tlto{padding:2px 12px 14px 56px}.tlform .tlto p{margin:0 0 8px;font-size:14px;color:var(--mute)}.tlto div{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+#tlOrder .tlto div button{width:46px;min-width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;background:var(--card);font-size:16px;font-weight:600}#tlOrder .tlto div button[disabled]{background:var(--acc);color:#171B26;opacity:1}
+#tlOrder .tlx{min-height:44px;padding:0;color:var(--warn);font-size:15px;font-weight:600}
+.tltype{max-width:none;margin:0 0 12px}.tlkeys[hidden],#tlModal [hidden]{display:none!important}
 .tlgo{display:flex;gap:10px;margin-top:20px}.tlgo button{flex:1;min-height:50px}
 #tlDone{margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--soft)}#tlDone[hidden]{display:none}#tlDone p{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}#tlDone p+p{margin-top:6px}#tlDone button{margin-top:10px}
 @media(max-width:760px){#p-tools #tlAdd,#p-tools #tlFresh{display:none!important}#p-tools .tlkeys{margin:0 -16px 12px}.tlbar{bottom:calc(104px + env(safe-area-inset-bottom));transition:bottom .28s}body.tabsaway .tlbar{bottom:calc(12px + env(safe-area-inset-bottom))}.tlrow{padding-left:14px}}

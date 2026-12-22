@@ -1,4 +1,4 @@
-/* Ministries tab: Tools. Pick songs from the Worship Songs folder, set the order, and get them as one Word or PDF file.
+/* Hopefuls tab: Tools. Pick songs, lyrics only or with chords, set the order, and get them as one Word or PDF file in two columns.
    The files are put together on this device by js/songfile.js. The Worship Team and admins can use it; the script checks too. */
 'use strict';
 (function () {
@@ -9,50 +9,61 @@
   const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, '');
   const fail = m => Object.assign(new Error(m), { userMessage: m });
 
-  let songs = null, state = '', fil = '', asked = false; // state: '' ok, 'old' script, 'fail'
-  let picks = [], name = '', named = false, flow = false, who = null, made = null;
+  // two sets, each with its own list and picks: type 'l' lyrics only, 'c' with chords
+  let type = 'c', all = {}, sets = {}, states = {}, asked = {};
+  let songs = null, state = '', fil = ''; // of the type on screen; state: '' ok, 'old' script, 'fail'
+  let picks = [], name = '', named = false, who = null, made = null;
   const files = new Map(); // song id -> { m, bytes }, kept while the app is open
   // another person on this phone starts with an empty list
   function mine() {
     if (who === me()) return;
-    who = me(); asked = false; files.clear(); made = null;
-    const c = load(LKEY); songs = c && c.me === who ? c.songs : null;
-    const p = load(PKEY), ok = p && p.me === who;
-    picks = ok ? p.picks : []; flow = !!(ok && p.flow);
+    who = me(); asked = {}; states = {}; files.clear(); made = null; fil = '';
+    // before v3.57 there was one list, with chords
+    const c = load(LKEY), p = load(PKEY), was = (o, k) => o && o.me === who && o[k] ? Array.isArray(o[k]) ? { c: o[k] } : o[k] : {};
+    all = was(c, 'songs'); sets = was(p, 'picks'); type = p && p.me === who && p.type === 'l' ? 'l' : 'c'; use();
   }
-  const keepPicks = () => store(PKEY, { me: me(), picks, flow });
+  const use = () => { songs = all[type] || null; picks = sets[type] || []; state = states[type] || ''; };
+  const keepPicks = () => { sets[type] = picks; store(PKEY, { me: me(), type, picks: sets }); };
+  const keepSongs = () => { all[type] = songs; store(LKEY, { me: me(), songs: all }); };
   const byId = id => (songs || []).find(s => s.id === id);
 
   async function get(fresh) {
-    asked = true;
+    const t = type, by = me(); asked[t] = true;
+    const end = (st, err) => { if (by !== who) return err; states[t] = st; if (st) asked[t] = false; if (t === type) { state = st; draw(); } return err; };
     try {
-      const j = await BHBC.call('songs', fresh ? { fresh: 1 } : {});
-      if (!j.ok) { state = /unknown action/i.test(j.error || '') ? 'old' : 'fail'; asked = false; draw(); return j.error; }
-      state = ''; songs = j.songs; store(LKEY, { me: me(), songs });
-      const had = picks.length; picks = picks.filter(byId); if (picks.length !== had) keepPicks();
-      draw(); return '';
-    } catch (e) { state = 'fail'; asked = false; draw(); return 'No connection. Please try again.'; }
+      const j = await BHBC.call('songs', fresh ? { type: t, fresh: 1 } : { type: t });
+      if (!j.ok) return end(/unknown action/i.test(j.error || '') ? 'old' : 'fail', j.error);
+      if (t === 'l' && j.type !== 'l') return end('old', 'Lyrics are not switched on yet.'); // a script from before v3.57 answers with the chords
+      if (by !== who) return '';
+      all[t] = j.songs; store(LKEY, { me: by, songs: all });
+      const ids = new Set(j.songs.map(s => s.id)), had = sets[t] || [], now = had.filter(id => ids.has(id)); sets[t] = now;
+      if (t === type) use(); if (now.length !== had.length) store(PKEY, { me: by, type, picks: sets });
+      return end('', '');
+    } catch (e) { return end('fail', 'No connection. Please try again.'); }
   }
 
   /* ---------- pick ---------- */
   function draw() {
-    const usable = !!songs && state !== 'old';
+    const usable = !!songs && state !== 'old', L = type === 'l';
+    $('tlTypeL').setAttribute('aria-pressed', String(L)); $('tlTypeC').setAttribute('aria-pressed', String(!L));
     $('tlAdd').hidden = $('tlFresh').hidden = !usable; $('tlSearch').disabled = !usable;
     $('tlSearch').placeholder = usable ? 'Search ' + plural(songs.length, 'song') : 'Search songs';
     const have = KEYS.filter(k => usable && songs.some(s => s.k === k)).concat(usable ? [...new Set(songs.map(s => s.k))].filter(k => k && !KEYS.includes(k)).sort() : []);
     if (fil && !have.includes(fil)) fil = '';
     $('tlKeys').innerHTML = have.length ? ['', ...have].map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === fil}">${k ? esc(k) : 'All keys'}</button>`).join('') : '';
-    list(); bar(); order();
+    $('tlKeys').hidden = !have.length; list(); bar(); if (!held) order();
   }
+  function setType(t) { if (t === type) return; type = t; use(); keepPicks(); fil = ''; stale(); draw(); if (!asked[t]) get(); }
+  $('tlTypeL').onclick = () => setType('l'); $('tlTypeC').onclick = () => setType('c');
   function list() {
     const box = $('tlList'), say = (a, b) => { box.innerHTML = `<div class="card pad mnempty"><p>${a}</p>${b ? `<p class="sub">${b}</p>` : ''}</div>`; };
-    if (state === 'old') { box.innerHTML = oldScript('Tools are'); return; }
+    if (state === 'old') { box.innerHTML = oldScript(type === 'l' ? 'Lyrics are' : 'Tools are'); return; }
     if (!songs) { if (state !== 'fail') return say('Getting the songs…'); say('The songs could not be loaded.'); box.firstChild.insertAdjacentHTML('beforeend', '<button type="button" data-again="1">Try again</button>'); return; }
     const words = plain($('tlSearch').value).split(' ').filter(Boolean);
     const rows = songs.filter(s => (!fil || s.k === fil) && words.every(w => plain(s.n).includes(w)));
-    if (!rows.length) return say(songs.length ? 'No song matches.' : 'No songs yet.', songs.length ? 'Try fewer letters or another key.' : 'Tap Add song to add the first one.');
+    if (!rows.length) return say(songs.length ? 'No song matches.' : 'No songs yet.', songs.length ? type === 'l' ? 'Try fewer letters.' : 'Try fewer letters or another key.' : 'Tap Add song to add the first one.');
     box.innerHTML = '<div class="card">' + rows.map(s => `<div class="tlrow"><label><input type="checkbox" value="${esc(s.id)}"${picks.includes(s.id) ? ' checked' : ''}><span>${esc(s.n)}</span></label>` +
-      `<button type="button" data-key="${esc(s.id)}" class="${s.k ? '' : 'none'}" aria-label="Key of ${esc(s.n)}: ${s.k ? esc(s.k) : 'not set'}. Change">${s.k ? esc(s.k) : 'Key'}</button></div>`).join('') + '</div>';
+      (type === 'l' ? '' : `<button type="button" data-key="${esc(s.id)}" class="${s.k ? '' : 'none'}" aria-label="Key of ${esc(s.n)}: ${s.k ? esc(s.k) : 'not set'}. Change">${s.k ? esc(s.k) : 'Key'}</button>`) + '</div>').join('') + '</div>';
   }
   function bar() { $('tlBar').hidden = !picks.length; $('tlCount').textContent = plural(picks.length, 'song') + ' picked'; }
   $('tlSearch').oninput = list;
@@ -64,7 +75,7 @@
   });
   $('tlList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.again) { state = ''; draw(); get(); } else openSong(byId(b.dataset.key));
+    if (b.dataset.again) { state = ''; draw(); get(); } else if (b.dataset.key) openSong(byId(b.dataset.key));
   });
   $('tlFresh').onclick = e => busy(e.currentTarget, 'Looking…', async () => { const err = await get(true); toast(err || plural(songs.length, 'song') + ' in the folder.'); });
   $('tlClear').onclick = () => { picks = []; keepPicks(); draw(); };
@@ -81,62 +92,111 @@
   $('tlName').oninput = e => { name = e.target.value; named = !!name.trim(); stale(); };
   // a finished file no longer matches once something changes
   function stale() { made = null; $('tlDone').hidden = true; $('tlErr').textContent = ''; }
+  let open = '', held = null; // the song whose places are shown; the song being dragged
+  const still = matchMedia('(prefers-reduced-motion:reduce)');
   function order() {
-    $('tlOrder').innerHTML = picks.map(byId).filter(Boolean).map((s, i) => `<li data-id="${esc(s.id)}"><i>${i + 1}</i><b>${esc(s.n)}</b><small>${esc(s.k)}</small>` +
-      `<button type="button" class="tlmv" aria-label="Move ${esc(s.n)}. Use the up and down arrow keys."></button><button type="button" class="tlx" aria-label="Take out ${esc(s.n)}"></button></li>`).join('');
-    $('tlPage').setAttribute('aria-pressed', String(!flow)); $('tlFlow').setAttribute('aria-pressed', String(flow)); $('tlFlowTip').hidden = !flow;
+    const l = picks.map(byId).filter(Boolean); if (!l.some(s => s.id === open)) open = '';
+    $('tlOrdH').hidden = l.length < 2;
+    $('tlOrder').innerHTML = l.map((s, i) => `<li data-id="${esc(s.id)}"${s.id === open ? ' class="open"' : ''}><div class="tlo"><button type="button" class="tlot" aria-expanded="${s.id === open}"><i>${i + 1}</i><b>${esc(s.n)}</b><small>${esc(s.k)}</small></button>` +
+      `<button type="button" class="tlmv" aria-label="Move ${esc(s.n)}. Use the up and down arrow keys."></button></div>` +
+      (s.id === open ? `<div class="tlto">${l.length > 1 ? '<p>Move to</p><div role="group" aria-label="Move to">' + l.map((x, n) => `<button type="button" data-to="${n}"${n === i ? ' aria-current="true" disabled' : ''}>${n + 1}</button>`).join('') + '</div>' : ''}<button type="button" class="tlx">Take out this song</button></div>` : '') + '</li>').join('');
   }
-  const take = () => { picks = [...$('tlOrder').children].map(l => l.dataset.id); [...$('tlOrder').children].forEach((l, i) => { l.querySelector('i').textContent = i + 1; }); keepPicks(); stale(); };
-  $('tlOrder').addEventListener('click', e => { const b = e.target.closest('.tlx'); if (!b) return; b.closest('li').remove(); take(); if (!picks.length) step(false); });
+  const rows = () => [...$('tlOrder').children], rowOf = id => rows().find(l => l.dataset.id === id);
+  // change the list; every song slides from its old place to the new one
+  function reorder(change) {
+    const was = new Map(rows().map(l => [l.dataset.id, l.getBoundingClientRect().top]));
+    change(); keepPicks(); stale(); order();
+    if (!still.matches) rows().forEach(l => { const d = was.has(l.dataset.id) ? was.get(l.dataset.id) - l.getBoundingClientRect().top : 0; if (d) l.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }); });
+  }
+  function moveTo(id, to) {
+    const from = picks.indexOf(id); if (from < 0 || to < 0 || to >= picks.length || to === from) return false;
+    reorder(() => { picks.splice(from, 1); picks.splice(to, 0, id); }); $('tlSay').textContent = byId(id).n + ' is now number ' + (to + 1) + '.'; return true;
+  }
+  let dropped = 0;
+  $('tlOrder').addEventListener('click', e => {
+    const b = e.target.closest('button'), li = e.target.closest('li'); if (!b || !li || Date.now() - dropped < 350) return; const id = li.dataset.id;
+    if (b.dataset.to) { open = ''; moveTo(id, +b.dataset.to); const r = rowOf(id); r.querySelector('.tlot').focus({ preventScroll: true }); r.scrollIntoView({ block: 'nearest' }); }
+    else if (b.matches('.tlx')) { reorder(() => { picks = picks.filter(x => x !== id); }); if (!picks.length) step(false); else $('tlOrder').querySelector('.tlot').focus({ preventScroll: true }); }
+    else if (b.matches('.tlot')) { open = open === id ? '' : id; order(); const r = rowOf(id); r.querySelector('.tlot').focus({ preventScroll: true }); if (open) r.scrollIntoView({ block: 'nearest' }); }
+  });
   $('tlOrder').addEventListener('keydown', e => {
-    if (!e.target.matches('.tlmv') || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault();
-    const li = e.target.closest('li'), to = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling; if (!to) return;
-    if (e.key === 'ArrowUp') to.before(li); else to.after(li); take(); e.target.focus();
+    if (!e.target.matches('.tlmv,.tlot') || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault();
+    const c = e.target.matches('.tlmv') ? '.tlmv' : '.tlot', id = e.target.closest('li').dataset.id; open = '';
+    if (moveTo(id, picks.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1))) rowOf(id).querySelector(c).focus();
   });
+  // Dragging: at once from the handle or with a mouse; on a phone, hold the song for a moment first, so the page can still be scrolled.
   $('tlOrder').addEventListener('pointerdown', e => {
-    const h = e.target.closest('.tlmv'); if (!h || e.button) return; e.preventDefault(); h.focus({ preventScroll: true });
-    const li = h.closest('li'); let moved = false; li.classList.add('drag');
-    const move = v => {
-      if (v.pointerId !== e.pointerId) return;
-      const over = [...$('tlOrder').children].find(x => { const r = x.getBoundingClientRect(); return v.clientY >= r.top && v.clientY < r.bottom; });
-      if (over && over !== li) { const r = over.getBoundingClientRect(), down = li.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
-        // past the middle, so rows of different height don't jump back and forth
-        if (down ? v.clientY > r.top + r.height / 2 : v.clientY < r.top + r.height / 2) { if (down) over.after(li); else over.before(li); moved = true; } }
-      if (v.clientY < 90) scrollBy(0, -10); else if (v.clientY > innerHeight - 110) scrollBy(0, 10);
+    const top = e.target.closest('.tlo'); if (!top || e.button || held || picks.length < 2) return;
+    const id = top.closest('li').dataset.id, grip = !!e.target.closest('.tlmv'), touch = e.pointerType !== 'mouse', y0 = e.clientY, x0 = e.clientX;
+    let y = y0, timer = 0, li, all, from, to, tops, hs, s0, raf = 0;
+    const lift = () => {
+      if (open) { open = ''; order(); }
+      li = rowOf(id); all = rows(); from = to = all.indexOf(li); s0 = scrollY; held = id;
+      tops = all.map(l => l.offsetTop); hs = all.map(l => l.offsetHeight);
+      li.classList.add('drag'); $('tlOrder').classList.add('moving'); if (touch && navigator.vibrate) navigator.vibrate(12);
+      // the row may have moved when the open one closed: keep it under the finger
+      const r = li.getBoundingClientRect(); y1 = y < r.top || y > r.bottom ? r.top + r.height / 2 : y; go(); tick();
     };
-    const up = v => { if (v.pointerId !== e.pointerId) return; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); li.classList.remove('drag'); if (moved) take(); };
-    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    let y1 = y0;
+    const go = () => {
+      const d = Math.max(-tops[from], Math.min(tops[all.length - 1] + hs[all.length - 1] - tops[from] - hs[from], y - y1 + scrollY - s0)), mid = tops[from] + d + hs[from] / 2;
+      li.style.transform = `translateY(${d}px)`;
+      const n = all.filter((l, i) => i !== from && tops[i] + hs[i] / 2 < mid + (i < from ? 0 : hs[from] / 2) - (i < from ? hs[from] / 2 : 0)).length;
+      to = n; all.forEach((l, i) => { if (i !== from) l.style.transform = i > from && i <= to ? `translateY(${-hs[from]}px)` : i < from && i >= to ? `translateY(${hs[from]}px)` : ''; });
+      all.forEach((l, i) => { l.querySelector('i').textContent = 1 + (i === from ? to : i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i); });
+    };
+    // scrolls near an edge, when moving toward it
+    const tick = () => { const v = y < 120 && y < y1 - 12 ? -(120 - y) / 8 : y > innerHeight - 130 && y > y1 + 12 ? (y - innerHeight + 130) / 8 : 0; if (v) { const b = scrollY; scrollBy(0, v); if (scrollY !== b) go(); } raf = requestAnimationFrame(tick); };
+    const move = v => {
+      if (v.pointerId !== e.pointerId) return; y = v.clientY;
+      if (held) return go();
+      const far = Math.hypot(v.clientX - x0, y - y0);
+      if (!touch && far > 4) lift(); else if (touch && far > 9) end(v); // that was a scroll
+    };
+    const hold = v => { if (held && v.cancelable) v.preventDefault(); };
+    const end = v => {
+      if (v.pointerId !== undefined && v.pointerId !== e.pointerId) return;
+      clearTimeout(timer); cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); removeEventListener('touchmove', hold);
+      if (!held) return; held = null; dropped = Date.now(); $('tlOrder').classList.remove('moving');
+      const at = v.type === 'pointercancel' ? from : to;
+      const seen = new Map(all.map(l => [l, l.getBoundingClientRect().top])); all.forEach(l => { l.style.transform = ''; }); li.classList.remove('drag');
+      if (at !== from) { const ref = all.filter(l => l !== li)[at] || null; $('tlOrder').insertBefore(li, ref); picks.splice(picks.indexOf(id), 1); picks.splice(at, 0, id); keepPicks(); stale(); $('tlSay').textContent = byId(id).n + ' is now number ' + (at + 1) + '.'; }
+      rows().forEach((l, i) => { l.querySelector('i').textContent = i + 1; });
+      if (!still.matches) { const d = seen.get(li) - li.getBoundingClientRect().top; if (d) li.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('touchmove', hold, { passive: false });
+    if (grip) { if (touch) e.preventDefault(); lift(); } else if (touch) timer = setTimeout(lift, 260);
   });
-  const setFlow = v => { flow = v; keepPicks(); stale(); order(); };
-  $('tlPage').onclick = () => setFlow(false); $('tlFlow').onclick = () => setFlow(true);
+  $('tlOrder').addEventListener('contextmenu', e => { if (e.target.closest('.tlo')) e.preventDefault(); });
 
   const un64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   async function engine() { if (!window.SONGFILE) await lib('js/songfile.js', () => window.SONGFILE); await SONGFILE.load(); }
   // the Word files of these songs, from memory where they were loaded before
   async function fetchAll(list) {
+    const kind = type;
     const need = () => list.filter(s => { const f = files.get(s.id); return !f || f.m !== s.m; });
     for (let left = need(); left.length;) {
-      let j; try { j = await BHBC.call('songfiles', { ids: left.map(s => s.id) }); } catch (e) { throw fail('The songs could not be loaded. Check the connection and try again.'); }
+      let j; try { j = await BHBC.call('songfiles', { type: kind, ids: left.map(s => s.id) }); } catch (e) { throw fail('The songs could not be loaded. Check the connection and try again.'); }
       if (!j.ok) throw fail(j.error || 'The songs could not be loaded.');
       left.forEach(s => { if (j.files[s.id]) files.set(s.id, { m: s.m, bytes: un64(j.files[s.id]) }); });
-      const gone = left.find(s => s.id in j.files && !j.files[s.id]); if (gone) throw fail(gone.n + ' could not be opened. It may have been removed from the Worship Songs folder.');
+      const gone = left.find(s => s.id in j.files && !j.files[s.id]); if (gone) throw fail(gone.n + ' could not be opened. It may have been removed from the songs folder in Drive.');
       const now = need(); if (now.length === left.length) throw fail('The songs could not be loaded. Please try again.'); left = now;
     }
     return list.map(s => files.get(s.id).bytes);
   }
   const canShare = f => !!(navigator.canShare && navigator.canShare({ files: [f] }));
   async function make(kind, btn) {
-    stale(); const list = picks.map(byId).filter(Boolean), mark = [picks.join(), flow, name].join('|');
+    stale(); const list = picks.map(byId).filter(Boolean), sort = type, now = () => [type, picks.join(), name].join('|'), mark = now();
     await busy(btn, 'Making…', async () => {
       const [bytes] = await Promise.all([fetchAll(list), engine()]);
-      let out; try { out = await SONGFILE.make(bytes, kind, flow); } catch (e) { throw e.userMessage ? e : fail('The file could not be made. Try again, or leave out the song you added last.'); }
+      let out; try { out = await SONGFILE.make(bytes, kind, sort); } catch (e) { throw e.userMessage ? e : fail('The file could not be made. Try again, or leave out the song you added last.'); }
       const file = safeName(name || 'Songs') + '.' + kind;
       saveFile(file, out.blob);
-      if (mark !== [picks.join(), flow, name].join('|')) return; // changed while it was being made
+      if (mark !== now()) return; // changed while it was being made
       made = new File([out.blob], file, { type: out.blob.type });
       const loose = list.filter((s, i) => out.loose[i]).map(s => s.n);
-      $('tlDone').innerHTML = `<p><b>${esc(file)}</b> is downloaded: ${plural(list.length, 'song')}${kind === 'pdf' ? ', ' + plural(out.pages, 'page') : ''}.</p>` +
-        (loose.length ? `<p class="sub">Check the chords in ${esc(loose.join(', '))}. ${loose.length === 1 ? 'It uses a font' : 'They use fonts'} the PDF doesn’t have. The Word file keeps ${loose.length === 1 ? 'it' : 'them'}.</p>` : '') +
+      $('tlDone').innerHTML = `<p><b>${esc(file)}</b> is downloaded: ${plural(list.length, 'song')}${', ' + plural(out.pages, 'page')}.</p>` +
+        (loose.length ? `<p class="sub">Check the chords in ${esc(loose.join(', '))}. ${loose.length === 1 ? 'It uses a font' : 'They use fonts'} the app doesn’t have, so a chord may sit a little off its word.</p>` : '') +
         (canShare(made) ? '<button type="button" id="tlShare">Share file</button>' : '');
       $('tlDone').hidden = false; $('tlDone').scrollIntoView({ block: 'nearest' });
     }, $('tlErr'));
@@ -147,10 +207,10 @@
   /* ---------- preview ---------- */
   let V = null, eye = null; // V: { pages, starts, loose, list }
   async function look(btn, msg) {
-    const list = picks.map(byId).filter(Boolean); if (!list.length) return false;
+    const list = picks.map(byId).filter(Boolean), sort = type; if (!list.length) return false;
     return busy(btn, 'Opening…', async () => {
       const [bytes] = await Promise.all([fetchAll(list), engine()]);
-      let p; try { p = await SONGFILE.preview(bytes, flow); } catch (e) { throw e.userMessage ? e : fail('The preview could not be made. Try again, or leave out the song you added last.'); }
+      let p; try { p = await SONGFILE.preview(bytes, sort); } catch (e) { throw e.userMessage ? e : fail('The preview could not be made. Try again, or leave out the song you added last.'); }
       V = Object.assign(p, { list }); pages(); return true;
     }, msg);
   }
@@ -158,12 +218,11 @@
   function pages() {
     const box = $('tlPages'), n = V.pages.length; if (eye) eye.disconnect();
     $('tlPvN').textContent = plural(V.list.length, 'song') + ', ' + plural(n, 'page');
-    $('tlPvPage').setAttribute('aria-pressed', String(!flow)); $('tlPvFlow').setAttribute('aria-pressed', String(flow));
     let last = 0;
     box.innerHTML = V.pages.map((p, i) => {
       const on = V.list.map((s, k) => k).filter(k => V.starts[k] === i + 1), name = on.length ? on.map(k => V.list[k].n).join(', ') : V.list[last].n + ', continued', odd = on.filter(k => V.loose[k]);
       if (on.length) last = on[on.length - 1];
-      return `<figure><figcaption><b>${i + 1}</b> <span>${esc(name)}</span></figcaption>${odd.length ? `<p class="tlodd">Check this page. ${odd.length < on.length ? esc(odd.map(k => V.list[k].n).join(', ')) + ' uses' : 'This song uses'} a font the PDF doesn’t have, so the Word file is safer.</p>` : ''}` +
+      return `<figure><figcaption><b>${i + 1}</b> <span>${esc(name)}</span></figcaption>${odd.length ? `<p class="tlodd">Check the chords in ${esc(odd.map(k => V.list[k].n).join(', '))}. A chord may sit a little off its word.</p>` : ''}` +
         `<canvas data-i="${i}" role="img" aria-label="Page ${i + 1}: ${esc(name)}" width="0" height="0" style="aspect-ratio:${p.w}/${p.h}"></canvas></figure>`; }).join('');
     eye = new IntersectionObserver(es => es.forEach(e => { const c = e.target; if (e.isIntersecting) paint(c); else { c.width = c.height = 0; } }), { root: box, rootMargin: '60% 0px' });
     box.querySelectorAll('canvas').forEach(c => eye.observe(c));
@@ -182,8 +241,6 @@
   $('tlSee').onclick = async e => { const b = e.currentTarget; $('tlErr').textContent = '';
     if (!(await look(b, $('tlErr'))) || $('tlMake').hidden || document.body.dataset.view !== 'tools') return;
     zoom(false); openModal('tlView', 'tlPvX'); $('tlPages').scrollTo(0, 0); };
-  const again = async (v, b) => { if (v === flow) return; setFlow(v); if (await look(b, $('tlPvN'))) $('tlPages').scrollTo(0, 0); };
-  $('tlPvPage').onclick = e => again(false, e.currentTarget); $('tlPvFlow').onclick = e => again(true, e.currentTarget);
   $('tlPvX').onclick = () => closeModal('tlView');
   $('tlPvPdf').onclick = () => { closeModal('tlView'); $('tlPdf').click(); }; $('tlPvDocx').onclick = () => { closeModal('tlView'); $('tlDocx').click(); };
 
@@ -195,12 +252,12 @@
   /* ---------- add a song, or change a key ---------- */
   let F = null; // { id (changing the key), key, data, pics }
   function openSong(s) {
-    F = { id: s ? s.id : '', key: s ? s.k : '', data: null };
-    $('tlTitle').textContent = s ? s.n : 'Add a song'; $('tlFileBox').hidden = $('tlSongBox').hidden = !!s;
+    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
+    $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlFileBox').hidden = $('tlSongBox').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
     hint(); keys(); openModal('tlModal', 'tlCancel');
   }
-  const hint = m => { $('tlHint').textContent = m || (F.id ? '' : 'Saved in the Worship Songs folder in Drive.'); };
+  const hint = m => { $('tlHint').textContent = m || (F.id ? '' : 'Saved in the ' + (F.type === 'l' ? 'Songs Lyrics' : 'Worship Songs') + ' folder in Drive.'); };
   function keys() { const l = F.key && !KEYS.includes(F.key) ? KEYS.concat(F.key) : KEYS; $('tlKey').innerHTML = l.map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === F.key}">${esc(k)}</button>`).join(''); }
   $('tlAdd').onclick = () => openSong(null);
   $('tlCancel').onclick = () => closeModal('tlModal');
@@ -214,7 +271,8 @@
       const bytes = new Uint8Array(await f.arrayBuffer()); await engine(); const s = await SONGFILE.open(bytes), g = SONGFILE.guess(s, f.name);
       if (form !== F) return;
       F.data = bytes; F.key = g.key || ''; $('tlSong').value = g.title.slice(0, 100); $('tlFile').textContent = f.name; $('tlFileRow').hidden = false; $('tlPickT').textContent = 'Change file';
-      hint((g.key ? 'The key is worked out from the chords. Please check it.' : 'No key was found. Choose one.') + (s.pictures ? ' Pictures in this file are left out when songs are combined.' : '')); keys();
+      const l = F.type === 'l'; if (l) F.key = '';
+      hint((l ? g.key ? 'This file seems to have chords. Add it under With chords if it does.' : 'Saved in the Songs Lyrics folder in Drive.' : g.key ? 'The key is worked out from the chords. Please check it.' : 'No key was found. Choose one.') + (s.pictures ? ' Pictures in this file are left out when songs are combined.' : '')); keys();
     } catch (er) { no(er.userMessage || 'That file could not be read. Please try again.'); }
   });
   const to64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
@@ -224,16 +282,16 @@
     if (!F.id && !title) { err.textContent = 'Give the song a title.'; $('tlSong').focus(); return; }
     const form = F;
     return busy(e.currentTarget, F.id ? 'Saving…' : 'Adding…', async () => {
-      const j = await BHBC.call('songsave', form.id ? { id: form.id, key: form.key } : { name: title, key: form.key, data: to64(form.data) });
+      const j = await BHBC.call('songsave', form.id ? { id: form.id, key: form.key } : { type: form.type, name: title, key: form.key, data: to64(form.data) });
       if (!j.ok) throw fail(j.error || 'Not saved. Please try again.');
       if (form.data) files.set(j.song.id, { m: j.song.m, bytes: form.data });
-      songs = songs.filter(s => s.id !== j.song.id).concat(j.song).sort((a, b) => a.n.localeCompare(b.n)); store(LKEY, { me: me(), songs });
+      songs = songs.filter(s => s.id !== j.song.id).concat(j.song).sort((a, b) => a.n.localeCompare(b.n)); keepSongs();
       closeModal('tlModal'); if (!form.id) { fil = ''; $('tlSearch').value = ''; } draw(); toast(form.id ? 'Key saved.' : 'Song added.');
       if (!form.id) { const r = [...$('tlList').querySelectorAll('input')].find(x => x.value === j.song.id); if (r) r.closest('.tlrow').scrollIntoView({ block: 'center' }); }
     }, err);
   };
 
-  const show = () => { if (document.body.dataset.view !== 'tools' || !me()) return; const was = who; mine(); if (was !== who) { $('tlPick').hidden = false; $('tlMake').hidden = true; } draw(); if (!asked) get(); };
+  const show = () => { if (document.body.dataset.view !== 'tools' || !me()) return; const was = who; mine(); if (was !== who) { $('tlPick').hidden = false; $('tlMake').hidden = true; } draw(); if (!asked[type]) get(); };
   document.addEventListener('viewchange', show); document.addEventListener('bhbcdata', () => { if (who !== me()) show(); });
   show();
 })();
