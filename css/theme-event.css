@@ -350,3 +350,14 @@ input[type=search],#adSearch{border-radius:999px}
 #pcList .mnempty,#pcBody .mnempty{padding:20px 18px}#pcIn[inert]{opacity:.6}
 #pcKind[hidden],#pcDraft[hidden],#pcUp[hidden]{display:none!important}
 #pcAdd{margin-left:auto}
+
+/* Settings: theme, picked by its picture */
+.thpick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:460px}
+.thpick button{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;min-height:0;padding:8px 6px 10px;border:2px solid transparent;border-radius:18px;background:none;box-shadow:none;color:var(--ink)}
+.thpick button[aria-pressed=true]{border-color:var(--acc);background:var(--card)}
+.thpick b{font-size:14.5px;font-weight:500;line-height:1.25}.thpick button[aria-pressed=true] b{font-weight:600}
+.thp{--a:#FFE9D8;--b:#fff;--c:#171B26;position:relative;display:block;width:100%;max-width:96px;height:112px;border-radius:12px;overflow:hidden;background:var(--a);box-shadow:0 0 0 1px light-dark(#0f172a24,#ffffff38)}
+.thp.dk{--a:#0a1222;--b:#22314f;--c:#eef2f8}.thp.au{background:linear-gradient(90deg,#FFE9D8 50%,#0a1222 50%)}
+.thp i{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--b)}
+.thp i:nth-child(1){top:12px;height:7px;right:45%;background:var(--c)}.thp i:nth-child(2){top:27px;height:46px}.thp i:nth-child(3){bottom:12px;height:16px;border-radius:8px;background:var(--acc)}
+.thp.au i:nth-child(1){background:#171B26}.thp.au i:nth-child(2){background:linear-gradient(90deg,#fff 50%,#22314f 50%)}

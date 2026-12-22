@@ -554,9 +554,6 @@ header.app h1{font-size:clamp(19px,2.4vw,26px)}
 .hbtn{width:44px;padding:0;display:grid;place-items:center;background:#ffffff1a;border:1.5px solid #ffffff30;color:#fff}
 .hbtn:hover{border-color:#fff}
 .gear{background:#ffffff1a;border-color:#ffffff30}
-.hbtn .i-sun{display:none}
-:root[data-theme=dark] .hbtn .i-sun{display:block}:root[data-theme=dark] .hbtn .i-moon{display:none}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hbtn .i-sun{display:block}:root:not([data-theme=light]) .hbtn .i-moon{display:none}}
 nav.tabs a{color:#c9d3e6}
 @media(max-width:760px){
  header.app{border-radius:0 0 24px 24px;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:16px}

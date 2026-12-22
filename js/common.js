@@ -37,12 +37,13 @@ const isDark = () => settings.theme === 'dark' || (settings.theme !== 'light' &&
 function applyTheme() {
   const t = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : '';
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  const d = isDark(), b = $('themeBtn');
-  if (b) { b.setAttribute('aria-label', d ? 'Switch to light theme' : 'Switch to dark theme'); b.title = b.getAttribute('aria-label'); }
+  const d = isDark();
+  document.querySelectorAll('#setTheme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeIs === t)));
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0c1730' : '#1e3257';
 }
 darkMQ.addEventListener('change', applyTheme);
-$('themeBtn').onclick = () => { settings.theme = isDark() ? 'light' : 'dark'; store(KEYS.settings, settings); applyTheme(); };
+// in Settings; a tap changes the app at once and is kept
+$('setTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.themeIs; store(KEYS.settings, settings); applyTheme(); };
 applyTheme();
 
 /* ---------- files ---------- */
@@ -485,14 +486,14 @@ document.addEventListener('click', e => { if (e.target.classList && e.target.cla
 const APP_VERSION = '3.57';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
-  $('setName').value = settings.name; $('setTheme').value = settings.theme || ''; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
+  $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
   $('setMsg').textContent = '';
 }
 $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
 $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
-  settings.name = $('setName').value.trim(); settings.theme = $('setTheme').value; applyTheme(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
+  settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
   if (api && api !== apiWas && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
