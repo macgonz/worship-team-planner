@@ -11,6 +11,8 @@
   const drive = (fid, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fid) + '&sz=w' + w;
   const ytPic = id => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg';
   const ytId = u => { const m = String(u || '').trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/); return m ? m[1] : ''; };
+  const isTall = u => /youtube(?:-nocookie)?\.com\/shorts\//.test(String(u || '')); // Shorts are upright
+  const player = p => `<iframe src="https://www.youtube-nocookie.com/embed/${esc(p.yt)}?autoplay=1&playsinline=1" title="${esc(p.title)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
   const PLAY = '<span class="pcplay" aria-hidden="true"></span>';
   const EMPTY = { list: [], post: false };
 
@@ -53,26 +55,59 @@
     if (!shown.some(f => f[0] === fil)) fil = 'all';
     $('pcFil').innerHTML = shown.length < 2 ? '' : shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
-    $('pcList').innerHTML = rows.length ? rows.map(card).join('') : d.old ? oldScript('Pastor’s Corner is') :
+    if (rows.length) return drawList(rows);
+    playing = ''; $('pcList').innerHTML = d.old ? oldScript('Pastor’s Corner is') :
       `<div class="card pad mnempty"><p>Nothing here yet.</p><p class="sub">${d.post ? 'Tap Write to post the first one.' : 'New blogs and vlogs show here.'}</p></div>`;
   }
-  const pic = p => p.kind === 'vlog' ? p.yt && ytPic(p.yt) : p.pic && drive(p.pic, 800);
+  // Only the cards that changed are drawn again, and the others are never moved: a video that is playing goes on.
+  let playing = '';
+  function drawList(rows) {
+    const box = $('pcList'), have = new Map(), want = new Set(rows.map(p => p.id));
+    [...box.children].forEach(n => { if (n.dataset.id && want.has(n.dataset.id)) have.set(n.dataset.id, n); else n.remove(); });
+    if (playing && !have.has(playing)) playing = '';
+    let at = box.firstElementChild;
+    rows.forEach(p => {
+      const md = media(p), tx = words(p); let n = have.get(p.id);
+      if (!n) { n = document.createElement('article'); n.className = 'card pccard'; n.dataset.id = p.id; n.innerHTML = '<div class="pcm"></div><div class="pct0"></div>'; }
+      if (n.md !== md) { n.md = md; n.firstElementChild.innerHTML = md; if (playing === p.id) playing = ''; }
+      if (n.tx !== tx) { n.tx = tx; n.lastElementChild.innerHTML = tx; }
+      if (n === at) at = at.nextElementSibling; else box.insertBefore(n, at);
+    });
+  }
+  function stop() {
+    if (!playing) return; const n = [...$('pcList').children].find(x => x.dataset.id === playing); playing = '';
+    if (n) n.firstElementChild.innerHTML = n.md;
+  }
+  // a photo keeps its own shape; the shape is remembered, so the list does not jump while it loads
+  const SKEY = 'bhbc-pc-shape', shape = load(SKEY) || {};
+  const shapeOf = fid => shape[fid] ? ` style="aspect-ratio:${+shape[fid]}"` : ' class="wait"';
   const meta = p => (p.draft ? 'Draft' : when(p.at).replace(/, [^,]*$/, '')) + (p.kind === 'blog' && !p.draft ? ', ' + p.mins + ' min read' : '');
-  function card(p) {
-    const im = pic(p);
-    return `<a class="card pccard" href="#pastor?p=${encodeURIComponent(p.id)}" data-id="${esc(p.id)}">${im ? `<span class="pcpic"><img src="${im}" alt="" loading="lazy">${p.kind === 'vlog' ? PLAY : ''}</span>` : ''}
-      <span class="pcin"><b class="pct">${esc(p.title)}</b>${p.ex ? `<span class="pcex">${esc(p.ex)}</span>` : ''}
+  const href = p => '#pastor?p=' + encodeURIComponent(p.id);
+  const media = p => p.kind === 'vlog' ? (p.yt ? `<div class="pcpic pcv${p.tall ? ' tall' : ''}"><button type="button" data-play="${esc(p.id)}" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="" loading="lazy">${PLAY}</button></div>` : '')
+    : p.pic ? `<a class="pcpic" href="${href(p)}" tabindex="-1" aria-hidden="true"><img src="${drive(p.pic, 1200)}" alt="" loading="lazy" data-fid="${esc(p.pic)}"${shapeOf(p.pic)}></a>` : '';
+  function words(p) {
+    return `<a class="pcgo" href="${href(p)}"><span class="pcin"><b class="pct">${esc(p.title)}</b>${p.ex ? `<span class="pcex">${esc(p.ex)}</span>` : ''}
       <span class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${p.nc ? `<small class="pcnc">${plural(p.nc, 'comment')}</small>` : ''}${isNew(p) ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</span></span></a>`;
   }
   $('pcFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
   $('pcList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = e.target.parentElement; if (s.querySelector('.pcplay')) e.target.remove(); else s.remove(); } }, true);
+  $('pcList').addEventListener('load', e => {
+    const i = e.target, f = i.dataset && i.dataset.fid; if (!f || !i.naturalWidth) return;
+    const r = +(i.naturalWidth / i.naturalHeight).toFixed(3); i.className = ''; i.style.aspectRatio = r;
+    if (shape[f] !== r) { shape[f] = r; const k = Object.keys(shape); if (k.length > 200) delete shape[k[0]]; store(SKEY, shape); }
+  }, true);
+  // a video plays right there in the list, one at a time
+  $('pcList').addEventListener('click', e => {
+    const b = e.target.closest('[data-play]'); if (!b) return; const p = d.list.find(x => x.id === b.dataset.play); if (!p) return;
+    stop(); playing = p.id; b.parentElement.innerHTML = player(p); markSeen(p.id);
+  });
 
   /* ---------- one post ---------- */
   let cur = null, full = null, sig = '', listY = 0, asked = 0, gone = '', drawn = '', again = ''; // cur: the id on screen; full: its text, photos and comments
   const kept = () => { const k = load(OKEY); return k && k.me === me() && Array.isArray(k.list) ? k.list : []; };
   const keepFull = f => store(OKEY, { me: me(), list: [f].concat(kept().filter(x => x.id !== f.id)).slice(0, 10) });
   const sigOf = p => p ? p.ed + '|' + p.nc : '';
-  const headOf = p => p ? [p.title, p.kind, p.yt, p.pic, p.draft, p.edit].join('|') : '';
+  const headOf = p => p ? [p.title, p.kind, p.yt, p.tall, p.pic, p.draft, p.edit].join('|') : '';
   const wanted = () => { const m = location.hash.match(/^#pastor\?p=([^&]+)/); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
 
   // "# " starts a heading, "> " a Bible verse; an empty line starts a new paragraph
@@ -89,6 +124,7 @@
   }
   function show() {
     const id = document.body.dataset.view === 'pastor' ? wanted() : '';
+    if (id || document.body.dataset.view !== 'pastor') stop();
     if (id === (cur || '')) return;
     if (cur === null && id) listY = scrollY;
     cur = id || null; full = null; gone = again = ''; $('pcRead').hidden = !cur; $('pcHome').hidden = !!cur; $('pcBody').innerHTML = ''; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true;
@@ -102,7 +138,7 @@
     if (!p && !d.old && !err && gone !== cur) { $('pcBody').innerHTML = '<div class="card pad"><p class="sub">Loading…</p></div>'; return; }
     if (!p) { $('pcBody').innerHTML = d.old ? oldScript('Pastor’s Corner is') : `<div class="card pad mnempty"><p>${esc(gone === cur ? 'This post is no longer here.' : err)}</p></div>`; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true; return; }
     const pics = full ? full.pics : []; drawn = headOf(p);
-    $('pcBody').innerHTML = `<article class="card pcpost">${p.kind === 'vlog' ? (p.yt ? `<div class="svvf pcvid"><button type="button" id="pcPlay" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="">${PLAY}</button></div>` : '') : p.pic ? `<button type="button" class="pccover" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}"><img src="${drive(p.pic, 1200)}" alt=""></button>` : ''}
+    $('pcBody').innerHTML = `<article class="card pcpost">${p.kind === 'vlog' ? (p.yt ? `<div class="svvf pcvid${p.tall ? ' tall' : ''}"><button type="button" id="pcPlay" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="">${PLAY}</button></div>` : '') : p.pic ? `<button type="button" class="pccover" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}"><img src="${drive(p.pic, 1200)}" alt=""></button>` : ''}
       <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
       ${pics.length > 1 ? PHOTOS.grid(pics.slice(1)).replace(/data-ph="(\d+)" aria-label="[^"]*"/g, (m, i) => `data-ph="${+i + 1}" aria-label="Open photo ${+i + 2} of ${pics.length}"`) : ''}
@@ -144,7 +180,7 @@
   $('pcBody').addEventListener('click', async e => {
     const b = e.target.closest('button'), p = d.list.find(x => x.id === cur); if (!b || !p) return;
     if (b.id === 'pcAgain') { drawPost(); fetchPost(); }
-    else if (b.id === 'pcPlay') b.parentElement.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${esc(p.yt)}?autoplay=1&playsinline=1" title="${esc(p.title)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    else if (b.id === 'pcPlay') b.parentElement.innerHTML = player(p);
     else if (b.dataset.ph) PHOTOS.open(full ? full.pics : [{ fid: p.pic }], +b.dataset.ph, p.title);
     else if (b.id === 'pcEdit') openForm(p);
     else if (b.id === 'pcDel') {
@@ -189,7 +225,7 @@
   function openForm(p) {
     const f = p && full && full.id === p.id ? full : null, k = load(DKEY), left = k && k.me === me() && k.id === (p ? p.id : 'new') ? k : null;
     F = { id: p ? p.id : newId(), isNew: !p, live: !!p && !p.draft, kind: left ? left.kind : p ? p.kind : 'blog', files: f ? f.pics.map(x => Object.assign({ mime: 'image/jpeg' }, x)) : [] };
-    $('pcTitle').textContent = p ? 'Change post' : 'New post'; $('pcName').value = left ? left.title : p ? p.title : ''; $('pcText').value = left ? left.text : f ? f.text : ''; $('pcLink').value = left ? left.link : p && p.yt ? 'https://youtu.be/' + p.yt : '';
+    $('pcTitle').textContent = p ? 'Change post' : 'New post'; $('pcName').value = left ? left.title : p ? p.title : ''; $('pcText').value = left ? left.text : f ? f.text : ''; $('pcLink').value = left ? left.link : p && p.yt ? (p.tall ? 'https://www.youtube.com/shorts/' : 'https://youtu.be/') + p.yt : '';
     $('pcErr').textContent = ''; $('pcKind').hidden = !F.isNew; $('pcDraft').hidden = F.live; lock(false);
     drawForm(); drawFiles(); openModal('pcModal', 'pcCancel');
   }
@@ -233,11 +269,11 @@
   $('pcAdd').onclick = () => openForm(null);
   $('pcCancel').onclick = () => { if (F.sending) F.stop = true; closeModal('pcModal'); };
   async function submit(draft, btn) {
-    const msg = $('pcErr'), title = $('pcName').value.trim(), text = $('pcText').value.trim(), v = F.kind === 'vlog', yt = v ? ytId($('pcLink').value) : ''; msg.textContent = '';
+    const msg = $('pcErr'), title = $('pcName').value.trim(), text = $('pcText').value.trim(), v = F.kind === 'vlog', yt = v ? ytId($('pcLink').value) : '', tall = !!yt && isTall($('pcLink').value); msg.textContent = '';
     if (!title) { msg.textContent = 'Give it a title.'; $('pcName').focus(); return; }
     if (v && !yt && (!draft || $('pcLink').value.trim())) { msg.textContent = 'Paste the YouTube link of the video.'; $('pcLink').focus(); return; }
     if (!v && !text && !draft) { msg.textContent = 'Write something first.'; $('pcText').focus(); return; }
-    const form = F, files = v ? [] : form.files, op = { t: 'pc', put: { id: form.id, kind: form.kind, title, text, yt, draft } }, other = btn === $('pcSave') ? $('pcDraft') : $('pcSave');
+    const form = F, files = v ? [] : form.files, op = { t: 'pc', put: { id: form.id, kind: form.kind, title, text, yt, tall, draft } }, other = btn === $('pcSave') ? $('pcDraft') : $('pcSave');
     form.sending = true; other.disabled = true; $('pcIn').inert = true;
     const ok = await send(op, btn, draft || form.live ? 'Saving…' : 'Posting…', msg, async () => { if ((await uploadAll(files, 'pcfile', btn, form)) === false) return false; op.put.pics = files.map(f => ({ fid: f.fid, name: f.name })); });
     form.sending = false; if (form === F) { other.disabled = false; $('pcIn').inert = false; }
@@ -245,7 +281,7 @@
     form.files.forEach(drop); localStorage.removeItem(DKEY); if (form === F && !form.stop) closeModal('pcModal');
     // show it at once; the spreadsheet's copy follows
     const was = d.list.find(x => x.id === form.id), plain = text.replace(/^[#>]\s*/gm, '').replace(/\s+/g, ' ').trim(), at = Date.now();
-    const p = { id: form.id, at: form.live && was ? was.at : at, draft: draft && !form.live, kind: form.kind, title, by: was ? was.by : me(), ex: plain.length > 180 ? plain.slice(0, 180).replace(/\s+\S*$/, '') + '…' : plain, mins: Math.max(1, Math.round(plain.split(' ').length / 200)), pic: files[0] ? files[0].fid : '', yt, nc: was ? was.nc : 0, ed: at, own: was ? was.own : true, edit: true };
+    const p = { id: form.id, at: form.live && was ? was.at : at, draft: draft && !form.live, kind: form.kind, title, by: was ? was.by : me(), ex: plain.length > 180 ? plain.slice(0, 180).replace(/\s+\S*$/, '') + '…' : plain, mins: Math.max(1, Math.round(plain.split(' ').length / 200)), pic: files[0] ? files[0].fid : '', yt, tall, nc: was ? was.nc : 0, ed: at, own: was ? was.own : true, edit: true };
     d.list = [p].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep();
     const old = full && full.id === p.id ? full : kept().find(x => x.id === p.id), f = { id: p.id, text, pics: op.put.pics, ed: at, comments: old ? old.comments : [] }; keepFull(f);
     if (cur === p.id) { full = f; sig = sigOf(p); drawPost(); } else fil = p.draft ? 'draft' : 'all';

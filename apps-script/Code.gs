@@ -434,7 +434,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's6'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's7'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
@@ -1651,7 +1651,7 @@ function canPC_(me) { return me.access === 'super' || (me.tabs || []).indexOf('p
 
 function pcRow_(r) {
   var x = json_(r[9], {}), at = r[0] instanceof Date ? r[0].getTime() : 0, text = String(r[3]);
-  return { id: String(r[8]).trim(), at: at, draft: !at || /^draft/i.test(String(r[6])), title: String(r[1]).trim(), kind: /^vlog/i.test(String(r[2])) ? 'vlog' : 'blog', text: text, yt: x.yt || '', by: String(r[5]).trim(), byU: x.byU || '', pics: x.pics || [], ed: x.ed || 0 };
+  return { id: String(r[8]).trim(), at: at, draft: !at || /^draft/i.test(String(r[6])), title: String(r[1]).trim(), kind: /^vlog/i.test(String(r[2])) ? 'vlog' : 'blog', text: text, yt: x.yt || '', tall: !!x.tall, by: String(r[5]).trim(), byU: x.byU || '', pics: x.pics || [], ed: x.ed || 0 };
 }
 function pcRows_() { var sh = ss_().getSheetByName(T_PC); return sh && lastRow_(sh) >= 2 ? vals_(sh, 2, 1, lastRow_(sh) - 1, 10).map(pcRow_).filter(function (p) { return p.id; }) : []; }
 function pccRows_() {
@@ -1675,7 +1675,7 @@ function pcFor_(me, b) {
   var seen = annSeen_(me.user), can = canPC_(me);
   return { post: can, list: (b.pc || []).filter(function (p) { return pcSees_(me, p); }).map(function (p) {
     var own = !!p.byU && p.byU === me.user;
-    return { id: p.id, at: p.at, draft: p.draft, kind: p.kind, title: p.title, by: p.by, ex: p.ex, mins: p.mins, pic: p.pic, yt: p.yt, nc: p.nc, ed: p.ed, own: own, edit: can && (own || me.access === 'super'),
+    return { id: p.id, at: p.at, draft: p.draft, kind: p.kind, title: p.title, by: p.by, ex: p.ex, mins: p.mins, pic: p.pic, yt: p.yt, tall: p.tall, nc: p.nc, ed: p.ed, own: own, edit: can && (own || me.access === 'super'),
       fresh: pcRecent_(p) && !own, seen: seen.indexOf(p.id) >= 0 };
   }) };
 }
@@ -1720,7 +1720,7 @@ function writePC_(me, op) {
   var live = was && !was.draft, id = was ? was.id : str_(x.id, 40) || Utilities.getUuid().slice(0, 12), row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
   sh.getRange(row, 2, 1, 9).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   sh.getRange(row, 1, 1, 10).setValues([[live ? rows[i][0] : new Date(), title, vlog ? 'Vlog' : 'Blog', text, yt ? 'https://youtu.be/' + yt : '', was ? was.by : me.name, draft ? 'Draft' : 'Published',
-    pics.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n'), id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, pics: pics, ed: Date.now() })]]);
+    pics.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n'), id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, tall: !!(yt && x.tall), pics: pics, ed: Date.now() })]]);
   return draft ? { log: ['Pastor’s Corner: saved a draft'] } : { log: ['Pastor’s Corner: ' + (live ? 'changed ' : 'posted ') + title], push: !live };
 }
 // op: { t:'pcc', put: { id, post, text } } or { t:'pcc', del: id }. Returns the log, or null when not allowed.
