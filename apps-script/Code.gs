@@ -106,10 +106,10 @@ function handle_(req) {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
       var st = stamp_(me);
       if (req.have && req.have === st) {
-        var same = { ok: true, same: true, stamp: st, ver: ver_(), cm: cmVer_(), me: { name: me.name, access: me.access, tabs: me.tabs } };
+        var same = { ok: true, same: true, stamp: st, ver: ver_(), cm: cmVer_(), wtAdd: true, me: { name: me.name, access: me.access, tabs: me.tabs } };
         return same;
       }
-      var d = loadFor_(me); d.stamp = st; d.cm = cmVer_(); return d;
+      var d = loadFor_(me); d.stamp = st; d.cm = cmVer_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
     }
     case 'save': return save_(me, req.ops || []);
     case 'password': return changePassword_(me, req);
@@ -518,6 +518,9 @@ function save_(me, ops) {
         else { var cr = readAll_().rules, rl = {}; Object.keys(cr.roleLim || {}).forEach(function (r) { if (OWN[me.access].indexOf(r) < 0) rl[r] = cr.roleLim[r]; });
           OWN[me.access].forEach(function (r) { if ((op.roleLim || {})[r]) rl[r] = op.roleLim[r]; });
           writeRules_({ defM: cr.defM, rl: cr.rl, rulesTxt: cr.rulesTxt, roleLim: rl }); log.push('Updated the ' + (me.access === 'ss' ? 'teaching' : 'usher') + ' limits'); }
+      } else if (op.t === 'teamadd') {
+        if (me.access !== 'wt' && !isFull_(me.access)) { rejected++; return; }
+        log = log.concat(addTeam_(op));
       } else if (op.t === 'team' || op.t === 'rules') {
         if (!isFull_(me.access)) { rejected++; return; }
         if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
@@ -679,6 +682,24 @@ function ownTeam_(access, op) {
     if ((src.away || {})[n]) away[n] = src.away[n];
   });
   return { team: team, limits: limits, away: away };
+}
+
+// op: { t:'teamadd', add: { role: [names] } }. Worship Team admins add people to the worship team roles; they can't change or remove anyone.
+function addTeam_(op) {
+  var cur = readAll_(), known = {}, added = [];
+  ROLES.forEach(function (r) { cur.team[r.id].forEach(function (n) { known[n.toLowerCase()] = n; }); });
+  WT.forEach(function (r) {
+    var l = (op.add || {})[r]; if (!Array.isArray(l)) return;
+    l.slice(0, 100).forEach(function (n) {
+      n = String(n || '').replace(/\s+/g, ' ').replace(/^[\s=+@-]+/, '').trim().slice(0, 60); if (!n) return;
+      n = known[n.toLowerCase()] || (known[n.toLowerCase()] = n); // the same person, whatever the capitals
+      if (cur.team[r].indexOf(n) >= 0) return;
+      cur.team[r].push(n); if (added.indexOf(n) < 0) added.push(n);
+    });
+  });
+  if (!added.length) return [];
+  writeTeam_({ team: cur.team, limits: cur.limits, away: cur.away });
+  return ['Added to the worship team: ' + added.join(', ')];
 }
 
 function writeTeam_(op) {

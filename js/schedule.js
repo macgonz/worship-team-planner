@@ -75,6 +75,8 @@ const isFull=()=>!readOnly&&fullish(access());
 const isAdmin=()=>access()!=='user';
 // the Teaching and Usher admins keep their own lists (the server takes only their roles from a team change)
 const listAdmin=()=>!readOnly&&ON()&&(access()==='ss'||access()==='us');
+// Worship Team admins add people to the worship team; changing and removing stays with Full Access (a script from before v3.77 can't do it)
+let wtAdd=false;const teamAdd=()=>!readOnly&&ON()&&access()==='wt'&&wtAdd;
 const canEdit=rid=>!readOnly&&(fullish(access())||(EDITS[access()]||[]).includes(rid));
 const canEditAny=()=>ROLES.some(r=>canEdit(r.id));
 const myName=()=>ON()&&BHBC.me?BHBC.me.name:'';
@@ -126,6 +128,7 @@ function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!=
 function replay(ops){ops.forEach(o=>{
  if(o.t==='cell'){const day=sched[o.k]||(sched[o.k]=Object.fromEntries(ROLES.map(r=>[r.id,Array(r.n).fill('')])));(day[o.r]||(day[o.r]=[]))[o.j]=o.p;const pk=o.k+'|'+o.r+'|'+o.j;if(o.hand&&o.p)pins[pk]=true;else delete pins[pk]}
  else if(o.t==='out'){const l=outs[o.k]||[];if(o.on){if(!l.includes(o.name))l.push(o.name);outs[o.k]=l;if(o.why)outWhy[o.k+'|'+o.name]=o.why}else{outs[o.k]=l.filter(p=>p!==o.name);if(!outs[o.k].length)delete outs[o.k];delete outWhy[o.k+'|'+o.name]}}
+ else if(o.t==='teamadd'){for(const r in o.add)o.add[r].forEach(p=>{if(team[r]&&!team[r].includes(p))team[r].push(p)})}
  else if(o.t==='team'){team=o.team;limits=o.limits;setAway(o.away)}
  else if(o.t==='rules'){setRules(o.rulesTxt||'');defM=+o.defM||0;roleLim=o.roleLim||{};rl=Object.assign({piano:true,first:''},o.rl||{})}})}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -136,9 +139,10 @@ function diffOps(a,b){const ops=[],keys=new Set([...Object.keys(a.sched),...Obje
  new Set([...Object.keys(a.outs),...Object.keys(b.outs)]).forEach(k=>{const A=a.outs[k]||[],B=b.outs[k]||[];
   B.filter(p=>!A.includes(p)).forEach(p=>ops.push({t:'out',k,name:p,on:true,why:b.outWhy[k+'|'+p]||''}));
   A.filter(p=>!B.includes(p)).forEach(p=>ops.push({t:'out',k,name:p,on:false}))});
+ if(teamAdd()){const add={};WR.forEach(r=>{const l=(b.team[r.id]||[]).filter(p=>!(a.team[r.id]||[]).includes(p));if(l.length)add[r.id]=l});if(Object.keys(add).length)ops.push({t:'teamadd',add})}
  if(JSON.stringify([a.team,a.limits,a.away])!==JSON.stringify([b.team,b.limits,b.away]))ops.push({t:'team',team:b.team,limits:b.limits,away:b.away});
  if(JSON.stringify(a.rules)!==JSON.stringify(b.rules))ops.push(Object.assign({t:'rules'},b.rules));
- return ops.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?!readOnly&&(isAdmin()||o.name===myName()):isFull()||listAdmin())}
+ return ops.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?!readOnly&&(isAdmin()||o.name===myName()):o.t==='teamadd'||isFull()||listAdmin())}
 function pushSoon(){clearTimeout(pushT);pushT=setTimeout(push,300)}
 async function push(){if(!ON()||!base||pushing||readOnly||loading)return;const now=clone(stateObj()),ops=diffOps(base,now);if(!ops.length)return;
  pushing=true;syncStat('Saving to the spreadsheet…');
@@ -170,14 +174,14 @@ async function pull(first){if(!ON()||!BHBC.me)return;
  loading=true;
  try{const have=first?haveStamp():'',d=await BHBC.call('load',have?{have}:{});if(!d.ok)throw new Error(d.error||'Could not load.');
   if(d.same){ // nothing changed since this phone's copy: keep using it
-   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;myStamp=d.stamp;if(!base)base=clone(stateObj());
+   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;wtAdd=!!d.wtAdd;myStamp=d.stamp;if(!base)base=clone(stateObj());
    syncStat('');applyAccess();save();all();return}
   const mine=base?diffOps(base,clone(stateObj())):[];
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={pm:c0.pm,name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
-  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
-  if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()||listAdmin()));toast('Your changes are being saved.')}
+  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;wtAdd=!!d.wtAdd;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():o.t==='teamadd'||isFull()||listAdmin()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
  catch(e){loading=false;if(!BHBC.me)return;readOnly=true;applyAccess();all();
@@ -586,6 +590,7 @@ let tScope='w';
 const SCOPES={w:{rs:WR,title:'Worship team',list:'worship team'},t:{rs:TR,title:'Teachers',list:'teachers'},u:{rs:UR,title:'Ushers',list:'ushers'},s:{rs:SR,title:'Speakers',list:'speakers'}};
 const scopeRs=()=>SCOPES[tScope].rs;
 const teamEdit=()=>isFull()||(!readOnly&&ON()&&((tScope==='t'&&access()==='ss')||(tScope==='u'&&access()==='us')));
+const mayAdd=()=>teamEdit()||(tScope==='w'&&teamAdd());
 const inScope=p=>scopeRs().some(r=>team[r.id].includes(p));
 // a scoped admin changes limits and away dates only for people who serve nowhere else
 const ownOnly=p=>isFull()||rolesOf(p).every(r=>scopeRs().includes(r));
@@ -601,7 +606,7 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
    if(l.m)meta.push('Max '+l.m+' a month');if(l.y)meta.push('Max '+l.y+' a year');if(away[p])meta.push('Away '+away[p]);const ap=apartOf(p);if(ap.length)meta.push('Kept apart from '+ap.join(', '));
    const also=rolesOf(p).filter(r=>!rs.includes(r));if(!w&&also.length)meta.push('Also '+also.map(r=>r.one.toLowerCase()).join(', '));
    return `<button class="pp" data-p="${esc(p)}">${av(p,'lg')}<span class="pb"><b>${esc(p)}</b><span class="rc">${rolesOf(p).filter(r=>rs.includes(r)).map(r=>`<span>${r.tag}</span>`).join('')}</span><span class="meta${away[p]||ap.length?' amb':''}">${esc(meta.join(' · ')||'No limits')}</span></span><span class="cnt"><b>${T.tot[p]||0}</b>Sundays</span></button>`}).join('')
-  :`<p class="empty">${ps.length?'No one matches.':teamEdit()?'No one on the list yet. Tap <b>+ Add people</b> to paste names.':'No one on the list yet.'}</p>`;
+  :`<p class="empty">${ps.length?'No one matches.':mayAdd()?'No one on the list yet. Tap <b>+ Add people</b> to paste names.':'No one on the list yet.'}</p>`;
  const need=rs.filter(r=>team[r.id].length<r.n&&!(r.id==='rehearsal'&&rl.piano&&team.piano.length));
  if(need.length&&ps.length)$('tList').insertAdjacentHTML('afterbegin',`<p class="note warn" style="margin:10px">Not enough people for: ${need.map(r=>esc(r.name.toLowerCase())+' (needs '+r.n+', has '+team[r.id].length+')').join(', ')}.</p>`);
  $('defm').value=String(defM);
@@ -613,12 +618,12 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
  document.querySelectorAll('#p-team [data-w],#defmRow,#defmHint').forEach(el=>el.classList.toggle('wonly',!w));
  $('tRulesH').textContent=w?'Team rules':tScope==='t'?'Teaching rules':tScope==='s'?'Speaker rules':'Usher rules';
  const ro=!teamEdit(),full=isFull(),D=DUTIES[tScope];
- $('addPeople').classList.toggle('nope',ro);
- $('tSub').textContent=ro?(w?'The team as it is in the spreadsheet. Only Full Access admins can change it.':'The list as it is in the spreadsheet. Only the '+D.adminName+' and Full Access admins can change it.')
+ $('addPeople').classList.toggle('nope',!mayAdd());
+ $('tSub').textContent=ro?(w?mayAdd()?'Tap + Add people to add someone. Only Full Access admins can change or remove people.':'The team as it is in the spreadsheet. Only Full Access admins can change it.':'The list as it is in the spreadsheet. Only the '+D.adminName+' and Full Access admins can change it.')
   :w?'Tap a person to change their roles, limits, away dates, and who they’re kept apart from.':'Tap a person to change what they do, their limits and away dates.';
  ['defm','rlPiano','rlFirst'].forEach(id=>$(id).disabled=!full);$('rLims').querySelectorAll('select').forEach(x=>x.disabled=ro);
  $('tList').querySelectorAll('button.pp').forEach(b=>b.classList.toggle('ro',ro));
- if(ON())$('teamNote').textContent=ro?(w?'Only Full Access admins can change the team. Ask Bro. Mac, or edit the Team tab of the spreadsheet.':'Only the '+D.adminName+' and Full Access admins can change this list.'):'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
+ if(ON())$('teamNote').textContent=ro?(w?mayAdd()?'People you add are saved in the Team tab of the spreadsheet.':'Only Full Access admins can change the team. Ask Bro. Mac, or edit the Team tab of the spreadsheet.':'Only the '+D.adminName+' and Full Access admins can change this list.'):'The team comes from the Team tab of the spreadsheet. Changes here are saved there too.'}
 $('tFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tFilter=b.dataset.f===tFilter?'':b.dataset.f;renderTeam()});
 $('tSearch').addEventListener('input',e=>{tSearch=e.target.value;renderTeam()});
 $('tList').addEventListener('click',e=>{const b=e.target.closest('button.pp');if(b&&teamEdit())openPerson(b.dataset.p)});
@@ -690,12 +695,12 @@ function renderAdd(){const plan=addPlan(),roles=[...document.querySelectorAll('#
   :`<div class="nearr">${av(x.n)}<span><b>${esc(x.n)}</b> looks like <b>${esc(x.near)}</b>. ${x.keepSep?'Adding as a different person.':'Treating as the same person.'}<label class="ck2"><input type="checkbox" data-n="${esc(x.n)}" ${x.keepSep?'checked':''}> It’s a different person</label></span></div>`).join('')+'</div>':'';
  $('aAdd').textContent=plan.length?'Add '+plural(plan.length,'person','people'):'Add';$('aAdd').disabled=!plan.length||!roles.length;
  $('aAdd').title=!roles.length?'Pick at least one role':''}
-$('addPeople').onclick=()=>{if(!teamEdit())return;$('aNames').value='';$('aRoles').innerHTML=scopeRs().map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}">${svg(r.id,16)}${r.tag}</label>`).join('');renderAdd();openModal('amodal','aNames')};
+$('addPeople').onclick=()=>{if(!mayAdd())return;$('aSub').textContent='Paste or type names, one per line. Then pick what they can do.'+(teamEdit()?' You can change each person later.':' Check the spelling: only Full Access admins can change it later.');$('aNames').value='';$('aRoles').innerHTML=scopeRs().map(r=>`<label class="chip ck"><input type="checkbox" value="${r.id}">${svg(r.id,16)}${r.tag}</label>`).join('');renderAdd();openModal('amodal','aNames')};
 $('aNames').addEventListener('input',renderAdd);$('aRoles').addEventListener('change',renderAdd);$('aPrev').addEventListener('change',renderAdd);
 $('aCancel').onclick=()=>closeModal('amodal');
 $('aAdd').onclick=()=>{const plan=addPlan(),roles=[...document.querySelectorAll('#aRoles input:checked')].map(x=>x.value);if(!plan.length||!roles.length)return;
  plan.forEach(x=>roles.forEach(r=>{if(!team[r].includes(x.to))team[r].push(x.to)}));
- closeModal('amodal');teamChanged('Added '+plural(plan.length,'person','people')+'. Rebuild from today on the Sunday tab when you’re ready.')};
+ closeModal('amodal');teamChanged('Added '+plural(plan.length,'person','people')+(!teamEdit()?'.':'. Rebuild from today on the Sunday tab when you’re ready.'))};
 function emptyTeam(){ROLES.forEach(r=>team[r.id]=[]);setRules('');setAway({});pins={};outs={};limits={};roleLim={};defM=0;sample=false;generate(false);dirty=false;save();all()}
 $('startEmpty').onclick=()=>{emptyTeam();location.hash='#team';toast('Team cleared. Tap + Add people to paste your names.')};
 $('emptyTeam').onclick=()=>{if(!confirm('Start with an empty team?\n\nThis removes everyone and empties every Sunday. Export the team to Excel first if you want a copy.'))return;emptyTeam();toast('Team cleared. Tap + Add people to paste your names.')};
