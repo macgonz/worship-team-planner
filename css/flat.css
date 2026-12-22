@@ -1,0 +1,87 @@
+/* Flat style, loaded last. No pill buttons: actions are words, choices are words with an orange line under the chosen one,
+   and only the one main action of a pop-up or form is a solid block. Tap areas stay 44px tall. */
+button{border-radius:8px;background:none;box-shadow:none}
+button.pri,button.dark,.acts .dark,.btnlink,.linkb,button.linkb,.btns button,.acts>button,.acts summary,.menu summary,.joinb,.joinb:hover,.herogo,button.ghostwarn,:root[data-theme=dark] button.dark,.msa button,.msa .btnlink,.mna button,.mna .btnlink,.memore a.linkb{background:none;border:0;border-radius:8px;box-shadow:none;color:var(--peachink)!important;font-size:14.5px;font-weight:600;min-height:44px;padding:0 8px;text-decoration:none}
+button.ghostwarn,button.ghostwarn:hover{color:var(--warn)!important}
+@media(hover:hover){button.pri:hover,button.dark:hover,.btnlink:hover,.linkb:hover,.btns button:hover,.joinb:hover{text-decoration:underline;text-underline-offset:4px}}
+.joinb svg{display:none}
+
+/* pop-ups, forms, log-in: the main action is a solid block with small square corners */
+.modal button.dark,.modal button.pri,#login button.pri,#login button.dark,.login button.pri,:root[data-theme=dark] .modal button.dark,.modal .joinb,.modal .joinb:hover{background:var(--acc);color:#171B26!important;border-radius:6px;padding:0 18px;min-height:46px;text-decoration:none}
+.modal button:disabled{opacity:.5}
+
+/* choices */
+.seg,.secbar .seg.subnav,.seg3{display:flex;gap:22px;justify-content:flex-start;width:auto;max-width:none;padding:0!important;border:0;border-radius:0!important;background:none!important;box-shadow:none!important;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar,.seg3::-webkit-scrollbar{display:none}
+.seg[hidden],.seg3[hidden],.seg button[hidden],.seg3 button[hidden]{display:none!important}
+.seg button,.seg3 button,.seg3.c4 button,body:is([data-tab=schedules],[data-tab=ministries]) .subnav button,body:is([data-tab=schedules],[data-tab=ministries]) .view>.seg button,.secs button,.anchips button,.chip:not(.clchip),label.chip{flex:none;width:auto;min-height:44px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-size:14.5px!important;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true],.seg3 button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries]) .subnav button[aria-pressed=true],body:is([data-tab=schedules],[data-tab=ministries]) .view>.seg button[aria-pressed=true],.secs button[aria-pressed=true],.anchips button[aria-pressed=true],.chip:not(.clchip)[aria-pressed=true],label.chip:has(input:checked){color:var(--ink)!important;background:linear-gradient(var(--acc),var(--acc)) 0 calc(100% - 6px)/100% 3px no-repeat!important}
+.anchips,.chips{gap:4px 20px!important}
+
+/* arrows, gear, close, more: the sign alone */
+.arr,.arr2,.gear,.hbtn,.gear:hover,.hbtn:hover,#topMore summary,body:is([data-tab=schedules],[data-tab=ministries]) #topMore summary,.xsg{background:none;border:0;border-radius:8px;box-shadow:none;color:var(--ink)}
+.sectitle:not([hidden]){background:none!important;box-shadow:none!important;border-radius:0!important}
+body:is([data-tab=schedules],[data-tab=ministries]) .topgo,.topgo{background:none!important;box-shadow:none;color:var(--peachink)!important;padding:0 6px!important}
+
+/* people: face and name, no capsule */
+button.nm,.lrow .nm,.tln .nm,.nm{background:none;border:0;border-radius:8px;box-shadow:none;padding:0 2px;font-size:14.5px;min-height:44px}
+.nm.mine{box-shadow:none;color:var(--peachink);font-weight:600}
+.pill,.antag,.mebadge{border-radius:5px}
+
+/* cards that are buttons stay cards */
+.tym,.pmd{background:var(--card);border-radius:12px}
+input[type=search],#adSearch,#tlSearch{border-radius:10px}
+.menote,.tlbar{border-radius:10px}.tlbar button{border-radius:6px}
+
+/* the main tabs: flat bar, the current one in orange with a line above it */
+@media(max-width:760px){
+ nav.tabs{border-radius:14px;padding:4px 6px}
+ nav.tabs a,nav.tabs .tmore{min-height:52px;border-radius:0}
+ nav.tabs a[aria-current=page] svg,nav.tabs .tmore[aria-current=page] svg{width:24px;height:24px;padding:0;margin-top:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+ nav.tabs a[aria-current=page],nav.tabs .tmore[aria-current=page],:root[data-theme=dark] nav.tabs a[aria-current=page],:root[data-theme=dark] nav.tabs .tmore[aria-current=page]{color:var(--peachink)}
+ nav.tabs a[aria-current=page]::before,nav.tabs .tmore[aria-current=page]::before{display:block;top:-4px;width:34px;height:3px;border-radius:0;background:var(--acc)}
+}
+@media(min-width:761px){
+ nav.tabs a{border-radius:0}
+ nav.tabs a[aria-current=page]{background:linear-gradient(var(--acc),var(--acc)) 50% 100%/calc(100% - 36px) 3px no-repeat;box-shadow:none}
+}
+
+/* a size smaller everywhere (typing boxes stay 16px, or iPhones zoom in) */
+.view h2,.vhead h2,h2{font-size:26px}
+.modal h2,.modal h3:first-child{font-size:21px}
+.sech,.view h3{font-size:17px}
+.view .sub{font-size:14px}
+.card,.panel{border-radius:18px}
+
+/* leaving a pop-up is a word; only saving or sending is a block */
+.modal button[id$=Close],.modal button[id$=close],.modal button[id$=Cancel],:root[data-theme=dark] .modal button[id$=Close]{background:none!important;color:var(--ink)!important;box-shadow:none;padding:0 10px}
+#modal button,#wmodal button,#pmModal button,#evsModal button,#fnRModal button{border-radius:6px!important}
+#clToday,#clSum,.modal .linkb{color:var(--peachink)}
+#clToday,#clSum{font-size:14.5px;font-weight:600;padding:0 8px;border-radius:8px}
+#p-admin button[aria-pressed]{min-height:44px;padding:0 2px;border-radius:0;background:none;color:var(--mute);font-size:14.5px;font-weight:600}
+#p-admin button[aria-pressed=true]{color:var(--ink);background:linear-gradient(var(--acc),var(--acc)) 0 calc(100% - 6px)/100% 3px no-repeat}
+#p-admin .adtag,#p-admin .badge,#p-admin .tag{border-radius:5px}
+/* action words start at the left edge, close together */
+.adadd{width:auto;margin:0;padding:0!important}
+.view>.acts{gap:0 22px;justify-content:flex-start}.view>.acts>button{flex:none;width:auto;padding:0}
+.clsum{text-align:left}#clSum{padding:0}
+/* Calendar: what shows is a coloured dot and a word; what is hidden is faint and struck through */
+.clfilt{display:flex;flex-wrap:wrap;gap:0 18px;padding:0 0 6px}
+.clfilt .chip.clchip,.clfilt .chip.clchip[aria-pressed]{min-height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:13.5px;font-weight:500;white-space:nowrap}
+.clfilt .chip.clchip[aria-pressed=false] span{text-decoration:line-through}
+.lrow .nm.mine,.tln .nm.mine{background:none;color:var(--peachink)}
+.thp i:nth-child(3){border-radius:2px}
+#p-calendar .clacts,#p-finance .acts,.view .fnacts{display:flex!important;flex-wrap:wrap;gap:0 24px;justify-content:flex-start}
+#p-calendar .clacts button,#p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
+#p-calendar .clsum,#p-calendar .clsum button{text-align:left;justify-content:flex-start}
+#p-admin button[aria-pressed]{margin-right:12px}
+.adp>span:last-child,.adp em,.adp i{border-radius:5px!important}
+.modal .btns button,.modal .acts button,.modal .mbtns button,#modal button,#wmodal button,#pmModal button,#fnRModal button,#evsModal button{min-height:44px!important}
+#clLinkModal summary{display:flex;align-items:center;min-height:44px}
+/* dark theme */
+:root:root body .view button:is(.dark,.pri),:root:root body .secbar button.dark{background:none;color:var(--peachink)!important}
+.clfilt .chip.clchip,.clfilt .chip.clchip[aria-pressed=true]{color:var(--ink)!important}.clfilt .chip.clchip[aria-pressed=false]{color:var(--mute)!important}
+/* computers */
+.view summary{border-radius:8px}.view .menu summary,.view .acts summary,.pmmore summary,.view>.mnav summary{background:none!important;box-shadow:none!important;border:0}
+.secs button{margin:0 7px}
+#pmAutoM label,#pmAutoM button{border-radius:8px}
