@@ -428,7 +428,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's2'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's3'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
@@ -1500,6 +1500,7 @@ var annSheet_ = function () { return survSheet_(T_ANN, ANN_HEAD, [8, 9]); };
 var grpSheet_ = function () { return survSheet_(T_GRP, GRP_HEAD, [5, 6]); };
 var ANN_MIME = /^(application\/pdf|image\/|application\/msword|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.openxmlformats-officedocument\.)/;
 var READY = [['all', 'Everyone', null], ['wt', 'Worship Team', WT], ['ss', 'Teachers', TEACH], ['us', 'Ushers', ['ushers']]];
+var ANN_PICS = 30, ANN_DOCS = 5; // the most photos and files in one announcement
 function canAnn_(me) { return me.access !== 'user'; } // every kind of admin can post
 function json_(v, d) { try { return JSON.parse(v) || d; } catch (e) { return d; } }
 
@@ -1555,6 +1556,7 @@ function annFor_(me, b) {
   });
   var out = { list: list, post: post };
   if (post) {
+    out.maxP = ANN_PICS;
     // people as numbers, so the app can count who is in several groups at once without getting their user names
     var at = {}; accessRows_().forEach(function (a, i) { at[a.user] = i; });
     out.groups = gs.map(function (g) { return { id: g.id, name: g.name, ready: !!g.ready, p: g.users.map(function (u) { return at[u]; }) }; });
@@ -1603,9 +1605,11 @@ function annFile_(me, req) {
   var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File';
   var f = DriveApp.getFolderById(ANN_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, name));
   try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  CacheService.getScriptCache().put('annup_' + f.getId(), '1', 21600); // just put in the folder: no need to look it up when it is posted
   return { ok: true, fid: f.getId(), name: f.getName() };
 }
 function annFileOk_(fid) {
+  if (CacheService.getScriptCache().get('annup_' + fid)) return true;
   try { var ps = DriveApp.getFileById(fid).getParents(); while (ps.hasNext()) if (ps.next().getId() === ANN_FOLDER_ID) return true; } catch (e) {}
   return false;
 }
@@ -1712,7 +1716,8 @@ function writeAnn_(me, op) {
   var nameOf = {}, to = []; groups_(base_()).forEach(function (g) { nameOf[g.id] = g.name; });
   (Array.isArray(x.to) ? x.to : []).map(String).forEach(function (id) { if (nameOf[id] && to.indexOf(id) < 0) to.push(id); });
   if (!to.length && !draft) throw new Error('Choose who should see it.');
-  var files = (Array.isArray(x.files) ? x.files : []).slice(0, 5).map(function (f) { return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) }; }).filter(function (f) { return f.fid; });
+  var files = (Array.isArray(x.files) ? x.files : []).map(function (f) { return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) }; }).filter(function (f) { return f.fid; });
+  var np = 0, nd = 0; files = files.filter(function (f) { return /^image\//.test(f.mime) ? ++np <= ANN_PICS : ++nd <= ANN_DOCS; });
   var had = {}, keep = {}; old.forEach(function (f) { had[f.fid] = 1; }); files.forEach(function (f) { keep[f.fid] = 1; });
   files.forEach(function (f) { if (!had[f.fid] && !annFileOk_(f.fid)) throw new Error('A file was not found in the Announcement folder. Add it again.'); });
   old.forEach(function (f) { if (!keep[f.fid]) minTrash_(f.fid); });
