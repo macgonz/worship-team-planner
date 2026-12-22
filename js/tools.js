@@ -27,7 +27,7 @@
     asked = true;
     try {
       const j = await BHBC.call('songs', fresh ? { fresh: 1 } : {});
-      if (!j.ok) { state = /unknown action/i.test(j.error || '') ? 'old' : 'fail'; draw(); return j.error; }
+      if (!j.ok) { state = /unknown action/i.test(j.error || '') ? 'old' : 'fail'; asked = false; draw(); return j.error; }
       state = ''; songs = j.songs; store(LKEY, { me: me(), songs });
       const had = picks.length; picks = picks.filter(byId); if (picks.length !== had) keepPicks();
       draw(); return '';
@@ -46,7 +46,7 @@
   }
   function list() {
     const box = $('tlList'), say = (a, b) => { box.innerHTML = `<div class="card pad mnempty"><p>${a}</p>${b ? `<p class="sub">${b}</p>` : ''}</div>`; };
-    if (state === 'old') return say('Tools are not set up yet.', 'The spreadsheet’s script needs its new version first.');
+    if (state === 'old') { box.innerHTML = oldScript('Tools are'); return; }
     if (!songs) { if (state !== 'fail') return say('Getting the songs…'); say('The songs could not be loaded.'); box.firstChild.insertAdjacentHTML('beforeend', '<button type="button" data-again="1">Try again</button>'); return; }
     const words = plain($('tlSearch').value).split(' ').filter(Boolean);
     const rows = songs.filter(s => (!fil || s.k === fil) && words.every(w => plain(s.n).includes(w)));

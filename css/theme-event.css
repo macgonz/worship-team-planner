@@ -271,3 +271,5 @@ input[type=search],#adSearch{border-radius:999px}
 .tlgo{display:flex;gap:10px;margin-top:20px}.tlgo button{flex:1;min-height:50px}
 #tlDone{margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--soft)}#tlDone[hidden]{display:none}#tlDone p{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}#tlDone p+p{margin-top:6px}#tlDone button{margin-top:10px}
 @media(max-width:760px){#p-tools #tlAdd,#p-tools #tlFresh{display:none!important}#p-tools .tlkeys{margin:0 -16px 12px}.tlbar{bottom:calc(104px + env(safe-area-inset-bottom));transition:bottom .28s}body.tabsaway .tlbar{bottom:calc(12px + env(safe-area-inset-bottom))}.tlrow{padding-left:14px}}
+.mnempty .steps{text-align:left;margin:12px auto 0;padding-left:22px;max-width:420px;font-size:15px;line-height:1.5}.mnempty .steps li+li{margin-top:6px}
+#grList .mnempty,#anList .mnempty,#tlList .mnempty{padding:20px 18px}

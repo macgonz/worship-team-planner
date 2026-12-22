@@ -546,3 +546,8 @@ window.BHBC_NOTE = (function () {
   }
   return { set(k, v) { n[k] = v || 0; return update(); }, get total() { return Object.keys(n).reduce((s, k) => s + n[k], 0); } };
 })();
+
+// shown by a page whose part of the spreadsheet's script is not running yet; Super Users get the steps
+window.oldScript = what => `<div class="card pad mnempty"><p>${what} not switched on yet.</p>` + (window.BHBC && BHBC.me && BHBC.me.access === 'super' ?
+  '<p class="sub">The new script has to be deployed first. No new tab is needed in the spreadsheet.</p><ol class="steps"><li>In the spreadsheet, open Extensions, then Apps Script.</li><li>Replace everything in Code.gs with the new script and save it.</li><li>Choose Deploy, then Manage deployments.</li><li>Tap the pencil, choose New version, then Deploy.</li><li>Come back to this page.</li></ol>' :
+  '<p class="sub">Please check again later.</p>') + '</div>';

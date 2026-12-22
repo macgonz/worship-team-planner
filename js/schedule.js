@@ -117,6 +117,8 @@ function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).lengt
 // the stamp to send with the first load: only when this phone also has the other tabs' copies
 function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!==me.name)return '';
  const keys=['bhbc-pm','bhbc-surv','bhbc-cal'].concat(hasTab('finance')?['bhbc-fin']:[]);
+ // a copy from before the script had announcements is not complete, even when the sheet has not changed since
+ const an=load('bhbc-ann');if(!an||an.me!==me.name||!an.d||an.d.old||!Array.isArray(an.d.list))return '';
  return keys.every(k=>{const x=load(k);return x&&x.me===me.name})?c.stamp:''}
 // changes made on the phone's copy while the load was on its way, put back on top of the newest data
 function replay(ops){ops.forEach(o=>{

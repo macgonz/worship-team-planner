@@ -61,6 +61,13 @@
   // opening the page counts as reading what is new there; the dots stay until you leave
   const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
   function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }
+  // the script may have been updated since: look again when one of these pages opens
+  // (only on a real change of page: loading data announces the same page again)
+  let view = '';
+  document.addEventListener('viewchange', e => {
+    const was = view; view = e.detail;
+    if (view !== was && (view === 'announce' || view === 'groups') && (d.old || (view === 'groups' && !d.people)) && BHBC.online && me()) refresh();
+  });
   document.addEventListener('viewchange', e => { if (e.detail !== 'announce') { dots.clear(); return; } render(); });
   document.addEventListener('visibilitychange', seenOnPage);
 
@@ -75,8 +82,8 @@
     $('anFil').innerHTML = shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
     if (fil === 'later') rows.reverse();
-    $('anList').innerHTML = rows.length ? rows.map(card).join('') :
-      `<div class="card pad mnempty"><p>${d.old ? 'Announcements are not set up yet.' : 'No announcements yet.'}</p><p class="sub">${d.old ? 'The spreadsheet’s script needs its new version first.' : d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`;
+    $('anList').innerHTML = rows.length ? rows.map(card).join('') : d.old ? oldScript('Announcements are') :
+      `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`;
     seenOnPage();
   }
   function card(a) {
@@ -210,7 +217,7 @@
     const gs = d.groups || [], row = (g, edit) => `<${edit ? `button type="button" data-g="${esc(g.id)}"` : 'div'} class="grrow"><span><b>${esc(g.name)}</b><small>${plural(g.p.length, 'person', 'people')}</small></span>${edit ? '<em>Change</em>' : ''}</${edit ? 'button' : 'div'}>`;
     const mine = gs.filter(g => !g.ready), ready = gs.filter(g => g.ready);
     $('grAdd').hidden = !d.people;
-    $('grList').innerHTML = !d.people ? `<div class="card pad mnempty"><p>${d.old ? 'Groups are not set up yet.' : 'Loading…'}</p>${d.old ? '<p class="sub">The spreadsheet’s script needs its new version first.</p>' : ''}</div>` :
+    $('grList').innerHTML = !d.people ? d.old ? oldScript('Groups are') : '<div class="card pad mnempty"><p>Loading…</p></div>' :
       `<h3 class="sech">Your groups</h3><div class="card">${mine.length ? mine.map(g => row(g, true)).join('') : '<div class="grrow"><span><small>None yet. Tap Add group to make one.</small></span></div>'}</div>` +
       `<h3 class="sech">Ready-made groups</h3><p class="sub">These follow the Team pages by themselves.</p><div class="card">${ready.map(g => row(g, false)).join('')}</div>`;
   }
