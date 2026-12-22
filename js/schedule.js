@@ -149,8 +149,12 @@ async function push(){if(!ON()||!base||pushing||readOnly||loading)return;const n
   else if(diffOps(base,clone(stateObj())).length)pushSoon()}
  catch(e){pushing=false;syncStat('Not saved to the spreadsheet yet. Trying again…','warn');clearTimeout(pushT);pushT=setTimeout(push,10000)}}
 // church name and service time come from the spreadsheet (Rules tab) for everyone
-let church=null;
-function applyChurch(c){if(!c)return;church={name:c.name||'',time:c.time||''};settings.name=church.name;settings.time=church.time||'9:00 AM';store(KEYS.settings,settings);applyName()}
+let church=null,joinWant=null;
+// The online link of the prayer meetings. It is kept in the spreadsheet and comes only to people who are logged in, never in this code.
+window.BHBC_JOIN={raw:()=>church?church.pm:undefined,want:v=>{joinWant=v},
+ url:note=>{const u=church&&church.pm||'';return /^https:\/\/\S+$/i.test(u)&&!/\bno (prayer )?meeting|cancel/i.test(note||'')?u:''},
+ btn(note,cls){const u=this.url(note);return u?`<a class="joinb${cls?' '+cls:''}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="12.5" height="12" rx="3"/><path d="M15 10.5l6-3.5v10l-6-3.5z"/></svg><span>Join<span class="jo"> online</span></span></a>`:''}};
+function applyChurch(c){if(!c)return;church={name:c.name||'',time:c.time||'',pm:c.pm};settings.name=church.name;settings.time=church.time||'9:00 AM';store(KEYS.settings,settings);applyName()}
 function applyData(d){applyChurch(d.church);team={};ROLES.forEach(r=>team[r.id]=((d.team||{})[r.id]||[]).slice());limits=d.limits||{};setAway(d.away||{});
  const ru=d.rules||{};setRules(ru.rulesTxt||'');defM=+ru.defM||0;roleLim=ru.roleLim||{};rl=Object.assign({piano:true,first:''},ru.rl||{});
  sched=d.sched||{};pins=d.pins||{};outs=d.outs||{};outWhy=d.outWhy||{};sample=false;dirty=false;
@@ -170,7 +174,7 @@ async function pull(first){if(!ON()||!BHBC.me)return;
   const mine=base?diffOps(base,clone(stateObj())):[];
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
-  if(seed)d.church={name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
+  if(seed)d.church={pm:c0.pm,name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
   if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()||listAdmin()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
@@ -731,10 +735,11 @@ function sheetNote(){const n=$('s-gsheet-note');if(n)n.textContent=settings.gid?
 document.addEventListener('settingschange',()=>{sheetNote();all();if(ON()&&!readOnly&&access()==='super')sendSuper(true)});
 // a Super User's church name and service time go to the spreadsheet's script
 async function sendSuper(fromSettings){const ops=[];
- if(!church||settings.name!==church.name||(settings.time||'')!==(church.time||'9:00 AM'))ops.push({t:'church',name:settings.name,time:settings.time});
+ const pm=fromSettings&&church&&church.pm!==undefined&&joinWant!==null?joinWant:church?church.pm:undefined;joinWant=null;
+ if(!church||settings.name!==church.name||(settings.time||'')!==(church.time||'9:00 AM')||pm!==church.pm)ops.push(Object.assign({t:'church',name:settings.name,time:settings.time},pm===undefined?{}:{pm}));
  if(!ops.length)return;
  try{const j=await BHBC.call('save',{ops});if(!j.ok||j.rejected)throw new Error(j.error||'Not allowed.');
-  church={name:settings.name,time:settings.time};myVer=j.ver||myVer;toast('Saved to the spreadsheet for everyone.')}
+  church={name:settings.name,time:settings.time,pm};if(window.BHBC_HOME)BHBC_HOME.render();if(window.BHBC_CAL&&BHBC_CAL.render)BHBC_CAL.render();myVer=j.ver||myVer;toast('Saved to the spreadsheet for everyone.')}
  catch(e){toast('Could not save to the spreadsheet: '+e.message)}}sheetNote();
 
 // team file (Excel)

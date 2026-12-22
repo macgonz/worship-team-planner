@@ -362,3 +362,11 @@ input[type=search],#adSearch{border-radius:999px}
 .thp i:nth-child(1){top:12px;height:7px;right:45%;background:var(--c)}.thp i:nth-child(2){top:27px;height:46px}.thp i:nth-child(3){bottom:12px;height:16px;border-radius:8px;background:var(--acc)}
 .thp.au i:nth-child(1){background:#171B26}.thp.au i:nth-child(2){background:linear-gradient(90deg,#fff 50%,#22314f 50%)}
 .setacc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.setacc p{margin:0;min-width:0}.setacc button{flex:none;min-height:44px}
+
+/* the online link of the prayer meetings */
+.joinb,.joinb:hover{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:light-dark(#FFEBD9,#3a2f33);color:var(--peachink);font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.joinb.now,.joinb.now:hover{background:var(--acc);color:#171B26}
+.hero .joinb{display:flex;min-height:48px;margin-top:16px}.hero .joinb+.herobt{margin-top:10px}
+.mejoin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 18px;margin:12px 0 0}.mejoin div{min-width:0}.mejoin b{display:block;font-weight:600;font-size:16px}.mejoin small{display:block;color:var(--mute);font-size:14.5px;margin-top:2px}
+.clpm{display:flex;align-items:center;padding-right:12px}.clpm .clrow{flex:1;width:auto;min-width:0;box-shadow:none;background:none}@media(max-width:560px){.clpm .jo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}.clpm+.clrow,.clrow+.clpm,.clpm+.clpm{border-top:1.5px solid var(--line)}.clpm .joinb{flex:none;padding:0 14px}
+.msa .joinb{min-height:40px;padding:0 16px;font-size:14.5px}#clVJoin .joinb{display:flex;min-height:50px;margin-top:14px}

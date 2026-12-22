@@ -484,15 +484,21 @@ document.addEventListener('click', e => { if (e.target.classList && e.target.cla
 
 /* ---------- settings dialog ---------- */
 const APP_VERSION = '3.58';
+const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
+  const pm = window.BHBC_JOIN && BHBC_JOIN.raw(); $('setPm').value = pm || ''; $('setPm').disabled = pm === undefined;
+  $('setPmHint').textContent = pm === undefined ? 'Deploy the new Apps Script first.' : PM_HINT;
   $('setMsg').textContent = '';
 }
+$('setPm').oninput = () => { $('setPmHint').textContent = PM_HINT; };
 $('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
 $('setClose').onclick = () => closeModal('settings');
 $('setSave').onclick = () => {
+  const pmv = $('setPm').value.trim(); if (pmv && !/^https:\/\/\S+$/i.test(pmv)) { $('setPmHint').textContent = 'That doesn’t look like a link. It starts with https://'; $('setPm').focus(); return; }
+  if (window.BHBC_JOIN) BHBC_JOIN.want($('setPm').disabled ? null : pmv);
   settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
   const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';

@@ -86,6 +86,7 @@
   <div class="vhead"><div><h2 id="meHi">Hi</h2><p class="sub" id="meSub"></p></div></div>
   <button type="button" class="menote" id="meNote" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>You have new notifications</span><b id="meNoteN"></b></button>
   <div id="meNext"></div>
+  <div id="meJoin"></div>
   <div id="mePush"></div>
   <div id="meAnn"></div>
   <div id="mePc"></div>
@@ -683,6 +684,7 @@
     <p class="eyebrow" id="clVKind"></p>
     <h2 id="clVTitle"></h2>
     <div id="clVBody"></div>
+    <div id="clVJoin"></div>
     <div class="sfoot"><button id="clVAdd">Add to my calendar</button><button id="clVEdit" hidden>Change</button><button class="pri" id="clVClose">Close</button></div>
   </div>
 </div>
@@ -815,6 +817,9 @@
         <div><label for="setName">Name shown at the top</label><input id="setName" placeholder="BHBC Portal"></div>
         <div><label for="setTime">Sunday service time</label><input id="setTime" placeholder="9:00 AM"></div>
       </div>
+      <label for="setPm">Online link for prayer meetings</label>
+      <input id="setPm" type="url" inputmode="url" autocomplete="off" placeholder="https://meet.google.com/...">
+      <p class="hint" id="setPmHint"></p>
     </div>
 
     <div class="fset">

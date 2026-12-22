@@ -75,7 +75,7 @@
       const cant = !ro ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
       return `<section class="hero" aria-label="Your next serving"><p class="herolbl"><span>Your next serving</span><b>${esc(soon(o.k))}</b></p><div class="herotop">` +
         `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}<div class="herobt">${go}${cant}</div></section>`;
+        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}${o.g === 'p' ? BHBC_JOIN.btn(o.note, o.k === kOf(t) ? 'now' : '') : ''}<div class="herobt">${go}${cant}</div></section>`;
     };
     const row = (o, n) => {
       const d = dOf(o.k), past = d < t;
@@ -84,7 +84,7 @@
       if (!past) {
         if (o.g === 'w' && o.i != null) acts += `<button class="dark" data-go="${o.i}">See line-up</button>`;
         if (o.g === 't' || o.g === 'u' || o.g === 's') acts += `<button class="dark" data-duty="${o.g}" data-k="${o.k}">See the month</button>`;
-        if (o.g === 'p') acts += canPrayer() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`;
+        if (o.g === 'p') acts += (o.out ? '' : BHBC_JOIN.btn(o.note)) + (canPrayer() ? '<a class="btnlink" href="#prayer">See the schedule</a>' : `<button data-pmk="${n}">Details</button>`);
         if (!ro) acts += o.out ? `<button data-back="${o.k}">I can make it after all</button>` : `<button data-cantk="${o.k}">Can’t make it</button>`;
       }
       return `<div class="msi g-${o.g}${past ? ' past' : ''}${o.out ? ' out' : ''}${o.k === kOf(t) ? ' today' : ''}">` +
@@ -94,6 +94,10 @@
     };
     const hero = ahead[0] || null;
     $('meNext').innerHTML = hero ? heroHtml(hero, heroN) : '';
+    // for everyone: the next prayer meeting within a week, with its link (unless the card above is that meeting)
+    const nx = (window.BHBC_CAL ? BHBC_CAL.data.pm : []).filter(x => dOf(x.k) >= t && dOf(x.k) < addDays(t, 7) && BHBC_JOIN.url(x.note)).sort((x, y) => dOf(x.k) - dOf(y.k))[0];
+    const nd = nx && dOf(nx.k), isT = nx && nx.k === kOf(t);
+    $('meJoin').innerHTML = nx && !(hero && hero.g === 'p' && hero.k === nx.k) ? `<div class="card mejoin"><div><b>Prayer meeting</b><small>${esc(isT ? 'Today' : soon(nx.k) === 'Tomorrow' ? 'Tomorrow' : fmt(nd, { weekday: 'long', month: 'short', day: 'numeric' }))}</small></div>${BHBC_JOIN.btn(nx.note, isT ? 'now' : '')}</div>` : '';
 
     // Mine: the next few dates, or every planned date from the start of this month
     const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 5), more = up.length > few.length;

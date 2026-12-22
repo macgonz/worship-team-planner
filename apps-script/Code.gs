@@ -385,7 +385,7 @@ function readAll_() {
     if (String(at(r, tc.away)).trim()) away[name] = String(at(r, tc.away)).trim();
   });
 
-  var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } }, church = { name: '', time: '' };
+  var rules = { rulesTxt: '', defM: 0, roleLim: {}, rl: { piano: true, first: '' } }, church = { name: '', time: '', pm: '' };
   var rs = sheet_(T_RULES), rlast = lastRow_(rs);
   if (rlast > 1) {
     vals_(rs, 2, 1, rlast - 1, 2).forEach(function (r) {
@@ -393,6 +393,7 @@ function readAll_() {
       if (!label) return;
       if (label.indexOf(CHURCH_NAME.toLowerCase()) === 0) church.name = String(v || '').trim();
       else if (label.indexOf(CHURCH_TIME.toLowerCase()) === 0) church.time = v instanceof Date ? Utilities.formatDate(v, tz_(), 'h:mm a') : String(v || '').trim();
+      else if (label.indexOf(CHURCH_PM.toLowerCase()) === 0) church.pm = /^https:\/\/\S+$/i.test(String(v || '').trim()) ? String(v).trim() : '';
       else if (label.indexOf('everyone serves at most') === 0) rules.defM = +v || 0;
       else if (label.indexOf('pianist leads rehearsal') === 0) rules.rl.piano = v === true || String(v).toLowerCase() === 'true' || String(v).toLowerCase() === 'yes';
       else if (label.indexOf('also leads rehearsal') === 0) rules.rl.first = String(v || '').trim();
@@ -432,7 +433,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's4'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's5'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
@@ -518,7 +519,8 @@ function save_(me, ops) {
         else { writeRules_(op); log.push('Updated the rules'); }
       } else if (op.t === 'church' || op.t === 'claudeKey') {
         if (me.access !== 'super') { rejected++; return; }
-        if (op.t === 'church') { writeChurch_(op); log.push('Church name / service time: ' + (op.name || 'BHBCapp') + ' · ' + (op.time || '9:00 AM')); }
+        if (op.t === 'church') { if (op.pm && !/^https:\/\/\S+$/i.test(String(op.pm).trim())) { rejected++; return; }
+          writeChurch_(op); log.push('Church name / service time: ' + (op.name || 'BHBCapp') + ' · ' + (op.time || '9:00 AM') + (op.pm === undefined ? '' : op.pm ? ' · prayer meeting link set' : ' · no prayer meeting link')); }
         else {
           var pr = PropertiesService.getScriptProperties(), kv = String(op.key || '').trim();
           if (kv) pr.setProperty('claudeKey', kv); else pr.deleteProperty('claudeKey');
@@ -697,13 +699,13 @@ function writeTeam_(op) {
   styleTeam_(sh, Math.max(rows.length + 20, 60));
 }
 
-// Church name and service time live on the Rules tab, under the limits. Only a Super User changes them from the app.
-var CHURCH_NAME = 'Church name shown in the app', CHURCH_TIME = 'Sunday service time';
+// Church name, service time and the online link of the prayer meetings live on the Rules tab, under the limits. Only a Super User changes them from the app.
+var CHURCH_NAME = 'Church name shown in the app', CHURCH_TIME = 'Sunday service time', CHURCH_PM = 'Prayer meeting online link';
 
 function writeChurch_(op) {
   var sh = sheet_(T_RULES), last = Math.max(sh.getLastRow(), 1);
   var labels = sh.getRange(1, 1, last, 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
-  [[CHURCH_NAME, String(op.name || '').trim()], [CHURCH_TIME, String(op.time || '').trim()]].forEach(function (p) {
+  [[CHURCH_NAME, String(op.name || '').trim()], [CHURCH_TIME, String(op.time || '').trim()]].concat(op.pm === undefined ? [] : [[CHURCH_PM, String(op.pm || '').trim()]]).forEach(function (p) {
     var i = labels.indexOf(p[0].toLowerCase()), row;
     if (i >= 0) row = i + 1;
     else { row = Math.max(16, labels.length + 1); while (labels.length < row) labels.push(''); labels[row - 1] = p[0].toLowerCase(); sh.getRange(row, 1).setValue(p[0]); }

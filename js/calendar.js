@@ -123,10 +123,11 @@
       ks.map(k => {
         const d = dOf(k);
         return `<h3 class="sech clh${k === t ? ' today' : ''}${d < today0() ? ' past' : ''}" id="cl-${k}">${esc(fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }))}${k === t ? ' · Today' : ''}</h3><div class="card clrows">` +
-          map[k].map((o, i) => `<button class="clrow" data-k="${k}" data-i="${i}"><i class="clbar k-${o.kind}"${colorOf(o) ? ` style="background:${colorOf(o)}"` : ''}></i>` +
+          map[k].map((o, i) => { const join = o.kind === 'pm' && d >= today0() ? BHBC_JOIN.btn(o.n, k === t ? 'now' : '') : '';
+            return (join ? '<div class="clpm">' : '') + `<button class="clrow" data-k="${k}" data-i="${i}"><i class="clbar k-${o.kind}"${colorOf(o) ? ` style="background:${colorOf(o)}"` : ''}></i>` +
             `<span class="clwhen">${esc(whenOf(o))}</span><span class="clwhat"><b>${esc(o.t)}</b>` +
             `<small>${esc([o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).join(' · '))}</small>` +
-            (o.mine && o.mine.length ? `<span class="meroles">${o.mine.map(r => `<span class="merole">You: ${esc(r)}</span>`).join('')}</span>` : '') + '</span></button>').join('') + '</div>';
+            (o.mine && o.mine.length ? `<span class="meroles">${o.mine.map(r => `<span class="merole">You: ${esc(r)}</span>`).join('')}</span>` : '') + '</span></button>' + (join ? join + '</div>' : ''); }).join('') + '</div>';
       }).join('');
     render.map = map;
   }
@@ -179,6 +180,8 @@
       ['Where', o.p], ['Notes', o.n], ['You', o.mine && o.mine.length ? o.mine.join(', ') : ''], ['Added by', o.ev && o.ev.by]];
     $('clVBody').innerHTML = '<dl class="cldl">' + rows.filter(r => r[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>' +
       (o.kind === 'sun' ? '<p class="hint">See the line-up in Schedules › Worship Team.</p>' : o.kind === 'pm' ? '<p class="hint">See who leads in the Schedules tab (if you have it) or on your Me tab.</p>' : '');
+    $('clVJoin').innerHTML = o.kind === 'pm' && d0 >= today0() ? BHBC_JOIN.btn(o.n, 'now') : '';
+    $('clVClose').classList.toggle('pri', !$('clVJoin').firstChild); // one orange button at a time
     $('clVEdit').hidden = !(cal.can && o.kind === 'church');
     openModal('clView', 'clVClose');
   }
@@ -200,8 +203,9 @@
         const end = o.e && o.e > o.s ? o.e : pad2(Math.min(23, +o.s.slice(0, 2) + 1)) + ':' + o.s.slice(3);
         L.push('DTSTART;TZID=Asia/Bangkok:' + dt(o.k0, o.s), 'DTEND;TZID=Asia/Bangkok:' + dt(o.k1, end));
       } else L.push('DTSTART;VALUE=DATE:' + dt(o.k0), 'DTEND;VALUE=DATE:' + dt(kOf(addDays(dOf(o.k1), 1))));
-      if (o.p) L.push('LOCATION:' + txt(o.p));
-      if (o.n || (o.kind === 'feed' && o.feed)) L.push('DESCRIPTION:' + txt([o.n, o.kind === 'feed' ? 'From ' + o.feed : ''].filter(Boolean).join('\n')));
+      const join = o.kind === 'pm' ? BHBC_JOIN.url(o.n) : '';
+      if (o.p || join) L.push('LOCATION:' + txt(o.p || join)); if (join) L.push('URL:' + join);
+      if (o.n || join || (o.kind === 'feed' && o.feed)) L.push('DESCRIPTION:' + txt([o.n, join ? 'Join online: ' + join : '', o.kind === 'feed' ? 'From ' + o.feed : ''].filter(Boolean).join('\n')));
       L.push('END:VEVENT');
     });
     L.push('END:VCALENDAR');
@@ -415,5 +419,5 @@
     try { await navigator.share({ files: [f], title: 'Church events' }); } catch (er) { if (!er || er.name !== 'AbortError') throw er; }
   });
 
-  window.BHBC_CAL = { get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o) };
+  window.BHBC_CAL = { get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o), render };
 })();
