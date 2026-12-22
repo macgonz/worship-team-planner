@@ -6,7 +6,6 @@
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
   const isPic = f => /^image\//.test(f.mime || '');
-  const thumb = f => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w1200';
   const link = f => 'https://drive.google.com/uc?export=' + (/^image\/|pdf/.test(f.mime || '') ? 'view' : 'download') + '&id=' + encodeURIComponent(f.fid);
   const to64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -93,16 +92,17 @@
     return `<article class="card ancard" data-id="${esc(a.id)}"><div class="anwho">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
       <h3>${esc(a.title)}</h3>${a.msg ? `<p class="anmsg${long && !isOpen ? ' clip' : ''}">${text(a.msg)}</p>` : ''}
       ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
-      ${pics.map(f => `<a class="anpic" href="${link(f)}" target="_blank" rel="noopener" aria-label="Open photo ${esc(f.name)}"><img src="${thumb(f)}" alt="" loading="lazy"></a>`).join('')}
+      ${PHOTOS.grid(pics)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
       <div class="anft">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
   }
   $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
-  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.className = 'mnf img'; f.textContent = 'Photo'; } }, true);
+  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
   $('anList').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
     if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
+    if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }
     if (b.dataset.act === 'edit') { openForm(a); return; }
     if (!confirm('Delete “' + a.title + '”? It is removed for everyone, and its files go to the Drive trash.')) return;
     if (await send({ t: 'ann', del: a.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== a); keep(); render(); toast('Announcement deleted.'); refresh(); }
