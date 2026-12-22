@@ -164,6 +164,8 @@
     return `<button class="pmrole" data-f="${f}"${i != null ? ` data-i="${i}"` : ''}><span class="pmic" aria-hidden="true">${icon}</span>` +
       `<span class="pmt"><small>${esc(label)}</small>${name}</span><span class="pmchg">${blank(v) && !off ? 'Pick' : 'Change'}</span></button>`;
   }
+  // a day marked as no meeting has no link
+  const joinNote = day => isNone(day.song) && noneLead(day) ? 'No meeting' : day.note;
   function dayCard(k) {
     const d = dOf(k), day = get(k), o = openIn(day), tw = twiceIn(day), past = d < today0();
     const aw = namesIn(day).filter(p => onLeave(p, d)), cant = outsOn(k).filter(o => namesIn(day).includes(o.n));
@@ -178,6 +180,7 @@
       (tw.length ? `<p class="why pmwhy">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') +
       (aw.length ? `<p class="why pmwhy">${esc(aw.join(', '))} ${aw.length > 1 ? 'are' : 'is'} away on this date (Team list).</p>` : '') +
       (cant.length ? `<p class="why pmwhy pmcant">Can’t make it: ${cant.map(o => esc(o.n) + (o.why ? ' (' + esc(o.why) + ')' : '')).join(', ')}. Tap the name to pick someone else.</p>` : '') +
+      (past ? '' : BHBC_JOIN.btn(joinNote(day), d.getTime() === today0().getTime() ? 'now' : '')) +
       `<div class="pmfoot"><button class="linkb" id="pmNoMeet">${isNone(day.song) && noneLead(day) ? 'There is a meeting after all' : 'No meeting this day'}</button></div></div>`;
   }
   $('pmStrip').addEventListener('click', e => { const b = e.target.closest('.pmd'); if (!b) return; selK = b.dataset.k; render(); });
@@ -244,7 +247,7 @@
         `${day.note ? `<span class="pmnt">${esc(day.note)}</span>` : ''}</div><button class="linkb pmedit" data-k="${k}">Edit</button></div>` +
         `<div class="pmgr">${hasSpeaker() || !blank(day.speaker) ? `<span>Speaker</span>${nm(day.speaker)}` : ''}<span>Song leader</span>${nm(day.song)}<span>Prayer leaders</span><div>${L}</div></div>` +
         (tw.length ? `<p class="why">${esc(tw.join(', '))} ${tw.length > 1 ? 'have' : 'has'} two parts this day.</p>` : '') +
-        (cant.length ? `<p class="why">Can’t make it: ${cant.map(x => esc(x.n)).join(', ')}</p>` : '') + `</div>`;
+        (cant.length ? `<p class="why">Can’t make it: ${cant.map(x => esc(x.n)).join(', ')}</p>` : '') + (d < t ? '' : BHBC_JOIN.btn(joinNote(day), d.getTime() === t.getTime() ? 'now' : '')) + `</div>`;
     }).join('');
   }
   $('pmList').addEventListener('click', e => { const b = e.target.closest('.pmedit'); if (!b) return; selK = b.dataset.k; view = 'day'; render(); window.scrollTo({ top: 0 }); });

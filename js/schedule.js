@@ -741,7 +741,7 @@ async function sendSuper(fromSettings){const ops=[];
  try{const j=await BHBC.call('save',{ops});if(!j.ok||j.rejected)throw new Error(j.error||'Not allowed.');
   // the first link: a script from before v3.59 drops it without a word, so look whether it was kept
   let kept=true;if(pm&&had===undefined){const d=await BHBC.call('load',{});kept=!!(d.church&&d.church.pm===pm)}
-  church={name:settings.name,time:settings.time,pm:kept?pm:undefined};if(window.BHBC_HOME)BHBC_HOME.render();if(window.BHBC_CAL&&BHBC_CAL.render)BHBC_CAL.render();myVer=j.ver||myVer;toast(kept?'Saved to the spreadsheet for everyone.':'The link was not saved. Deploy the new Apps Script (New version), then try again.')}
+  church={name:settings.name,time:settings.time,pm:kept?pm:undefined};if(window.BHBC_HOME)BHBC_HOME.render();if(window.BHBC_CAL&&BHBC_CAL.render)BHBC_CAL.render();if(window.BHBC_PM)BHBC_PM.render();myVer=j.ver||myVer;toast(kept?'Saved to the spreadsheet for everyone.':'The link was not saved. Deploy the new Apps Script (New version), then try again.')}
  catch(e){toast('Could not save to the spreadsheet: '+e.message)}}sheetNote();
 
 // team file (Excel)

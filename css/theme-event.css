@@ -370,3 +370,11 @@ input[type=search],#adSearch{border-radius:999px}
 .mejoin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 18px;margin:12px 0 0}.mejoin div{min-width:0}.mejoin b{display:block;font-weight:600;font-size:16px}.mejoin small{display:block;color:var(--mute);font-size:14.5px;margin-top:2px}
 .clpm{display:flex;align-items:center;padding-right:12px}.clpm .clrow{flex:1;width:auto;min-width:0;box-shadow:none;background:none}@media(max-width:560px){.clpm .jo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}.clpm+.clrow,.clrow+.clpm,.clpm+.clpm{border-top:1.5px solid var(--line)}.clpm .joinb{flex:none;padding:0 14px}
 .msa .joinb{min-height:40px;padding:0 16px;font-size:14.5px}#clVJoin .joinb{display:flex;min-height:50px;margin-top:14px}
+
+/* prayer meetings: Join beside the row on Me, and on the Prayer Meeting page */
+.msi.hasj,.mepm{display:flex;align-items:center}.msi.hasj{flex-wrap:wrap}.msi.hasj .msrow{flex:1;width:auto;min-width:0}.msi.hasj .msa{flex:0 0 100%}
+.msi.hasj>.joinb,.mepm>.joinb{flex:none;margin-right:14px;padding:0 14px;min-height:44px}
+.mepm .meli{flex:1;width:auto;min-width:0}.mepm .meli,.msi.hasj .msrow{box-shadow:none}#p-me .mepm .meli::after{display:none}
+.mepm.first:not(:first-child){border-top:1px solid var(--line)}.memon+.mepm.first{border-top:0}
+.pmone>.joinb,.pmwk>.joinb{display:flex;margin-top:14px}
+@media(max-width:560px){.hasj>.joinb .jo,.mepm .jo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
