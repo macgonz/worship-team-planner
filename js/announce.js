@@ -200,6 +200,23 @@
   $('anPickP').addEventListener('change', pick(true)); $('anPickF').addEventListener('change', pick(false));
   $('anAdd').onclick = () => openForm(null);
   $('anCancel').onclick = () => { if (F.sending) F.stop = true; closeModal('anModal'); };
+  // sends the files that are not in Drive yet: three at a time; what was sent is kept, so a second try only sends the rest.
+  // false when form.stop was set (Cancel). Used by Pastor's Corner too.
+  async function uploadAll(files, action, btn, form, start) {
+    const todo = files.filter(f => f.file), all = todo.length; let done = 0, bad = null;
+    const tell = () => { if (all > 1) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (done < all ? (done + 1) + ' of ' + all + '…' : 'Saving…'); };
+    const up = async f => {
+      const j = await BHBC.call(action, { name: f.name, mime: f.mime, data: await to64(f.file) });
+      if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'The file was not uploaded. Please try again.' });
+      f.fid = j.fid; f.name = j.name || f.name; delete f.file;
+    };
+    const next = async () => { while (todo.length && !bad && !form.stop) { const f = todo.shift(); try { await up(f); done++; tell(); } catch (e) { bad = bad || e; } } };
+    if (all && start) start();
+    tell(); await Promise.all(Array.from({ length: UPS }, next));
+    if (form.stop) return false;
+    if (bad) throw all > 1 ? Object.assign(new Error(bad.message), { userMessage: done + ' of ' + all + ' uploaded. ' + (bad.userMessage || 'Check the connection.') + ' Tap the button again to send the rest.' }) : bad;
+    return true;
+  }
   async function submit(draft, btn) {
     const msg = $('anErr'), title = $('anName').value.trim(), at = F.later && !draft ? new Date($('anAt').value).getTime() : 0; msg.textContent = '';
     if (!draft && !F.to.size) { msg.textContent = 'Choose who should see it.'; return; }
@@ -209,18 +226,7 @@
     // nothing else can be tapped while it is sent, apart from Cancel, which stops the uploads
     form.sending = true; const other = btn === $('anSave') ? $('anDraft') : $('anSave'); other.disabled = true; $('anFiles').inert = $('anUpP').inert = $('anUpF').inert = true;
     const ok = await send(op, btn, draft ? 'Saving…' : F.live ? 'Saving…' : at ? 'Scheduling…' : 'Posting…', msg, async () => {
-      // three at a time, in the order they were chosen; what was sent is kept, so a second try only sends the rest
-      const todo = form.files.filter(f => f.file), all = todo.length; let done = 0, bad = null;
-      const tell = () => { if (all > 1) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (done < all ? (done + 1) + ' of ' + all + '…' : 'Saving…'); if (all && form === F) $('anUpN').textContent = 'Uploading. Please keep the app open.'; };
-      const next = async () => { while (todo.length && !bad && !form.stop) { const f = todo.shift(); try { await up(f); done++; tell(); } catch (e) { bad = bad || e; } } };
-      const up = async f => {
-        const j = await BHBC.call('annfile', { name: f.name, mime: f.mime, data: await to64(f.file) });
-        if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'The file was not uploaded. Please try again.' });
-        f.fid = j.fid; f.name = j.name || f.name; delete f.file;
-      };
-      tell(); await Promise.all(Array.from({ length: UPS }, next));
-      if (form.stop) return false;
-      if (bad) throw all > 1 ? Object.assign(new Error(bad.message), { userMessage: done + ' of ' + all + ' uploaded. ' + (bad.userMessage || 'Check the connection.') + ' Tap the button again to send the rest.' }) : bad;
+      if ((await uploadAll(form.files, 'annfile', btn, form, () => { if (form === F) $('anUpN').textContent = 'Uploading. Please keep the app open.'; })) === false) return false;
       op.put.files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime }));
     });
     form.sending = false; if (form === F) { other.disabled = false; $('anFiles').inert = $('anUpP').inert = $('anUpF').inert = false; drawFiles(); }
@@ -277,5 +283,6 @@
     d.groups = d.groups.filter(x => x !== g); keep(); closeModal('grModal'); drawGroups(); toast('Group removed.'); refresh();
   };
 
+  window.BHBC_POST = { when, low, text, smaller, uploadAll }; // for Pastor's Corner
   render(); drawGroups();
 })();

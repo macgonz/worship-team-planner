@@ -7,7 +7,7 @@
   const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
     ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin']];
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
-  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings' };
+  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner (can post)' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
   let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
@@ -58,7 +58,7 @@
     $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
       ' · ' + (p.pw === 'yes' ? 'has a password' : p.pw === 'code' ? 'reset code not used yet' : 'no password yet') : 'They make their own password the first time they log in with this user name.';
     $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
-    $('adTabs').innerHTML = Object.keys(TABN).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
+    $('adTabs').innerHTML = Object.keys(TABN).filter(t => t !== 'pastor' || !(window.PASTOR && PASTOR.old)).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
     const self = p && p.user === meUser();
     $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
