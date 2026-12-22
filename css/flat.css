@@ -111,8 +111,8 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .pccover img{max-height:84vh;max-height:84svh;object-fit:contain}
 .pct{font-size:17px}.pcex{font-size:14.5px}.pcpost h2{font-size:21px}.pctext{font-size:16px}
 @media(max-width:760px){
- #p-pastor .pccard,#p-pastor .pcpost,#p-announce .ancard{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}
- #p-pastor .pccard,#p-announce .ancard{margin-bottom:10px}#p-pastor .pcin,#p-announce .pcin{padding:12px 20px 14px}
+ #p-pastor .pccard,#p-pastor .pcpost{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}
+ #p-pastor .pccard{margin-bottom:10px}#p-pastor .pcin{padding:12px 20px 14px}
 }
 .pccbox textarea,.pccbox button{border-radius:10px}
 
@@ -133,10 +133,8 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 #tlPages.wait{opacity:.45;pointer-events:none}
 body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-area-inset-bottom))!important}
 
-/* announcements: the photo as in Pastor's Corner; the comments panel */
-.ancard{padding:0;overflow:hidden}.ancard h3{margin:0 0 6px;font-size:17px}.ancard .anft{margin-top:4px}
-button.pcpic,button.pcpic:hover{width:100%;min-height:0;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:#0d111a;transform:none}
-button.pcpic:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+/* photo tiles have square corners; the comments panel */
+.phgrid{border-radius:0}
 #cmModal .sheet{display:flex;flex-direction:column;max-height:85vh;max-height:85svh}
 .cmh{display:flex;align-items:flex-start;gap:12px}.cmh>div{flex:1;min-width:0}#cmModal h2{margin:0}.cmh .sub{margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmList{flex:1 1 auto;min-height:150px;overflow:auto;overscroll-behavior:contain}#cmList .pccms{padding:0}#cmModal .pccbox{flex:none}

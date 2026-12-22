@@ -79,18 +79,16 @@
     const pics = a.files.filter(isPic), files = a.files.filter(f => !isPic(f)), isOpen = open.has(a.id), long = a.msg.length > 190 || a.msg.split('\n').length > 4;
     const isNew = dots.has(a.id) || (a.forMe && fresh().includes(a));
     const time = a.st === 'draft' ? 'Draft' : a.st === 'later' ? 'Goes out ' + low(when(a.at)) : when(a.at);
-    return `<article class="card ancard" data-id="${esc(a.id)}">${pics.length ? `<button type="button" class="pcpic" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}">${PHOTOS.whole(pics[0].fid)}</button>` : ''}<div class="pcin">
+    return `<article class="card ancard" data-id="${esc(a.id)}"><div class="anwho">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
       <h3>${esc(a.title)}</h3>${a.msg ? `<p class="anmsg${long && !isOpen ? ' clip' : ''}">${text(a.msg)}</p>` : ''}
       ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
-      ${PHOTOS.grid(pics.slice(1), 1)}
+      ${PHOTOS.grid(pics)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
       ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
-      <div class="pcby">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
-      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></div></article>`;
+      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
   }
   $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
-  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; if (f.classList.contains('pcpic')) { f.remove(); return; } f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
-  PHOTOS.learn($('anList'));
+  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
   $('anList').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.dataset.like || b.dataset.cm) return;
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
