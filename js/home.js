@@ -95,10 +95,6 @@
     };
     const hero = ahead[0] || null;
     $('meNext').innerHTML = hero ? heroHtml(hero, heroN) : '';
-    // for everyone: the next prayer meeting, however far away, with its link (unless the card above is that meeting)
-    const nx = (window.BHBC_CAL ? BHBC_CAL.data.pm : []).filter(x => dOf(x.k) >= t && BHBC_JOIN.url(x.note)).sort((x, y) => dOf(x.k) - dOf(y.k))[0];
-    const nd = nx && dOf(nx.k), isT = nx && nx.k === kOf(t);
-    $('meJoin').innerHTML = nx && !(hero && hero.g === 'p' && hero.k === nx.k) ? `<div class="card mejoin"><div><b>Prayer meeting</b><small>${esc(isT ? 'Today' : soon(nx.k) === 'Tomorrow' ? 'Tomorrow' : fmt(nd, { weekday: 'long', month: 'short', day: 'numeric' }))}</small></div>${BHBC_JOIN.btn(nx.note, isT ? 'now' : '')}</div>` : '';
 
     // Mine: the next few dates, or every planned date from the start of this month
     const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 5), more = up.length > few.length;
