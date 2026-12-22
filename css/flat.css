@@ -72,6 +72,7 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .lrow .nm.mine,.tln .nm.mine{background:none;color:var(--peachink)}
 .thp i:nth-child(3){border-radius:2px}
 #p-calendar .clacts,#p-finance .acts,.view .fnacts{display:flex!important;flex-wrap:wrap;gap:0 24px;justify-content:flex-start}
+#p-calendar .clacts[hidden],#p-finance .acts[hidden],.view .acts [hidden]{display:none!important}
 #p-calendar .clacts button,#p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
 #p-calendar .clsum,#p-calendar .clsum button{text-align:left;justify-content:flex-start}
 #p-admin button[aria-pressed]{margin-right:12px}
