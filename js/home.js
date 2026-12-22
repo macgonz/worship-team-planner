@@ -15,12 +15,12 @@
   const canPrayer = () => !!(window.BHBC_PM && BHBC_PM.canEdit());
   let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false, mode = '', teamOpen = false;
 
-  // The greeting shows the full display name on one line: the type shrinks (30px down to 20px) until it fits, then wraps if the name is still too long.
+  // The greeting shows the full display name on one line: the type shrinks (26px down to 19px) until it fits, then wraps if the name is still too long.
   function fitHi() {
     const h = $('meHi'); if (!h || h.offsetParent === null) return;
     h.style.whiteSpace = 'nowrap';
-    let sz = 30; h.style.fontSize = sz + 'px';
-    while (sz > 20 && h.scrollWidth > h.clientWidth) { sz -= 1; h.style.fontSize = sz + 'px'; }
+    let sz = 26; h.style.fontSize = sz + 'px';
+    while (sz > 19 && h.scrollWidth > h.clientWidth) { sz -= 1; h.style.fontSize = sz + 'px'; }
     if (h.scrollWidth > h.clientWidth) h.style.whiteSpace = 'normal';
   }
   window.addEventListener('resize', fitHi);
@@ -75,7 +75,7 @@
       const cant = !ro ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
       return `<section class="hero" aria-label="Your next serving"><p class="herolbl"><span>Your next serving</span><b>${esc(soon(o.k))}</b></p><div class="herotop">` +
         `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}${o.g === 'p' ? BHBC_JOIN.btn(o.note, o.k === kOf(t) ? 'now' : '') : ''}<div class="herobt">${go}${cant}</div></section>`;
+        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}<div class="herobt">${o.g === 'p' ? BHBC_JOIN.btn(o.note, o.k === kOf(t) ? 'now' : '') : ''}${go}${cant}</div></section>`;
     };
     const row = (o, n) => {
       const d = dOf(o.k), past = d < t;

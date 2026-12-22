@@ -377,3 +377,27 @@ input[type=search],#adSearch{border-radius:999px}
 .mepm.first:not(:first-child){border-top:1px solid var(--line)}.memon+.mepm.first{border-top:0}
 .pmone>.joinb,.pmwk>.joinb{display:flex;margin-top:14px}
 @media(max-width:560px){.hasj>.joinb .jo,.mepm .jo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+
+/* Me tab: smaller type and card, and plain text links in place of buttons. Every link keeps a 44px tall tap area. */
+#p-me .vhead h2#meHi{font-size:26px}#p-me #meSub{font-size:14px}
+#p-me .hero{border-radius:20px;padding:14px 16px 2px;margin:10px 0 16px;box-shadow:0 8px 20px rgba(23,27,38,.08)}#p-me .hero::before{height:4px}
+#p-me .herolbl{margin:0 0 8px;font-size:13px}
+#p-me .herotop{gap:12px}#p-me .herodate{width:52px;padding:5px 0;border-radius:13px}#p-me .herodate i,#p-me .herodate small{font-size:11.5px}#p-me .herodate b{font-size:21px}
+#p-me .herox h3{font-size:17px}#p-me .herox p{font-size:13.5px;margin-top:1px;line-height:1.35}
+#p-me .heroteam{margin-top:10px;padding-top:6px;font-size:13.5px;gap:10px}#p-me .heroteam small{font-size:12.5px}#p-me .hav>*{transform:scale(.9)}#p-me .herolist{font-size:13.5px;margin-top:4px}#p-me .herolist div{padding:5px 0}
+#p-me .herobt{gap:0 22px;flex-wrap:wrap;margin-top:8px;border-top:1px solid var(--line)}#p-me .heroteam~.herobt{margin-top:6px}
+#p-me .joinb,#p-me .herogo,#p-me .herocant,#p-me .msa button,#p-me .msa .btnlink{display:inline-flex;align-items:center;flex:none;width:auto;min-height:44px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink);font-size:14px;font-weight:600;text-decoration:none}
+#p-me .joinb svg{display:none}#p-me .joinb.now{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+#p-me .herocant,#p-me .msa [data-cantk]{color:var(--mute)}
+#p-me .joinb:hover,#p-me .herogo:hover,#p-me .herocant:hover,#p-me .msa button:hover,#p-me .msa .btnlink:hover{text-decoration:underline;text-underline-offset:4px}
+#p-me .sech.mehd{font-size:17px}
+#p-me .meseg{display:flex;gap:20px;width:auto;max-width:none;padding:0;border-radius:0;background:none;box-shadow:none}
+#p-me .meseg button{flex:none;min-height:44px;padding:0 2px;border-radius:0;background:linear-gradient(transparent,transparent) 0 100%/100% 0 no-repeat;box-shadow:none;color:var(--mute);font-size:14px;font-weight:600}
+#p-me .meseg button[aria-pressed=true]{color:var(--ink)!important;background:linear-gradient(var(--acc),var(--acc)) 0 calc(100% - 7px)/100% 3px no-repeat}
+#p-me .meli,#p-me .msrow{min-height:56px;padding:7px 14px;gap:12px}
+#p-me .mld,#p-me .mslist .msd.cal{width:42px;min-height:42px;border-radius:11px}#p-me .mld i{font-size:9.5px;padding:4px 0 0}#p-me .mld b{font-size:17px;padding:2px 0 4px}
+#p-me .mslist .msd.cal{padding:4px 0}#p-me .mslist .msd.cal b{font-size:17px}#p-me .mslist .msd.cal small{font-size:11.5px}
+#p-me .mlx,#p-me .msx b{font-size:14.5px}#p-me .mlx small,#p-me .msx small{font-size:12.5px;line-height:1.35}
+#p-me .mebadge{font-size:12px}#p-me .memon,#p-me .msmon b,#p-me .msmon small{font-size:12.5px}#p-me .memon{padding:10px 14px 4px}#p-me .msmon{padding:10px 14px 2px}
+#p-me .msa{padding-top:0;padding-bottom:2px;gap:0 20px}#p-me .hasj>.joinb,#p-me .mepm>.joinb{padding:0 14px 0 8px;margin:0}
+#p-me .msmore,#p-me .memore .linkb{font-size:14px;min-height:44px}
