@@ -396,6 +396,7 @@ $('shareSun').onclick=async()=>{closeMenus();const text=weekText();
  toast(await copyText(text)?'Copied. Paste it into your team group chat.':'Your browser blocked copying.')};
 
 // ---------- Month ----------
+let mOpen=-1,mOpenFor=-1; // the Sunday open on the Month page, and the month it was chosen for
 function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DATES[u[0]].getMonth()}const T=tallies(),ms=DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month);
  $('mHead').textContent=fmt(new Date(year,month,1),{month:'long',year:'numeric'});
  const all=ms.flatMap(([,i])=>problems(i,T));
@@ -403,18 +404,27 @@ function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DAT
  $('monthSel').innerHTML=MON.map((m,i)=>i===month||!limitedView()?`<option value="${i}" ${i===month?'selected':''}>${fmt(new Date(year,i,1),{month:'long'})}</option>`:'').join('');
  $('mPrev').disabled=month===0||limitedView();$('mNext').disabled=month===11||limitedView();$('monthSel').disabled=limitedView();
  $('segDays').setAttribute('aria-pressed',monthView==='days');$('segWho').setAttribute('aria-pressed',monthView==='who');
- if(!isAdmin())monthView='days';$('mDays').hidden=monthView!=='days';$('mIssues').hidden=monthView!=='days'||!isAdmin();$('mWho').hidden=monthView!=='who';
+ if(!isAdmin())monthView='days';$('mDays').hidden=$('mTable').hidden=monthView!=='days';$('mIssues').hidden=monthView!=='days'||!isAdmin();$('mWho').hidden=monthView!=='who';
  $('mIssues').innerHTML=all.length?`<div class="note warn"><b>To fix</b><ul>${all.map(x=>`<li><span>${dayStr(DATES[x.i])}: ${esc(x.text)}</span> ${x.r&&canEdit(x.r)?`<button class="linkb" data-go="${x.i}" data-r="${x.r}" data-j="${x.j==null?'':x.j}">Fix</button>`:''}</li>`).join('')}</ul></div>`:'';
- $('mDays').innerHTML=ms.map(([d,i])=>{const k=key(d),day=ensure(k),bad=issues(d,T),pr=problems(i,T).length,np=Object.keys(pins).filter(x=>x.startsWith(k+'|')).length,no=(outs[k]||[]).length;
-  return `<button class="mday" data-go="${i}"><span class="dbox"><small>${fmt(d,{month:'short'})}</small><b>${d.getDate()}</b></span><span class="ln">`+
-   WR.map(r=>`<b>${r.tag}</b> ${day[r.id].map(p=>p?(bad[p]?`<span class="openn">${esc(p)}</span>`:esc(p)):'<span class="openn">Open</span>').join(', ')}`).join(' · ')+
-   `<span class="pills">${pr?pill('w','⚠ '+plural(pr,'thing')+' to fix'):pill('ok','✓ All set')}${np?pill('a','✎ '+np+' set by hand'):''}${no?pill('a',plural(no,'person','people')+' can’t make it'):''}${i===cur?pill('cur','Showing on Sunday tab'):''}</span></span></button>`}).join('');
+ // phones: one short row a Sunday, tap to see everyone; wide screens: the whole month as a table
+ const me=myName();if(mOpenFor!==month){mOpenFor=month;const n=ms.find(([,i])=>i===cur)||ms[0];mOpen=n?n[1]:-1}
+ const rows=ms.map(([d,i])=>{const k=key(d),day=ensure(k),bad=issues(d,T),pr=problems(i,T).length,np=Object.keys(pins).filter(x=>x.startsWith(k+'|')).length,no=(outs[k]||[]).length;
+  const names=(r,sep)=>day[r.id].map(p=>p?(bad[p]?`<span class="openn">${esc(p)}</span>`:p===me?`<b class="you">${esc(p)}</b>`:esc(p)):'<span class="openn">Open</span>').join(sep);
+  return {d,i,day,names,past:d<today0(),fix:pr?`<span class="openn">${plural(pr,'thing')} to fix</span>`:'',
+   notes:(np?pill('a','✎ '+np+' set by hand'):'')+(no?pill('a',plural(no,'person','people')+' can’t make it'):'')}});
+ $('mDays').innerHTML=rows.map(o=>{const on=o.i===mOpen,mine=me?WR.filter(r=>o.day[r.id].includes(me)&&r.id!=='lead').map(r=>r.tag).join(', '):'',lead=o.day.lead[0];
+  return `<div class="msun${o.past?' past':''}"><button class="mhead" data-mo="${o.i}" aria-expanded="${on}"><span class="dbox"><small>${fmt(o.d,{month:'short'})}</small><b>${o.d.getDate()}</b></span>`+
+   `<span class="mw"><b>${lead?(lead===me?'You':esc(lead)):'<span class="openn">Open</span>'}</b><small>Worship leader</small></span><span class="mst">${o.fix}${mine?`<span>You: ${esc(mine)}</span>`:''}</span></button>`+
+   (on?`<div class="mfull"><dl>${WR.filter(r=>r.id!=='lead').map(r=>`<div><dt>${esc(r.name)}</dt><dd>${o.names(r,'<br>')}</dd></div>`).join('')}</dl>${o.notes?`<p class="pills">${o.notes}</p>`:''}<button class="linkb" data-go="${o.i}">Open this Sunday</button></div>`:'')+'</div>'}).join('');
+ $('mTable').innerHTML=`<table><thead><tr><th scope="col">Sunday</th>${WR.map(r=>`<th scope="col">${esc({singers:'Singers',guitar:'Guitar'}[r.id]||r.tag)}</th>`).join('')}</tr></thead><tbody>`+
+  rows.map(o=>`<tr data-go="${o.i}"${o.past?' class="past"':''}><th scope="row"><button data-go="${o.i}" aria-label="Open ${fmt(o.d,{weekday:'long',month:'long',day:'numeric'})}">${dayStr(o.d)}</button>${o.fix?`<small>${o.fix}</small>`:''}</th>${WR.map(r=>`<td>${o.names(r,'<br>')}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
  const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
  const bars=(cnt,el)=>{const ps=people(),mx=Math.max(1,...ps.map(p=>cnt[p]||0));$(el).innerHTML=ps.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(cnt[p]||0)/mx*100}%"></i><em>${cnt[p]||0}</em></div>`).join('')||'<p class="hint">No one on the team yet.</p>'};
  bars(mc,'mLoads');bars(T.tot,'loads')}
 $('mPrev').onclick=()=>setMonth(month-1);$('mNext').onclick=()=>setMonth(month+1);
 $('monthSel').onchange=e=>setMonth(+e.target.value);
 function setMonth(m){if(limitedView())return;month=Math.max(0,Math.min(11,m));const f=DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month);const fut=f.find(([d])=>d>=today0());cur=(fut||f[0])[1];all()}
+$('mDays').addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(!b)return;const i=+b.dataset.mo;mOpen=mOpen===i?-1:i;renderMonth();const n=$('mDays').querySelector(`[data-mo="${i}"]`);if(n)n.focus({preventScroll:true})});
 $('segDays').onclick=()=>{monthView='days';renderMonth()};$('segWho').onclick=()=>{monthView='who';renderMonth()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const [lo,hi]=navRange();if(+b.dataset.go<lo||+b.dataset.go>hi)return;cur=+b.dataset.go;month=DATES[cur].getMonth();location.hash='#sunday';all();scrollTo(0,0);
  if(b.dataset.r&&canEdit(b.dataset.r))setTimeout(()=>openReplace(b.dataset.r,+b.dataset.j),60)});
