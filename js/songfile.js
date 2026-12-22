@@ -248,7 +248,9 @@ window.SONGFILE = (function () {
             const mid = i && words[i - 1].t && words[i - 1].t.trim();
             if (!mid && x0 + ww > right + .3 && line.it.some(z => z.t.trim())) { done(); start(); }
           }
-          size(b.r); line.it.push({ t: b.t, x: x0, w, r: b.r, f }); x0 += w;
+          size(b.r); const it = { t: b.t, x: x0, w, r: b.r, f }; line.it.push(it);
+          if (/\xa0/.test(b.t)) { let q = 0; it.cut = b.t.split(/(\xa0+)/).map(t => { const z = wide(t, b.r, f), o = { t, dx: q, w: z }; q += z; return o; }); } // for the preview
+          x0 += w;
         }
         done(); prev = p;
       });
@@ -326,6 +328,31 @@ window.SONGFILE = (function () {
       }));
     });
   }
+  /* ---------- preview: the same pages, drawn on the screen ---------- */
+  let screenFont = null;
+  const monoFont = () => screenFont || (screenFont = Promise.all([['regular', '400'], ['bold', '700']].map(([n, weight]) => new FontFace('Song Mono', `url(vendor/fonts/roboto-mono-${n}.ttf)`, { weight }).load().then(f => document.fonts.add(f)))).catch(() => { screenFont = null; }));
+  // every word is put at its own place and made exactly as wide as in the PDF, whatever font this phone has
+  function paint(canvas, p, px) {
+    canvas.width = Math.round(px); canvas.height = Math.round(px * p.h / p.w); const g = canvas.getContext('2d'), z = canvas.width / p.w;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.textBaseline = 'alphabetic';
+    p.put.forEach(([l, x, y]) => l.it.forEach(it => {
+      if (!it.t.trim()) return;
+      const r = it.r, base = y + l.base - (r.pos || 0), face = it.f.face === 'RobotoMono' ? '"Song Mono",monospace' : it.f.face === 'times' ? '"Times New Roman",Times,serif' : 'Arial,Helvetica,"Liberation Sans",Roboto,sans-serif';
+      g.font = `${r.i ? 'italic ' : ''}${r.b ? 700 : 400} 100px ${face}`; g.fillStyle = '#' + (r.color || '000000');
+      (it.cut || [{ t: it.t, dx: 0, w: it.w }]).forEach(c => {
+        const real = g.measureText(c.t).width; if (!c.t.trim() || !real) return;
+        g.setTransform(z * c.w / real, 0, 0, z * r.size / 100, z * (x + it.x + c.dx), z * base); g.fillText(c.t, 0, 0);
+      });
+      g.setTransform(z, 0, 0, z, 0, 0); if (r.u) g.fillRect(x + it.x, base + 1.1, it.w, .6);
+    }));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose }
+  async function preview(files, flow) {
+    const songs = []; for (const f of files) songs.push(await open(f));
+    const [pdf] = await Promise.all([blankPdf(), monoFont()]), p = plan(songs, pdf, flow);
+    return { pages: p.pages.map(q => ({ w: q.w, h: q.h, paint: (c, px) => paint(c, q, px) })), starts: p.starts, loose: p.loose };
+  }
   // files: [bytes]; kind: 'pdf' or 'docx'; returns { blob, pages, loose: [true where a font isn't one the PDF knows] }
   async function make(files, kind, flow) {
     const songs = []; for (const f of files) songs.push(await open(f));
@@ -335,5 +362,5 @@ window.SONGFILE = (function () {
     return { blob: pdf.output('blob'), pages: p.pages.length, starts: p.starts, loose: p.loose };
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make };
+  return { load, open, guess, make, preview };
 })();
