@@ -111,7 +111,7 @@ function save(){if(!ON()||canEdit('rehearsal'))syncRL();
 // ---------- keeping the spreadsheet in step ----------
 // base = what the spreadsheet has, as far as we know. Each save sends only what changed since then.
 const CACHE='bhbc-cache';
-let base=null,myVer=0,pushT=0,pushing=false,pullT=0,myStamp='',loading=false;
+let base=null,myVer=0,myCm,pushT=0,pushing=false,pullT=0,myStamp='',loading=false;
 // the copy on this phone; its stamp says which spreadsheet data it matches, and is left out while changes wait to be saved
 function keep(){const now=clone(stateObj()),clean=base&&!diffOps(base,now).length;store(CACHE,{me:myName(),ver:myVer,stamp:clean?myStamp:'',data:church?Object.assign({},now,{church}):now})}
 // the stamp to send with the first load: only when this phone also has the other tabs' copies
@@ -170,13 +170,13 @@ async function pull(first){if(!ON()||!BHBC.me)return;
  loading=true;
  try{const have=first?haveStamp():'',d=await BHBC.call('load',have?{have}:{});if(!d.ok)throw new Error(d.error||'Could not load.');
   if(d.same){ // nothing changed since this phone's copy: keep using it
-   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp;if(!base)base=clone(stateObj());
+   loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;myStamp=d.stamp;if(!base)base=clone(stateObj());
    syncStat('');applyAccess();save();all();return}
   const mine=base?diffOps(base,clone(stateObj())):[];
   // first time with the spreadsheet: a Super User's own church name and time go up to the sheet
   const c0=d.church||{},seed=first&&d.me&&d.me.access==='super'&&!c0.name&&!!settings.name;
   if(seed)d.church={pm:c0.pm,name:settings.name,time:c0.time&&c0.time!=='9:00 AM'?c0.time:(settings.time||'9:00 AM')};
-  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
+  loading=false;BHBC.setMe(d.me);readOnly=false;myVer=d.ver;myCm=d.cm;myStamp=d.stamp||'';applyData(d);document.dispatchEvent(new CustomEvent('bhbcdata',{detail:d}));if(seed){church=null;sendSuper(false)}base=clone(stateObj());syncStat('');applyAccess();
   if(mine.length){replay(mine.filter(o=>o.t==='cell'?canEdit(o.r):o.t==='out'?isAdmin()||o.name===myName():isFull()||listAdmin()));toast('Your changes are being saved.')}
   if(first&&isFull()&&!Object.values(sched).some(day=>Object.values(day).flat().some(Boolean)))firstFill();else save();
   all();route()}
@@ -196,7 +196,7 @@ function firstFill(){const old=load(KEYS.schedule);
  else save()}
 async function check(){if(!ON()||!BHBC.me||pushing||loading||document.querySelector('.modal:not([hidden])'))return;
  if(readOnly){pull(false);return}
- try{const j=await BHBC.call('ver');if(j.ok&&j.ver!==myVer&&!pushing)pull(false)}catch(e){}}
+ try{const j=await BHBC.call('ver');if(j.ok&&(j.ver!==myVer||j.cm!==myCm)&&!pushing)pull(false)}catch(e){}}
 
 // who leads rehearsal: the chosen person whenever they serve on the Worship Team, otherwise the pianist
 function prefRL(day){const on=new Set(WT.flatMap(id=>day[id]||[]).filter(Boolean));

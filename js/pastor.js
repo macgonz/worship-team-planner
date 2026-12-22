@@ -125,7 +125,8 @@
     cur = id || null; full = null; gone = again = ''; $('pcRead').hidden = !cur; $('pcHome').hidden = !!cur; $('pcBody').innerHTML = ''; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true;
     if (!cur) { if (document.body.dataset.view === 'pastor') scrollTo(0, listY); return; }
     scrollTo(0, 0); $('pcCText').value = ''; $('pcCErr').textContent = ''; size();
-    full = kept().find(x => x.id === cur) || null; drawPost(); fetchPost();
+    full = kept().find(x => x.id === cur) || null; const p = d.list.find(x => x.id === cur); if (full && p && p.cms && p.cms.length === p.nc) full.comments = p.cms.slice(); // the list may be newer
+    drawPost(); fetchPost();
   }
   function drawPost(err) {
     const p = d.list.find(x => x.id === cur);
@@ -153,7 +154,7 @@
       if (!j.ok) { if (j.gone) { gone = id; store(OKEY, { me: me(), list: kept().filter(x => x.id !== id) }); d.list = d.list.filter(x => x.id !== id); full = null; keep(); render(); drawPost(); refresh(); } else if (!full) drawPost(d.old ? '' : j.error || 'Could not open the post.'); return; }
       const f = { id, text: j.text, pics: j.pics, ed: j.ed, comments: j.comments }, same = full && full.ed === f.ed && full.text === f.text;
       const wait = full ? full.comments.filter(c => c.wait && !f.comments.some(x => x.id === c.id)) : [];
-      keepFull(f); full = Object.assign({}, f, { comments: f.comments.concat(wait) }); const p = d.list.find(x => x.id === id); if (p) { p.nc = f.comments.length; p.ed = f.ed; COMMENTS.paint(p); keep(); } sig = sigOf(p);
+      keepFull(f); full = Object.assign({}, f, { comments: f.comments.concat(wait) }); const p = d.list.find(x => x.id === id); if (p) { p.nc = f.comments.length; p.cms = f.comments; p.ed = f.ed; COMMENTS.paint(p); keep(); } sig = sigOf(p);
       if (!p) { if (again !== id) { again = id; refresh(); } return; } // once: the list comes and draws it
       if (same) drawComments(); else drawPost(); // a video that is playing goes on
       markSeen(id);
@@ -191,7 +192,7 @@
   const size = () => { const t = $('pcCText'); t.style.height = 'auto'; t.style.height = Math.min(180, Math.max(48, t.scrollHeight + 3)) + 'px'; $('pcCSend').disabled = !t.value.trim(); };
   $('pcCText').oninput = () => { $('pcCErr').textContent = ''; size(); };
   const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); };
-  const count = f => { const p = d.list.find(x => x.id === f.id); if (p) { p.nc = f.comments.filter(c => !c.wait).length; if (cur === f.id) sig = sigOf(p); COMMENTS.paint(p); keep(); render(); } };
+  const count = f => { const p = d.list.find(x => x.id === f.id); if (p) { asked++; p.cms = f.comments.filter(c => !c.wait); p.nc = p.cms.length; if (cur === f.id) sig = sigOf(p); COMMENTS.paint(p); keep(); render(); } };
   // it shows at once; when it can't be sent, the words go back in the box
   $('pcCSend').onclick = async () => {
     const t = $('pcCText').value.trim(), f = full; if (!t || !f) return;
