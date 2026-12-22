@@ -97,8 +97,18 @@
     const l = picks.map(byId).filter(Boolean); if (!l.some(s => s.id === open)) open = '';
     $('tlOrdH').hidden = l.length < 2;
     $('tlOrder').innerHTML = l.map((s, i) => `<li data-id="${esc(s.id)}"${s.id === open ? ' class="open"' : ''}><div class="tlo"><button type="button" class="tlot" aria-expanded="${s.id === open}"><i>${i + 1}</i><b>${esc(s.n)}</b><small>${esc(s.k)}</small></button>` +
-      `<button type="button" class="tlmv" aria-label="Move ${esc(s.n)}. Use the up and down arrow keys."></button></div>` +
-      (s.id === open ? `<div class="tlto">${l.length > 1 ? '<p>Move to</p><div role="group" aria-label="Move to">' + l.map((x, n) => `<button type="button" data-to="${n}"${n === i ? ' aria-current="true" disabled' : ''}>${n + 1}</button>`).join('') + '</div>' : ''}<button type="button" class="tlx">Take out this song</button></div>` : '') + '</li>').join('');
+      `<button type="button" class="tlmv" aria-label="Move ${esc(s.n)}. Use the up and down arrow keys."></button>${X(s, i)}</div>` +
+      (s.id === open && l.length > 1 ? `<div class="tlto">${'<p>Move to</p><div role="group" aria-label="Move to">' + l.map((x, n) => `<button type="button" data-to="${n}"${n === i ? ' aria-current="true" disabled' : ''}>${n + 1}</button>`).join('') + '</div>'}</div>` : '') + '</li>').join('');
+  }
+  const X = (s, n) => `<button type="button" class="tlx" data-x="${esc(s.id)}" aria-label="Remove ${esc(s.n)}"></button>`;
+  // take a song out, with a way back
+  function remove(id, after) {
+    const at = picks.indexOf(id), t = type, s = byId(id); if (at < 0) return;
+    reorder(() => { picks = picks.filter(x => x !== id); }); if (!picks.length) step(false); after();
+    toastAction(s.n + ' removed.', 'Undo', () => {
+      if (t !== type || picks.includes(id) || picks.length >= MAX) return;
+      reorder(() => { picks.splice(Math.min(at, picks.length), 0, id); }); if (!$('tlPick').hidden) { list(); bar(); } after();
+    });
   }
   const rows = () => [...$('tlOrder').children], rowOf = id => rows().find(l => l.dataset.id === id);
   // change the list; every song slides from its old place to the new one
@@ -115,7 +125,7 @@
   $('tlOrder').addEventListener('click', e => {
     const b = e.target.closest('button'), li = e.target.closest('li'); if (!b || !li || Date.now() - dropped < 350) return; const id = li.dataset.id;
     if (b.dataset.to) { open = ''; moveTo(id, +b.dataset.to); const r = rowOf(id); r.querySelector('.tlot').focus({ preventScroll: true }); r.scrollIntoView({ block: 'nearest' }); }
-    else if (b.matches('.tlx')) { reorder(() => { picks = picks.filter(x => x !== id); }); if (!picks.length) step(false); else $('tlOrder').querySelector('.tlot').focus({ preventScroll: true }); }
+    else if (b.matches('.tlx')) remove(id, () => { const f = $('tlOrder').querySelector('.tlot'); if (f && !$('tlMake').hidden) f.focus({ preventScroll: true }); });
     else if (b.matches('.tlot')) { open = open === id ? '' : id; order(); const r = rowOf(id); r.querySelector('.tlot').focus({ preventScroll: true }); if (open) r.scrollIntoView({ block: 'nearest' }); }
   });
   $('tlOrder').addEventListener('keydown', e => {
@@ -125,7 +135,7 @@
   });
   // Dragging: at once from the handle or with a mouse; on a phone, hold the song for a moment first, so the page can still be scrolled.
   $('tlOrder').addEventListener('pointerdown', e => {
-    const top = e.target.closest('.tlo'); if (!top || e.button || held || picks.length < 2) return;
+    const top = e.target.closest('.tlo'); if (!top || e.button || held || picks.length < 2 || e.target.closest('.tlx')) return;
     const id = top.closest('li').dataset.id, grip = !!e.target.closest('.tlmv'), touch = e.pointerType !== 'mouse', y0 = e.clientY, x0 = e.clientX;
     let y = y0, timer = 0, li, all, from, to, tops, hs, s0, raf = 0;
     const lift = () => {
@@ -205,13 +215,19 @@
 
   /* ---------- preview ---------- */
   let V = null, eye = null; // V: { pages, starts, loose, list }
-  async function look(btn, msg) {
-    const list = picks.map(byId).filter(Boolean), sort = type; if (!list.length) return false;
-    return busy(btn, 'Opening…', async () => {
+  async function build() {
+      const list = picks.map(byId).filter(Boolean), sort = type, mark = picks.join();
       const [bytes] = await Promise.all([fetchAll(list), engine()]);
       let p; try { p = await SONGFILE.preview(bytes, sort); } catch (e) { throw e.userMessage ? e : fail('The preview could not be made. Try again, or leave out the song you added last.'); }
+      if (mark !== picks.join() || sort !== type) return build(); // a song was taken out meanwhile
       V = Object.assign(p, { list }); pages(); return true;
-    }, msg);
+  }
+  const look = (btn, msg) => picks.length ? busy(btn, 'Opening…', build, msg) : false;
+  // after a song was removed (or put back) in the preview: the same place in the new pages
+  async function again() {
+    if ($('tlView').hidden) return; if (!picks.length) return closeModal('tlView');
+    const box = $('tlPages'), y = box.scrollTop; box.classList.add('wait'); $('tlPvN').textContent = 'Updating…';
+    try { await build(); box.scrollTop = y; } catch (e) { closeModal('tlView'); $('tlErr').textContent = e.userMessage || 'The preview could not be made. Please try again.'; } finally { box.classList.remove('wait'); }
   }
   // pages near the screen are drawn, the others are let go, so long files don't fill the phone's memory
   function pages() {
@@ -221,7 +237,7 @@
     box.innerHTML = V.pages.map((p, i) => {
       const on = V.list.map((s, k) => k).filter(k => V.starts[k] === i + 1), name = on.length ? on.map(k => V.list[k].n).join(', ') : V.list[last].n + ', continued', odd = on.filter(k => V.loose[k]);
       if (on.length) last = on[on.length - 1];
-      return `<figure><figcaption><b>${i + 1}</b> <span>${esc(name)}</span></figcaption>${odd.length ? `<p class="tlodd">Check the chords in ${esc(odd.map(k => V.list[k].n).join(', '))}. A chord may sit a little off its word.</p>` : ''}` +
+      return `<figure><figcaption><b>${i + 1}</b> ${on.length ? on.map(k => `<span class="tlpvn"><span>${esc(V.list[k].n)}</span>${X(V.list[k])}</span>`).join('') : `<span>${esc(name)}</span>`}</figcaption>${odd.length ? `<p class="tlodd">Check the chords in ${esc(odd.map(k => V.list[k].n).join(', '))}. A chord may sit a little off its word.</p>` : ''}` +
         `<canvas data-i="${i}" role="img" aria-label="Page ${i + 1}: ${esc(name)}" width="0" height="0" style="aspect-ratio:${p.w}/${p.h}"></canvas></figure>`; }).join('');
     eye = new IntersectionObserver(es => es.forEach(e => { const c = e.target; if (e.isIntersecting) paint(c); else { c.width = c.height = 0; } }), { root: box, rootMargin: '60% 0px' });
     box.querySelectorAll('canvas').forEach(c => eye.observe(c));
@@ -233,7 +249,7 @@
     box.querySelectorAll('canvas').forEach(x => { if (x.width) paint(x); });
   }
   const isBig = () => $('tlPages').classList.contains('big');
-  $('tlPages').addEventListener('click', e => { const c = e.target.closest('canvas'); if (!c) return; const r = c.getBoundingClientRect(); zoom(!isBig(), c, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); });
+  $('tlPages').addEventListener('click', e => { const x = e.target.closest('.tlx'); if (x) return remove(x.dataset.x, again); const c = e.target.closest('canvas'); if (!c) return; const r = c.getBoundingClientRect(); zoom(!isBig(), c, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); });
   $('tlPvZ').onclick = () => { // keeps the page in the middle of the screen
     const b = $('tlPages').getBoundingClientRect(), mid = b.top + b.height / 2, c = [...$('tlPages').querySelectorAll('canvas')].find(x => x.getBoundingClientRect().bottom > mid) || null, r = c && c.getBoundingClientRect();
     zoom(!isBig(), c, isBig() ? .5 : .25, r ? Math.max(0, (mid - r.top) / r.height) : 0); };

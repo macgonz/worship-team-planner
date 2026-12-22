@@ -124,3 +124,12 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .pcl{display:flex;align-items:center;justify-content:space-between;padding:0 20px 6px}.pcl:empty{display:none}.pccard:has(.pcl .likeb) .pcin{padding-bottom:4px!important}
 .pcnc,.pcnc:hover{display:inline-flex;align-items:center;min-height:44px;margin-left:auto;color:var(--mute);font-size:14px;text-decoration:none}
 .fnsize{align-items:center}.fnsize span{color:var(--mute);font-size:14.5px}
+
+/* the status (All 10 filled) has its own line under the date; × takes a song out */
+@media(max-width:760px){.hd .hstat:not(:empty){display:block!important;margin-top:2px!important}.hd small~.hstat::before{content:none!important}}
+.tlx,.tlx:hover{flex:none;width:44px;min-width:44px;height:auto;min-height:44px;padding:0;border:0!important;background:none!important;box-shadow:none!important;color:var(--mute);display:grid;place-items:center}
+.tlx::before,.tlpvn .tlx::before{content:"";width:15px;height:15px;background:linear-gradient(45deg,transparent calc(50% - 1px),currentColor calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),linear-gradient(-45deg,transparent calc(50% - 1px),currentColor calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
+#tlOrder .tlx{color:var(--warn)}#tlOrder .tlmv{width:44px;min-width:44px}
+#tlPages figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}.tlpvn{display:inline-flex;align-items:center;min-width:0}.tlpvn .tlx{color:var(--warn)}
+#tlPages.wait{opacity:.45;pointer-events:none}
+body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-area-inset-bottom))!important}

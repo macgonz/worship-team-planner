@@ -790,12 +790,12 @@ $('dopen').onclick=e=>{closeMenus();if(!settings.gid){toast('Add your Google OAu
 const DUTIES={
  t:{k:'t',ids:TEACH,rs:TR,admin:'ss',title:'Sunday school teachers',team:'Teachers',one:'teacher',many:'teachers',adminName:'Teaching admin'},
  u:{k:'u',ids:USH,rs:UR,admin:'us',title:'Ushers',team:'Ushers',one:'usher',many:'ushers',adminName:'Usher admin'},
- // Worship Speaker: Month and Team only; everyone sees it, the Worship Team admin and Full Access change it
- s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,all:true}};
+ // Worship Speaker: Month and Team only; seen by the speakers, Full Access and Super Users (own), who also change it
+ s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,own:true}};
 const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u',smonth:'s',steam:'s'};
 const GROUPS_WT=['lead','guitar','bass','piano','cajon','singers','rehearsal']; // who counts as the Worship Team, as in the script
 const inDuty=D=>{const me=myName();return !!me&&D.ids.some(r=>(team[r]||[]).includes(me))};
-const dutyView=D=>!ON()||D.all||access()===D.admin||fullish(access())||inDuty(D);
+const dutyView=D=>!ON()||(!D.own&&access()===D.admin)||fullish(access())||inDuty(D); // own: its admin must also be on the list
 const dutyEdit=D=>!readOnly&&D.ids.some(r=>canEdit(r));
 const tMon={t:null,u:null,s:null};let TA={scope:'month',D:null};
 const E=(D,id)=>$(D.k+id);
