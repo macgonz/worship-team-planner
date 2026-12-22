@@ -133,8 +133,8 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 #tlPages.wait{opacity:.45;pointer-events:none}
 body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-area-inset-bottom))!important}
 
-/* photo tiles have square corners; the comments panel */
-.phgrid{border-radius:0}
+/* photo tiles have square corners, and reach the sides of an announcement; the comments panel */
+.phgrid{border-radius:0}.ancard .phgrid{margin-left:-16px;margin-right:-16px}
 #cmModal .sheet{display:flex;flex-direction:column;max-height:85vh;max-height:85svh}
 .cmh{display:flex;align-items:flex-start;gap:12px}.cmh>div{flex:1;min-width:0}#cmModal h2{margin:0}.cmh .sub{margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmList{flex:1 1 auto;min-height:150px;overflow:auto;overscroll-behavior:contain}#cmList .pccms{padding:0}#cmModal .pccbox{flex:none}
