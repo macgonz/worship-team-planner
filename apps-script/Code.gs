@@ -25,6 +25,8 @@ var SURVEY_FOLDER_ID = '104irHuVcleUSaUURGnVsv-bK9yBuOf71';
 var MINUTES_FOLDER_ID = '1REXk7RvRo3O1q8MKRNbxrrhvJkXahfws';
 // The Drive folder for files (receipts and the like) attached to Finance income and expenses.
 var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
+// The Drive folder for photos and files attached to announcements (Ministries tab).
+var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
 
 // Roles, in the order of the Schedule columns. n = slots per Sunday.
 var ROLES = [
@@ -54,7 +56,8 @@ var EDIT = { full: null, super: null, wt: WT.concat(['speaker']), ss: ['kids', '
 var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Schedule',
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
-  T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links';
+  T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
+  T_ANN = 'Announcements', T_GRP = 'Groups';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -81,6 +84,7 @@ function handle_(req) {
   if (req.action === 'login') ensureTabsCol_();
   speakerSetup_();
   pmImport27_();
+  if (/^(ver|load|notes)$/.test(req.action)) annTick_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_() };
     case 'login': return login_(req);
@@ -93,7 +97,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   switch (req.action) {
     case 'load': {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
@@ -111,6 +115,7 @@ function handle_(req) {
     case 'svimg': return survImg_(me, req);
     case 'minfile': return minFile_(me, req);
     case 'finfile': return finFile_(me, req);
+    case 'annfile': return annFile_(me, req);
     case 'pushsub': return pushSub_(me, req);
     case 'pushunsub': return pushUnsub_(me, req);
     case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, text: nt.text }; }
@@ -163,13 +168,14 @@ function blank_(sh) {
   return b;
 }
 function base_(fresh) {
-  var v = ver_(), key = 'base_' + v, b = fresh ? null : cacheGet_(key);
+  var v = ver_(), key = 'base2_' + v, b = fresh ? null : cacheGet_(key);
   if (b) return b;
   pmSeed_();
   MEMO_.grid = [];
   b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(), mins: minRead_(),
-    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_() };
+    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_(), ann: annRead_(), grps: grpRead_() };
   MEMO_.grid = null;
+  annNext_(b.ann);
   cachePut_(key, b, BASE_SECS);
   return JSON.parse(JSON.stringify(b)); // the same shape as a copy from the cache
 }
@@ -422,6 +428,7 @@ function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
+  seen += PropertiesService.getScriptProperties().getProperty('as_' + me.user) || '';
   return [ver_(), fv, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -431,6 +438,7 @@ function loadFor_(me) {
   if (canFin_(me)) d.fin = b.fin;
   d.surveys = surveysFor_(me, b);
   d.cal = calFor_(me, b);
+  d.ann = annFor_(me, b);
   if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
   try { d.vapid = vapid_().pub; } catch (e) { /* no notices without the key */ }
   if (me.access === 'user') {
@@ -468,6 +476,15 @@ function save_(me, ops) {
       if (op.t === 'minseen') {
         if (!canMinView_(me)) { rejected++; return; }
         markMinSeen_(me, op.ids, base_()); pushMine = true;
+      } else if (op.t === 'annseen') {
+        markAnnSeen_(me, op.ids, base_()); pushMine = true;
+      } else if (op.t === 'ann') {
+        if (!canAnn_(me)) { rejected++; return; }
+        var al = writeAnn_(me, op); if (!al) { rejected++; return; }
+        log = log.concat(al.log); if (al.push) pushAll = true;
+      } else if (op.t === 'grp') {
+        if (me.access !== 'super') { rejected++; return; }
+        log = log.concat(writeGrp_(me, op));
       } else if (op.t === 'cell') {
         var ok = isFull_(me.access) || (EDIT[me.access] || []).indexOf(op.r) >= 0;
         if (ok) cells.push(op); else rejected++;
@@ -720,7 +737,7 @@ function saveFile_(me, req) {
 function dailyBackup() {
   try { ensureTriggers_(); } catch (e) { /* the backup still runs */ }
   var d = readAll_(), stamp = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
-  d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_();
+  d.prayer = pmRead_(); d.finance = finRead_(); d.calendar = calRead_(); d.calendarLinks = linksRead_(); d.announcements = annRead_(); d.groups = grpRead_();
   d.app = 'worship-team-planner'; d.version = 2; d.saved = new Date().toISOString();
   subfolder_('backups').createFile('BHBCapp backup ' + stamp + '.json', JSON.stringify(d), 'application/json');
 }
@@ -1468,6 +1485,189 @@ function writeMin_(me, op) {
   return ['Minutes: ' + (j >= 0 ? 'changed ' : 'added ') + title + ' (' + fmtD(x.k) + ')'];
 }
 
+/* ===================== Ministries: announcements and groups ===================== */
+// "Announcements": one row per announcement, sent to one or more groups. "Groups": groups a Super User made on the
+// Admin tab. Everyone, Worship Team, Teachers and Ushers are ready-made and follow the Access and Team tabs.
+// The script sends each person only the announcements for their own groups.
+var ANN_HEAD = ['Goes out on', 'Title', 'Message', 'For', 'By', 'Status', 'Files', 'ID', 'For the app'];
+var GRP_HEAD = ['Group', 'People', 'Changed by', 'Changed on', 'ID', 'For the app'];
+var annSheet_ = function () { return survSheet_(T_ANN, ANN_HEAD, [8, 9]); };
+var grpSheet_ = function () { return survSheet_(T_GRP, GRP_HEAD, [5, 6]); };
+var ANN_MIME = /^(application\/pdf|image\/|application\/msword|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.openxmlformats-officedocument\.)/;
+var READY = [['all', 'Everyone', null], ['wt', 'Worship Team', WT], ['ss', 'Teachers', TEACH], ['us', 'Ushers', ['ushers']]];
+function canAnn_(me) { return me.access !== 'user'; } // every kind of admin can post
+function json_(v, d) { try { return JSON.parse(v) || d; } catch (e) { return d; } }
+
+function annRead_() {
+  var sh = ss_().getSheetByName(T_ANN), out = [];
+  if (!sh || lastRow_(sh) < 2) return out;
+  vals_(sh, 2, 1, lastRow_(sh) - 1, 9).forEach(function (r) {
+    var id = String(r[7]).trim(); if (!id) return;
+    var x = json_(r[8], {}), at = r[0] instanceof Date ? r[0].getTime() : 0, draft = /^draft/i.test(String(r[5])) || !at;
+    out.push({ id: id, at: at, draft: draft, title: String(r[1]).trim(), msg: String(r[2]), by: String(r[4]).trim(), byU: x.byU || '', to: x.to || [], names: x.names || {}, files: x.files || [] });
+  });
+  return out.sort(function (a, b) { return b.at - a.at; });
+}
+function grpRead_() {
+  var sh = ss_().getSheetByName(T_GRP), out = [];
+  if (!sh || lastRow_(sh) < 2) return out;
+  vals_(sh, 2, 1, lastRow_(sh) - 1, 6).forEach(function (r) {
+    if (String(r[4]).trim() && String(r[0]).trim()) out.push({ id: String(r[4]).trim(), name: String(r[0]).trim(), users: json_(r[5], []) });
+  });
+  return out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+}
+// every group with the user names in it; only people who can log in count
+function groups_(b) {
+  if (MEMO_.groups && MEMO_.groups.ver === b.ver) return MEMO_.groups.list;
+  var rows = accessRows_(), team = b.all.team || {};
+  var list = READY.map(function (g) {
+    var names = {}; (g[2] || []).forEach(function (r) { (team[r] || []).forEach(function (n) { names[n] = 1; }); });
+    return { id: g[0], name: g[1], ready: true, users: rows.filter(function (a) { return !g[2] || names[a.name]; }).map(function (a) { return a.user; }) };
+  }).concat((b.grps || []).map(function (g) {
+    return { id: g.id, name: g.name, users: rows.filter(function (a) { return g.users.indexOf(a.user) >= 0; }).map(function (a) { return a.user; }) };
+  }));
+  MEMO_.groups = { ver: b.ver, list: list };
+  return list;
+}
+function myGroups_(user, b) { return groups_(b).filter(function (g) { return g.users.indexOf(user) >= 0; }).map(function (g) { return g.id; }); }
+function annLive_(a) { return !a.draft && a.at <= Date.now(); }
+function annHits_(a, mine) { return a.to.some(function (id) { return mine.indexOf(id) >= 0; }); }
+
+// what this person gets: announcements for their groups, their own, and (Super User) all that are sent or scheduled
+function annFor_(me, b) {
+  var mine = myGroups_(me.user, b), gs = groups_(b), nameOf = {}, post = canAnn_(me), sup = me.access === 'super', seen = annSeen_(me.user);
+  gs.forEach(function (g) { nameOf[g.id] = g.name; });
+  var list = [];
+  (b.ann || []).forEach(function (a) {
+    var own = post && a.byU === me.user, live = annLive_(a), forMe = live && annHits_(a, mine), all = sup && !a.draft;
+    if (!own && !forMe && !all) return;
+    var edit = own || all;
+    // a member only sees the names of groups they are in
+    var o = { id: a.id, at: a.at, st: a.draft ? 'draft' : live ? 'live' : 'later', title: a.title, msg: a.msg, by: a.by, files: a.files, forMe: forMe, own: own || a.byU === me.user,
+      tags: a.to.filter(function (id) { return edit || mine.indexOf(id) >= 0; }).map(function (id) { return nameOf[id] || a.names[id] || 'Removed group'; }), seen: seen.indexOf(a.id) >= 0 };
+    if (edit) { o.edit = true; o.to = a.to; }
+    list.push(o);
+  });
+  var out = { list: list, post: post };
+  if (post) {
+    // people as numbers, so the app can count who is in several groups at once without getting their user names
+    var at = {}; accessRows_().forEach(function (a, i) { at[a.user] = i; });
+    out.groups = gs.map(function (g) { return { id: g.id, name: g.name, ready: !!g.ready, p: g.users.map(function (u) { return at[u]; }) }; });
+  }
+  if (sup) out.people = accessRows_().map(function (a) { return { u: a.user, n: a.name }; });
+  return out;
+}
+
+// announcements a person has opened: script property as_<user> = [id, ...]
+function annSeen_(user) { return json_(PropertiesService.getScriptProperties().getProperty('as_' + user), []); }
+function annRecent_(a) { return annLive_(a) && a.at > Date.now() - MIN_NEW_DAYS * 864e5; }
+function markAnnSeen_(me, ids, b) {
+  var have = {}; (b.ann || []).forEach(function (a) { if (annRecent_(a)) have[a.id] = 1; });
+  var seen = annSeen_(me.user).concat((ids || []).map(String)).filter(function (id, i, l) { return have[id] && l.indexOf(id) === i; });
+  PropertiesService.getScriptProperties().setProperty('as_' + me.user, JSON.stringify(seen));
+}
+function annNew_(u, b) {
+  var mine = null, seen = null;
+  return (b.ann || []).filter(function (a) {
+    if (!annRecent_(a) || a.byU === u.user) return false;
+    mine = mine || myGroups_(u.user, b); seen = seen || annSeen_(u.user);
+    return annHits_(a, mine) && seen.indexOf(a.id) < 0;
+  });
+}
+
+// Scheduled announcements. annNext = when the next one goes out. The first request after that raises the version,
+// so every phone loads it; the 30-minute timer then sends the phone notices.
+function annNext_(list) {
+  var pr = PropertiesService.getScriptProperties(), now = Date.now(), next = 0;
+  (list || []).forEach(function (a) { if (!a.draft && a.at > now && (!next || a.at < next)) next = a.at; });
+  if (String(next || '') !== (pr.getProperty('annNext') || '')) { if (next) pr.setProperty('annNext', String(next)); else pr.deleteProperty('annNext'); }
+}
+function annTick_(push) {
+  var pr = PropertiesService.getScriptProperties(), next = +(pr.getProperty('annNext') || 0);
+  if (next && Date.now() >= next) { pr.deleteProperty('annNext'); pr.setProperty('annPush', '1'); bump_(); } // the new copy of the data finds the next one
+  if (push && pr.getProperty('annPush')) { pr.deleteProperty('annPush'); pushNew_({ user: '' }); }
+}
+
+// req: { name, mime, data (base64) }. A photo or file for an announcement.
+function annFile_(me, req) {
+  if (!canAnn_(me)) return { ok: false, error: 'Only admins can add files to announcements.' };
+  var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 120);
+  if (!bytes.length) return { ok: false, error: 'That file is empty.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  if (!ANN_MIME.test(mime)) return { ok: false, error: 'Add a photo, a PDF, or a Word, Excel or PowerPoint file.' };
+  var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File';
+  var f = DriveApp.getFolderById(ANN_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, name));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return { ok: true, fid: f.getId(), name: f.getName() };
+}
+function annFileOk_(fid) {
+  try { var ps = DriveApp.getFileById(fid).getParents(); while (ps.hasNext()) if (ps.next().getId() === ANN_FOLDER_ID) return true; } catch (e) {}
+  return false;
+}
+// op: { t:'ann', put: { id, title, msg, to: [group ids], files, draft, at (ms, when scheduled) } } or { t:'ann', del: id }
+// Returns { log, push }, or null when this person may not change that announcement.
+function writeAnn_(me, op) {
+  var sh = annSheet_(), last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, 9).getValues() : [];
+  var at = function (id) { for (var i = 0; i < rows.length; i++) if (String(rows[i][7]) === String(id)) return i; return -1; };
+  var x = op.put || {}, i = at(op.del || x.id), was = i >= 0 ? json_(rows[i][8], {}) : null;
+  var wasDraft = i >= 0 && /^draft/i.test(String(rows[i][5]));
+  if (was && was.byU !== me.user && (me.access !== 'super' || wasDraft)) return null;
+  var old = was ? was.files || [] : [];
+  if (op.del) {
+    if (!was) return { log: [] };
+    old.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2);
+    return { log: [wasDraft ? 'Announcement: deleted a draft' : 'Announcement: deleted ' + rows[i][1]] };
+  }
+  var title = str_(x.title, 120), msg = String(x.msg == null ? '' : x.msg).trim().slice(0, 5000), draft = !!x.draft;
+  if (!title) throw new Error('Give the announcement a title.');
+  var nameOf = {}, to = []; groups_(base_()).forEach(function (g) { nameOf[g.id] = g.name; });
+  (Array.isArray(x.to) ? x.to : []).map(String).forEach(function (id) { if (nameOf[id] && to.indexOf(id) < 0) to.push(id); });
+  if (!to.length && !draft) throw new Error('Choose who should see it.');
+  var files = (Array.isArray(x.files) ? x.files : []).slice(0, 5).map(function (f) { return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) }; }).filter(function (f) { return f.fid; });
+  var had = {}, keep = {}; old.forEach(function (f) { had[f.fid] = 1; }); files.forEach(function (f) { keep[f.fid] = 1; });
+  files.forEach(function (f) { if (!had[f.fid] && !annFileOk_(f.fid)) throw new Error('A file was not found in the Announcement folder. Add it again.'); });
+  old.forEach(function (f) { if (!keep[f.fid]) minTrash_(f.fid); });
+  var now = Date.now(), wasAt = i >= 0 && rows[i][0] instanceof Date ? rows[i][0].getTime() : 0, wasLive = i >= 0 && !wasDraft && wasAt <= now;
+  if (wasLive) draft = false; // once sent, it stays sent
+  var when = wasLive ? wasAt : +x.at > now ? Math.min(+x.at, now + 366 * 864e5) : now, names = {};
+  to.forEach(function (id) { names[id] = nameOf[id]; });
+  var id = i >= 0 ? String(rows[i][7]) : str_(x.id, 40) || Utilities.getUuid().slice(0, 12), row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
+  sh.getRange(row, 2, 1, 8).setNumberFormat('@'); // typed text stays text, whatever it starts with
+  sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
+  sh.getRange(row, 1, 1, 9).setValues([[new Date(when), title, msg, to.map(function (g) { return nameOf[g]; }).join(', '), i >= 0 ? rows[i][4] : me.name, draft ? 'Draft' : 'Published',
+    files.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n'), id, JSON.stringify({ byU: was ? was.byU : me.user, to: to, names: names, files: files })]]);
+  if (draft) return { log: ['Announcement: saved a draft'] };
+  var later = when > now;
+  return { log: ['Announcement: ' + (wasLive ? 'changed ' : later ? 'scheduled ' : 'posted ') + title + ' (for ' + to.map(function (g) { return nameOf[g]; }).join(', ') + ')'], push: !wasLive && !later };
+}
+// op: { t:'grp', put: { id, name, users: [user names] } } or { t:'grp', del: id }
+function writeGrp_(me, op) {
+  var sh = grpSheet_(), last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, 6).getValues() : [];
+  var x = op.put || {}, key = String(op.del || x.id || ''), i = -1; rows.forEach(function (r, n) { if (key && String(r[4]) === key) i = n; });
+  if (op.del) { if (i < 0) return []; sh.deleteRow(i + 2); return ['Admin: removed the group ' + rows[i][0]]; }
+  var name = str_(x.name, 40).replace(/\s+/g, ' '), low = name.toLowerCase(); if (!name) throw new Error('Give the group a name.');
+  if (READY.some(function (g) { return g[1].toLowerCase() === low; }) || rows.some(function (r, n) { return n !== i && String(r[0]).trim().toLowerCase() === low; })) throw new Error('There is already a group named ' + name + '.');
+  var pick = (x.users || []).map(normUser_), who = accessRows_().filter(function (a) { return pick.indexOf(a.user) >= 0; });
+  if (!who.length) throw new Error('Choose at least one person.');
+  var row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
+  sh.getRange(row, 1, 1, 6).setNumberFormat('@'); sh.getRange(row, 4).setNumberFormat('d mmm yyyy');
+  sh.getRange(row, 1, 1, 6).setValues([[name, who.map(function (a) { return a.name; }).join(', '), me.name, new Date(), i >= 0 ? key : str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify(who.map(function (a) { return a.user; }))]]);
+  return ['Admin: ' + (i >= 0 ? 'changed' : 'added') + ' the group ' + name + ' (' + who.length + (who.length === 1 ? ' person)' : ' people)')];
+}
+// a user name changed or was removed on the Admin tab: groups and announcements follow
+function annUser_(from, to) {
+  var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
+  if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
+    var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
+    g.getRange(i + 2, 6).setValue(JSON.stringify(l.map(function (u) { return u === from ? to : u; }).filter(String)));
+  });
+  if (a && a.getLastRow() > 1) a.getRange(2, 9, a.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
+    var x = json_(r[0], {}); if (x.byU !== from) return; x.byU = to; a.getRange(i + 2, 9).setValue(JSON.stringify(x));
+  });
+  var pr = PropertiesService.getScriptProperties(), seen = pr.getProperty('as_' + from);
+  if (seen) { if (to) pr.setProperty('as_' + to, seen); pr.deleteProperty('as_' + from); }
+}
+
 /* ===================== Phone notifications (Web Push) ===================== */
 // The script sends an empty push to each phone that turned notices on. The phone then asks the script
 // (action 'notes') what is new and shows it. Pushes are signed with the church's own key (VAPID, ES256),
@@ -1590,8 +1790,8 @@ function minNew_(u, b, seen) {
 // what is new on a person's Me tab: new minutes and surveys to answer
 function notes_(u, b) {
   b = b || base_();
-  var mins = minNew_(u, b, minSeen_(u.user)), todo = surveysFor_(u, b).todo || [];
-  var items = mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; })
+  var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), todo = surveysFor_(u, b).todo || [];
+  var items = anns.map(function (a) { return 'New announcement: ' + a.title; }).concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
     .concat(todo.map(function (s) { return 'New survey: ' + s.title + '. Tap to answer.'; }));
   var n = items.length;
   return { n: n, text: n ? items[0] + (n > 1 ? ' (and ' + (n - 1) + ' more)' : '') : '' };
@@ -1712,6 +1912,7 @@ function refreshFeeds() {
   var pr = PropertiesService.getScriptProperties();
   if (pr.getProperty('feedHash') !== h) { pr.setProperty('feedHash', h); pr.setProperty('feedVer', String(Date.now())); }
   MEMO_ = {};
+  try { annTick_(true); } catch (e) { console.error('announcements: ' + e); }
   try { base_(true); } catch (e) { console.error('warm: ' + e); } // a fresh copy of the data for the next half hour
 }
 
@@ -2146,7 +2347,7 @@ function admin_(me, req) {
       else {
         var ch = [];
         if (was.name !== name) ch.push('name ' + was.name + ' → ' + name);
-        if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); }
+        if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
         if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance' }[t]; }).join(', ') : 'none'));
@@ -2156,7 +2357,7 @@ function admin_(me, req) {
       var d = find(req.user); if (!d) return { ok: false, error: 'That person is no longer on the Access tab.' };
       if (d.user === me.user) return { ok: false, error: 'You can’t remove yourself.' };
       if (d.access === 'super' && supers <= 1) return { ok: false, error: 'There must always be one Super User.' };
-      sh.deleteRow(d.row); endUserSessions_(d.user); log.push('Admin: removed ' + d.name + ' from the Access tab');
+      sh.deleteRow(d.row); endUserSessions_(d.user); annUser_(d.user, ''); log.push('Admin: removed ' + d.name + ' from the Access tab');
     } else if (req.op === 'reset') {
       var r = find(req.user); if (!r) return { ok: false, error: 'That person is no longer on the Access tab.' };
       if (!c.pw) return { ok: false, error: 'The Access tab has no Password column.' };

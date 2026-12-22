@@ -1,6 +1,6 @@
 /* Phone notices. A one-time card on the Me tab asks to turn them on. The phone's notice service gives an address
-   (endpoint) that is sent to the spreadsheet's script; when something new comes in for this person (new minutes,
-   a new survey) the script pushes to it, and sw.js shows the notice. Opening the Me tab clears the notices. */
+   (endpoint) that is sent to the spreadsheet's script; when something new comes in for this person (a new announcement,
+   new minutes, a new survey) the script pushes to it, and sw.js shows the notice. Opening the Me tab clears the notices. */
 'use strict';
 (function () {
   const EP = 'bhbc-push-ep', WHO = 'bhbc-push-who', NO = 'bhbc-push-no';
@@ -44,7 +44,7 @@
     const off = !BHBC.online || !me() || !vapid || localStorage.getItem(NO) === me();
     let html = '';
     if (!off && can() && Notification.permission === 'default') {
-      html = `<div class="card svnote"><div class="svnb"><p class="eyebrow">Notifications</p><b>Get a notice on this phone</b><p class="sub">When new minutes or a new survey comes in.</p></div>` +
+      html = `<div class="card svnote"><div class="svnb"><p class="eyebrow">Notifications</p><b>Get a notice on this phone</b><p class="sub">When a new announcement, minutes or survey comes in.</p></div>` +
         `<div class="mnnb"><button class="pri" id="pushOn">Turn on</button><button class="linkb pushx" id="pushNo">Not now</button></div></div>`;
     } else if (!off && ios && !standalone() && !can()) {
       html = `<div class="card svnote"><div class="svnb"><p class="eyebrow">Notifications</p><b>Get notices on your iPhone</b><p class="sub">In Safari, tap Share, then Add to Home Screen. Open BHBC Portal from the Home Screen and turn notices on there.</p></div>` +

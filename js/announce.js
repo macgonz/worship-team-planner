@@ -1,0 +1,246 @@
+/* Ministries tab: announcements. Admins write them for one or more groups; the script sends each person only the ones
+   for their groups. Admin tab: the groups (Super User only). New announcements show on the Me tab until they are read. */
+'use strict';
+(function () {
+  const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, MAX_MB = 10, NEW_DAYS = 30;
+  const me = () => (BHBC.me && BHBC.me.name) || '';
+  const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
+  const isPic = f => /^image\//.test(f.mime || '');
+  const thumb = f => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w1200';
+  const link = f => 'https://drive.google.com/uc?export=' + (/^image\/|pdf/.test(f.mime || '') ? 'view' : 'download') + '&id=' + encodeURIComponent(f.fid);
+  const to64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const EXT = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+  const EMPTY = { list: [], post: false };
+
+  let d = EMPTY, seen = new Set(), dots = new Set(), fil = 'me', open = new Set(), saving = 0;
+  const c0 = load(AKEY);
+  if (c0 && c0.me === me() && c0.d && Array.isArray(c0.d.list)) { d = c0.d; seen = new Set(c0.seen || []); }
+  const keep = () => store(AKEY, { me: me(), d, seen: [...seen] });
+  const refresh = () => { if (typeof window.pull === 'function') window.pull(); };
+
+  document.addEventListener('bhbcdata', e => {
+    const x = e.detail || {};
+    if (saving) return;
+    // a script from before announcements sends nothing: the page says so
+    d = x.ann || (x.me ? Object.assign({ old: true }, EMPTY) : d);
+    d.list.forEach(a => { if (a.seen) seen.add(a.id); }); keep(); render(); drawGroups();
+  });
+
+  const when = ms => {
+    const t = new Date(ms), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), diff = Math.round((day(n) - day(t)) / 864e5);
+    const hm = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return (diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff === -1 ? 'Tomorrow' : fmt(t, Object.assign({ month: 'short', day: 'numeric' }, t.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }))) + ', ' + hm;
+  };
+  const low = s => s.replace(/^(Today|Yesterday|Tomorrow)/, w => w.toLowerCase());
+  // the message as typed, with web links that open
+  const text = s => String(s).split(/(https?:\/\/[^\s<>"]+)/).map((p, i) => {
+    if (!(i % 2)) return esc(p);
+    const u = p.replace(/[.,;:!?)]+$/, ''); return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>${esc(p.slice(u.length))}`; }).join('');
+
+  /* ---------- Me tab ---------- */
+  const fresh = () => { const cut = Date.now() - NEW_DAYS * 864e5; return d.list.filter(a => a.st === 'live' && a.forMe && !a.own && a.at > cut && !seen.has(a.id)); };
+  function renderMe() {
+    const rows = me() ? fresh() : [];
+    BHBC_NOTE.set('ann', rows.length);
+    $('meAnn').innerHTML = rows.map(a => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New announcement</p><b>${esc(a.title)}</b><p class="sub">${esc(a.by)}, ${esc(low(when(a.at)))}</p></div>` +
+      `<div class="mnnb"><button class="pri" data-anopen="${esc(a.id)}">Open</button><button class="linkb" data-anx="${esc(a.id)}" aria-label="Dismiss ${esc(a.title)}">Dismiss</button></div></div>`).join('');
+  }
+  function markSeen(ids) {
+    ids = ids.filter(id => !seen.has(id)); if (!ids.length || !BHBC.online || !me()) return;
+    ids.forEach(id => seen.add(id)); keep(); renderMe();
+    BHBC.call('save', { ops: [{ t: 'annseen', ids }] }).catch(() => {});
+  }
+  $('meAnn').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.anx) { markSeen([b.dataset.anx]); return; }
+    fil = 'me'; open.add(b.dataset.anopen); location.hash = '#announce';
+    setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(b.dataset.anopen)}"]`); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
+  });
+  // opening the page counts as reading what is new there; the dots stay until you leave
+  const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
+  function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }
+  document.addEventListener('viewchange', e => { if (e.detail !== 'announce') { dots.clear(); return; } render(); });
+  document.addEventListener('visibilitychange', seenOnPage);
+
+  /* ---------- the list ---------- */
+  const FIL = [['me', 'For me', a => a.st === 'live' && a.forMe], ['own', 'Posted by me', a => a.st === 'live' && a.own], ['later', 'Scheduled', a => a.st === 'later'], ['draft', 'Drafts', a => a.st === 'draft'], ['all', 'All', a => a.st === 'live']];
+  function render() {
+    renderMe();
+    const sup = BHBC.me && BHBC.me.access === 'super';
+    $('anAdd').hidden = !d.post;
+    const shown = !d.post ? [] : FIL.filter(f => f[0] === 'me' || f[0] === 'own' || (f[0] === 'all' ? sup : d.list.some(f[2])));
+    if (!shown.some(f => f[0] === fil)) fil = 'me';
+    $('anFil').innerHTML = shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
+    const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
+    if (fil === 'later') rows.reverse();
+    $('anList').innerHTML = rows.length ? rows.map(card).join('') :
+      `<div class="card pad mnempty"><p>${d.old ? 'Announcements are not set up yet.' : 'No announcements yet.'}</p><p class="sub">${d.old ? 'The spreadsheet’s script needs its new version first.' : d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`;
+    seenOnPage();
+  }
+  function card(a) {
+    const pics = a.files.filter(isPic), files = a.files.filter(f => !isPic(f)), isOpen = open.has(a.id), long = a.msg.length > 190 || a.msg.split('\n').length > 4;
+    const isNew = dots.has(a.id) || (a.forMe && fresh().includes(a));
+    const time = a.st === 'draft' ? 'Draft' : a.st === 'later' ? 'Goes out ' + low(when(a.at)) : when(a.at);
+    return `<article class="card ancard" data-id="${esc(a.id)}"><div class="anwho">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
+      <h3>${esc(a.title)}</h3>${a.msg ? `<p class="anmsg${long && !isOpen ? ' clip' : ''}">${text(a.msg)}</p>` : ''}
+      ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
+      ${pics.map(f => `<a class="anpic" href="${link(f)}" target="_blank" rel="noopener" aria-label="Open photo ${esc(f.name)}"><img src="${thumb(f)}" alt="" loading="lazy"></a>`).join('')}
+      ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
+      <div class="anft">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
+  }
+  $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
+  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.className = 'mnf img'; f.textContent = 'Photo'; } }, true);
+  $('anList').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
+    if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
+    if (b.dataset.act === 'edit') { openForm(a); return; }
+    if (!confirm('Delete “' + a.title + '”? It is removed for everyone, and its files go to the Drive trash.')) return;
+    if (await send({ t: 'ann', del: a.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== a); keep(); render(); toast('Announcement deleted.'); refresh(); }
+  });
+
+  // one change to the spreadsheet; true when it was saved
+  async function send(op, btn, label, msg, before) {
+    saving++;
+    try {
+      return await busy(btn, label, async () => {
+        if (before) await before();
+        const j = await BHBC.call('save', { ops: [op] });
+        if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || 'Not saved. Please try again.').replace(/^Error: /, '') });
+        if (j.rejected) { toast('Your account can’t change this.'); return false; }
+        return true;
+      }, msg);
+    } finally { saving--; }
+  }
+
+  /* ---------- write or change ---------- */
+  let F = null; // { id, isNew, live, to: Set, files: [{ fid, name, mime } | { file, name, mime }], later }
+  const pad = n => String(n).padStart(2, '0');
+  const local = ms => { const t = new Date(ms); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + 'T' + pad(t.getHours()) + ':' + pad(t.getMinutes()); };
+  function openForm(a) {
+    // text left in a new announcement that was closed by mistake comes back
+    const k = !a && load(DKEY), left = k && k.me === me() ? k : null;
+    F = { id: a ? a.id : newId(), isNew: !a, live: !!a && a.st === 'live', to: new Set(a ? a.to : left ? left.to : []), files: a ? a.files.map(f => Object.assign({}, f)) : [], later: !!a && a.st === 'later' };
+    $('anTitle').textContent = a ? 'Change announcement' : 'New announcement';
+    $('anName').value = a ? a.title : left ? left.title : ''; $('anMsg').value = a ? a.msg : left ? left.msg : '';
+    const next = new Date(Date.now() + 864e5); next.setHours(8, 0, 0, 0);
+    $('anAt').value = local(F.later ? a.at : next); $('anAt').min = local(Date.now());
+    $('anWhen').hidden = F.live; $('anDraft').hidden = F.live || (!!a && a.st === 'later'); $('anErr').textContent = '';
+    drawForm(); drawFiles(); openModal('anModal', a ? 'anName' : 'anCancel');
+  }
+  function drawForm() {
+    const gs = d.groups || [], all = F.to.has('all');
+    $('anTo').innerHTML = gs.map(g => `<button type="button" data-g="${esc(g.id)}" aria-pressed="${F.to.has(g.id)}">${esc(g.name)}<small>${g.p.length}</small></button>`).join('');
+    const who = new Set(); gs.forEach(g => { if (F.to.has(g.id)) g.p.forEach(i => who.add(i)); });
+    $('anCount').textContent = !F.to.size ? 'Choose one or more groups.' : all ? 'Everyone who can log in will see this.' : plural(who.size, 'person', 'people') + ' will see this.';
+    $('anNow').setAttribute('aria-pressed', String(!F.later)); $('anLater').setAttribute('aria-pressed', String(F.later)); $('anAt').hidden = !F.later;
+    $('anSave').textContent = F.live ? 'Save' : F.later ? 'Schedule' : 'Post now';
+  }
+  function drawFiles() {
+    $('anFiles').innerHTML = F.files.map((f, i) => `<div class="mnfl"><span class="mnf ${isPic(f) ? 'img' : /pdf/.test(f.mime) ? 'pdf' : 'doc'}">${esc(f.name)}</span><button class="linkb" data-i="${i}" type="button" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');
+    $('anUpP').hidden = $('anUpF').hidden = F.files.length >= MAX_FILES;
+  }
+  const stash = () => { if (!F || !F.isNew) return; const title = $('anName').value, msg = $('anMsg').value; if (title.trim() || msg.trim()) store(DKEY, { me: me(), title, msg, to: [...F.to] }); else localStorage.removeItem(DKEY); };
+  $('anName').oninput = $('anMsg').oninput = stash;
+  $('anTo').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g;
+    if (F.to.has(g)) F.to.delete(g); else { if (g === 'all') F.to.clear(); else F.to.delete('all'); F.to.add(g); }
+    stash(); drawForm(); const n = $('anTo').querySelector(`[data-g="${CSS.escape(g)}"]`); if (n) n.focus(); };
+  $('anNow').onclick = () => { F.later = false; drawForm(); };
+  $('anLater').onclick = () => { F.later = true; drawForm(); $('anAt').scrollIntoView({ block: 'center' }); };
+  $('anFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { F.files.splice(+b.dataset.i, 1); drawFiles(); } };
+  // phone photos are made smaller before they are sent; a kind the browser can't open is sent as it is
+  async function smaller(f) {
+    try {
+      const im = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      if (k === 1 && f.size < 600000) return f;
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+      return b ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
+    } catch (e) { return f; }
+  }
+  const pick = pics => async e => {
+    const got = [...e.target.files], form = F; e.target.value = ''; $('anErr').textContent = '';
+    for (const f0 of got) {
+      if (form.files.length >= MAX_FILES) { $('anErr').textContent = 'Up to ' + MAX_FILES + ' photos and files.'; break; }
+      const mime = f0.type || EXT[(f0.name.split('.').pop() || '').toLowerCase()] || '';
+      if (pics ? !/^image\//.test(mime) : !Object.values(EXT).includes(mime)) { $('anErr').textContent = f0.name + (pics ? ' is not a photo.' : ' is not a PDF, Word, Excel or PowerPoint file.'); continue; }
+      const f = pics ? await smaller(f0) : f0;
+      if (f.size > MAX_MB * 1048576) { $('anErr').textContent = f0.name + ' is over ' + MAX_MB + ' MB.'; continue; }
+      form.files.push({ file: f, name: f.name, mime: f.type || mime });
+    }
+    if (form === F) drawFiles();
+  };
+  $('anPickP').addEventListener('change', pick(true)); $('anPickF').addEventListener('change', pick(false));
+  $('anAdd').onclick = () => openForm(null);
+  $('anCancel').onclick = () => closeModal('anModal');
+  async function submit(draft, btn) {
+    const msg = $('anErr'), title = $('anName').value.trim(), at = F.later && !draft ? new Date($('anAt').value).getTime() : 0; msg.textContent = '';
+    if (!draft && !F.to.size) { msg.textContent = 'Choose who should see it.'; return; }
+    if (!title) { msg.textContent = 'Give the announcement a title.'; $('anName').focus(); return; }
+    if (F.later && !draft && !(at > Date.now())) { msg.textContent = 'Choose a date and time that is still to come.'; $('anAt').focus(); return; }
+    const op = { t: 'ann', put: { id: F.id, title, msg: $('anMsg').value.trim(), to: [...F.to], draft, at } }, form = F;
+    const ok = await send(op, btn, draft ? 'Saving…' : F.live ? 'Saving…' : at ? 'Scheduling…' : 'Posting…', msg, async () => {
+      for (const f of form.files) {
+        if (!f.file) continue;
+        const j = await BHBC.call('annfile', { name: f.name, mime: f.mime, data: await to64(f.file) });
+        if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'The file was not uploaded. Please try again.' });
+        f.fid = j.fid; f.name = j.name || f.name; delete f.file;
+      }
+      op.put.files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime }));
+    });
+    if (!ok) return;
+    if (form.isNew) localStorage.removeItem(DKEY);
+    closeModal('anModal'); fil = draft ? 'draft' : at ? 'later' : 'own';
+    // show it at once; the spreadsheet's copy follows
+    const was = d.list.find(a => a.id === form.id), name = Object.fromEntries((d.groups || []).map(g => [g.id, g.name]));
+    const a = { id: form.id, at: form.live ? was.at : at || Date.now(), st: draft ? 'draft' : at ? 'later' : 'live', title, msg: op.put.msg, by: was ? was.by : me(), files: op.put.files, forMe: !!(was && was.forMe), own: was ? was.own : true, tags: op.put.to.map(g => name[g]), edit: true, to: op.put.to };
+    if (form.live && !a.own) fil = 'all';
+    d.list = [a].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep(); render();
+    toast(draft ? 'Draft saved.' : form.live ? 'Announcement saved.' : at ? 'Scheduled for ' + low(when(at)) + '.' : 'Announcement posted.'); refresh();
+  }
+  $('anSave').onclick = e => submit(false, e.currentTarget);
+  $('anDraft').onclick = e => submit(true, e.currentTarget);
+
+  /* ---------- Admin: groups ---------- */
+  let G = null; // { id, users: Set }
+  function drawGroups() {
+    const gs = d.groups || [], row = (g, edit) => `<${edit ? `button type="button" data-g="${esc(g.id)}"` : 'div'} class="grrow"><span><b>${esc(g.name)}</b><small>${plural(g.p.length, 'person', 'people')}</small></span>${edit ? '<em>Change</em>' : ''}</${edit ? 'button' : 'div'}>`;
+    const mine = gs.filter(g => !g.ready), ready = gs.filter(g => g.ready);
+    $('grAdd').hidden = !d.people;
+    $('grList').innerHTML = !d.people ? `<div class="card pad mnempty"><p>${d.old ? 'Groups are not set up yet.' : 'Loading…'}</p>${d.old ? '<p class="sub">The spreadsheet’s script needs its new version first.</p>' : ''}</div>` :
+      `<h3 class="sech">Your groups</h3><div class="card">${mine.length ? mine.map(g => row(g, true)).join('') : '<div class="grrow"><span><small>None yet. Tap Add group to make one.</small></span></div>'}</div>` +
+      `<h3 class="sech">Ready-made groups</h3><p class="sub">These follow the Team pages by themselves.</p><div class="card">${ready.map(g => row(g, false)).join('')}</div>`;
+  }
+  function countPeople() { $('grCount').textContent = 'People' + (G.users.size ? ' (' + G.users.size + ' chosen)' : ''); }
+  function openGroup(g) {
+    G = { id: g ? g.id : newId(), isNew: !g, users: new Set(g ? g.p.map(i => d.people[i].u) : []) };
+    $('grTitle').textContent = g ? 'Change group' : 'Add a group'; $('grName').value = g ? g.name : ''; $('grSearch').value = ''; $('grErr').textContent = ''; $('grDel').hidden = !g;
+    $('grPeople').innerHTML = d.people.slice().sort((a, b) => a.n.localeCompare(b.n)).map(p => `<label><input type="checkbox" value="${esc(p.u)}"${G.users.has(p.u) ? ' checked' : ''}><span>${esc(p.n)}</span></label>`).join('');
+    countPeople(); openModal('grModal', 'grName');
+  }
+  $('grAdd').onclick = () => openGroup(null);
+  $('grList').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openGroup(d.groups.find(g => g.id === b.dataset.g)); };
+  $('grPeople').onchange = e => { if (e.target.checked) G.users.add(e.target.value); else G.users.delete(e.target.value); countPeople(); };
+  $('grSearch').oninput = e => { const q = e.target.value.trim().toLowerCase(); [...$('grPeople').children].forEach(l => { l.hidden = !l.textContent.toLowerCase().includes(q); }); };
+  $('grCancel').onclick = () => closeModal('grModal');
+  $('grSave').onclick = async e => {
+    const name = $('grName').value.trim(); $('grErr').textContent = '';
+    if (!name) { $('grErr').textContent = 'Give the group a name.'; $('grName').focus(); return; }
+    if (!G.users.size) { $('grErr').textContent = 'Choose at least one person.'; return; }
+    if (!(await send({ t: 'grp', put: { id: G.id, name, users: [...G.users] } }, e.currentTarget, 'Saving…', $('grErr')))) return;
+    const p = d.people.map((x, i) => G.users.has(x.u) ? i : -1).filter(i => i >= 0), g = d.groups.find(x => x.id === G.id);
+    if (g) { g.name = name; g.p = p; } else d.groups.push({ id: G.id, name, p });
+    keep(); closeModal('grModal'); drawGroups(); toast(G.isNew ? 'Group added.' : 'Group saved.'); refresh();
+  };
+  $('grDel').onclick = async e => {
+    const g = d.groups.find(x => x.id === G.id);
+    if (!g || !confirm('Remove the group “' + g.name + '”? People who got its announcements only through this group won’t see them any more.')) return;
+    if (!(await send({ t: 'grp', del: g.id }, e.currentTarget, 'Removing…', $('grErr')))) return;
+    d.groups = d.groups.filter(x => x !== g); keep(); closeModal('grModal'); drawGroups(); toast('Group removed.'); refresh();
+  };
+
+  render(); drawGroups();
+})();
