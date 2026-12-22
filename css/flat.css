@@ -87,3 +87,14 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .secs button{margin:0 7px}
 #pmAutoM label,#pmAutoM button{border-radius:8px}
 .lrow .nm,.tln .nm{min-height:36px}
+
+/* Finance: opening balance, income, expense; then categories and report; both lines centred */
+#p-finance .acts.fnacts{justify-content:center;gap:0 clamp(14px,5vw,28px)}
+.fnbr{flex:0 0 100%;height:0}
+/* Me: greeting, its line, the notice, the new cards, then the next serving */
+#p-me.hasnote #meSub{display:block}
+#p-me .menote{margin:10px 0 8px;padding:0 12px;min-height:44px;font-size:14px;font-weight:600;box-shadow:none}
+#p-me .svnote{gap:12px;padding:8px 6px 8px 14px;margin:0 0 8px;border-radius:14px}
+#p-me .svnote .eyebrow{font-size:12px;margin:0}#p-me .svnb b{font-size:14.5px}#p-me .svnb .sub{font-size:12.5px;margin:0}
+@media(max-width:350px){#p-finance .acts.fnacts{gap:0 12px}#p-finance .fnacts button{font-size:13.5px;white-space:nowrap}}
+#p-me .svnote .linkb{color:var(--mute)!important}
