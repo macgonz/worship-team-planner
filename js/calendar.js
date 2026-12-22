@@ -105,7 +105,7 @@
     store(FKEY, [...hidden]); render();
   });
   function render() {
-    $('clAdmin').hidden = !cal.can;
+    $('clAdd').hidden = $('setCal').hidden = !cal.can;
     $('clMon').textContent = fmt(mon, { month: 'long', year: 'numeric' });
     drawFilters();
     const a = new Date(mon), b = new Date(mon.getFullYear(), mon.getMonth() + 1, 0), map = byDay(a, b), t = kOf(today0());
@@ -317,7 +317,7 @@
       `<small class="${f.err ? 'bad' : ''}">${esc(f.err ? f.err : (f.ev || []).length + ' events')}</small><small class="cllurl">${esc(f.url || '')}</small></span>` +
       `<button class="linkb ghostwarn" data-del="${esc(f.id)}">Remove</button></div>`).join('');
   }
-  $('clLinks').onclick = () => { drawLinks(); $('clLMsg').textContent = ''; openModal('clLinkModal', 'clLClose'); };
+  $('clLinks').onclick = () => { closeModal('settings'); drawLinks(); $('clLMsg').textContent = ''; openModal('clLinkModal', 'clLClose'); };
   $('clLClose').onclick = () => closeModal('clLinkModal');
   $('clLList').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;

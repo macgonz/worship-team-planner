@@ -71,9 +71,9 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .clfilt .chip.clchip[aria-pressed=false] span{text-decoration:line-through}
 .lrow .nm.mine,.tln .nm.mine{background:none;color:var(--peachink)}
 .thp i:nth-child(3){border-radius:2px}
-#p-calendar .clacts,#p-finance .acts,.view .fnacts{display:flex!important;flex-wrap:wrap;gap:0 24px;justify-content:flex-start}
-#p-calendar .clacts[hidden],#p-finance .acts[hidden],.view .acts [hidden]{display:none!important}
-#p-calendar .clacts button,#p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
+#p-finance .acts,.view .fnacts{display:flex!important;flex-wrap:wrap;gap:0 24px;justify-content:flex-start}
+#p-finance .acts[hidden],.view .acts [hidden]{display:none!important}
+#p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
 #p-calendar .clsum,#p-calendar .clsum button{justify-content:center}
 #p-admin button[aria-pressed]{margin-right:12px}
 .adp>span:last-child,.adp em,.adp i{border-radius:5px!important}
@@ -138,5 +138,10 @@ body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-ar
 #cmModal .sheet{display:flex;flex-direction:column;max-height:85vh;max-height:85svh}
 .cmh{display:flex;align-items:flex-start;gap:12px}.cmh>div{flex:1;min-width:0}#cmModal h2{margin:0}.cmh .sub{margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmList{flex:1 1 auto;min-height:150px;overflow:auto;overscroll-behavior:contain}#cmList .pccms{padding:0}#cmModal .pccbox{flex:none}
-/* Calendar: Add and Linked calendars under the month, then Download Summary, all centred */
-#p-calendar .clacts{justify-content:center;margin:12px 0 0}#p-calendar .clacts:not([hidden])+.clsum{margin-top:0}
+/* Calendar: Add and Download Summary on one line under the month, centred */
+.clsum{gap:0 32px}#clAdd,#clAdd:hover{padding:0;min-height:44px;border:0;background:none;box-shadow:none;color:var(--peachink);font-size:14.5px;font-weight:600}#clAdd[hidden]{display:none!important}
+/* Change and Delete of a post stay together */
+.aned{display:inline-flex;gap:4px;margin-left:auto}.anft .aned .linkb{padding:0 6px}
+@media(max-width:430px){.anft{gap:0 4px!important}.anft .likeb,.anft .cmb{font-size:14px;gap:5px;padding-right:6px}.anft .aned{gap:0}.anft .aned .linkb{font-size:14px;padding:0 5px}}
+@media(max-width:400px){.anft:has(.aned) :is(.likeb,.cmb) span{display:none}} /* icon and number only, where the words don't fit */
+#setCal[hidden]{display:none!important}

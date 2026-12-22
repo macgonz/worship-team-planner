@@ -316,11 +316,7 @@
   </div>
   <div class="clfilt" id="clFilt" role="group" aria-label="Show"></div>
   <div class="card clgrid" id="clGrid"></div>
-  <div class="acts clacts" id="clAdmin" hidden>
-    <button class="dark" id="clAdd">+ Add</button>
-    <button id="clLinks">Linked calendars</button>
-  </div>
-  <div class="clsum"><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download Summary</button></div>
+  <div class="clsum"><button id="clAdd" hidden>+ Add</button><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download Summary</button></div>
   <div id="clList"></div>
   <p class="clfoot"><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p>
 </section>
@@ -830,6 +826,11 @@
     <div class="fset">
       <h3>Theme</h3>
       <div class="thpick" id="setTheme" role="group" aria-label="Theme"><button type="button" data-theme-is="light" aria-pressed="false"><span class="thp li" aria-hidden="true"><i></i><i></i><i></i></span><b>Light</b></button><button type="button" data-theme-is="dark" aria-pressed="false"><span class="thp dk" aria-hidden="true"><i></i><i></i><i></i></span><b>Dark</b></button><button type="button" data-theme-is="" aria-pressed="false"><span class="thp au" aria-hidden="true"><i></i><i></i><i></i></span><b>Same as device</b></button></div>
+    </div>
+
+    <div class="fset" id="setCal" hidden>
+      <h3>Calendar</h3>
+      <div class="setacc"><p class="sub">Show other online calendars in the app.</p><button id="clLinks" type="button">Linked calendars</button></div>
     </div>
 
     <div class="fset" data-need="online">

@@ -4,7 +4,7 @@
 'use strict';
 (function () {
   const PKEY = 'bhbc-pc', OKEY = 'bhbc-pc-open', DKEY = 'bhbc-pc-draft', MAX_PICS = 10, MAX_MB = 10, NEW_DAYS = 30;
-  const { when, low, text: links, smaller, uploadAll } = BHBC_POST;
+  const { when, low, text: links, smaller, uploadAll, remove, gone: deleted } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -25,7 +25,7 @@
   document.addEventListener('bhbcdata', e => {
     const x = e.detail || {}; if (saving) return;
     d = x.pc || (x.me ? Object.assign({ old: true }, EMPTY) : d);
-    d.list.forEach(p => { if (p.seen) seen.add(p.id); }); LIKES.fresh(d.list); keep(); render(); renderMe(); follow();
+    d.list = d.list.filter(p => !deleted.has(p.id)); d.list.forEach(p => { if (p.seen) seen.add(p.id); }); LIKES.fresh(d.list); keep(); render(); renderMe(); follow();
   });
 
   /* ---------- Me tab ---------- */
@@ -137,7 +137,7 @@
       <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
       ${pics.length > 1 ? PHOTOS.grid(pics.slice(1), 1) : ''}
-      ${p.edit || !p.draft ? `<div class="anft">${LIKES.btn(p)}${COMMENTS.btn(p)}<span class="grow"></span>${p.edit ? `<button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button>` : ''}</div>` : ''}</div></article>`;
+      ${p.edit || !p.draft ? `<div class="anft">${LIKES.btn(p)}${COMMENTS.btn(p)}${p.edit ? `<span class="aned"><button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button></span>` : ''}</div>` : ''}</div></article>`;
     drawComments();
   }
   function drawComments() {
@@ -147,7 +147,7 @@
     $('pcCBox').hidden = false;
   }
   async function fetchPost() {
-    const id = cur, n = ++asked; if (!id || !BHBC.online || !me()) return;
+    const id = cur, n = ++asked; if (!id) return; if (deleted.has(id)) { gone = id; full = null; drawPost(); return; } if (!BHBC.online || !me()) return;
     try {
       const j = await BHBC.call('pcget', { id }); if (n !== asked || id !== cur) return;
       if (!j.ok) { if (j.gone) { gone = id; store(OKEY, { me: me(), list: kept().filter(x => x.id !== id) }); d.list = d.list.filter(x => x.id !== id); full = null; keep(); render(); drawPost(); refresh(); } else if (!full) drawPost(d.old ? '' : j.error || 'Could not open the post.'); return; }
@@ -171,7 +171,7 @@
   document.addEventListener('viewchange', e => { const was = view; view = e.detail; if (view !== was && view === 'pastor' && d.old && BHBC.online && me()) refresh(); });
   $('pcBack').onclick = () => { location.hash = '#pastor'; };
   $('pcBody').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; if (f.id === 'pcPlay') e.target.remove(); else if (f.classList.contains('pccover')) f.remove(); else { f.classList.add('bad'); f.textContent = 'Photo'; } } }, true);
-  $('pcBody').addEventListener('click', async e => {
+  $('pcBody').addEventListener('click', e => {
     const b = e.target.closest('button'), p = d.list.find(x => x.id === cur); if (!b || !p) return;
     if (b.id === 'pcAgain') { drawPost(); fetchPost(); }
     else if (b.id === 'pcPlay') b.parentElement.innerHTML = player(p);
@@ -179,8 +179,11 @@
     else if (b.dataset.ph) PHOTOS.open(full ? full.pics : [{ fid: p.pic }], +b.dataset.ph, p.title);
     else if (b.id === 'pcEdit') openForm(p);
     else if (b.id === 'pcDel') {
-      if (!confirm('Delete “' + p.title + '”? It is removed for everyone, with its comments and photos.')) return;
-      if (await send({ t: 'pc', del: p.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== p); store(OKEY, { me: me(), list: kept().filter(x => x.id !== p.id) }); keep(); render(); location.hash = '#pastor'; toast('Deleted.'); refresh(); }
+      if (!BHBC.online) { toast('You need internet to delete this.'); return; }
+      remove({ id: p.id, title: p.title, op: { t: 'pc', del: p.id },
+        hide() { d.list = d.list.filter(x => x.id !== p.id); keep(); render(); location.hash = '#pastor'; },
+        back() { d.list = [p].concat(d.list.filter(x => x.id !== p.id)).sort((x, y) => y.at - x.at); keep(); render(); if (cur === p.id) { gone = ''; drawPost(); fetchPost(); } },
+        done() { store(OKEY, { me: me(), list: kept().filter(x => x.id !== p.id) }); refresh(); } });
     }
   });
 

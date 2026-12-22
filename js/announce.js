@@ -3,7 +3,7 @@
 'use strict';
 (function () {
   const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, UPS = 3, MAX_MB = 10, NEW_DAYS = 30;
-  const { when, low, text } = BHBC_POST;
+  const { when, low, text, remove, gone } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
   const isPic = f => /^image\//.test(f.mime || '');
@@ -25,7 +25,7 @@
     if (saving) return;
     // a script from before announcements sends nothing: the page says so
     d = x.ann || (x.me ? Object.assign({ old: true }, EMPTY) : d);
-    d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
+    d.list = d.list.filter(a => !gone.has(a.id)); d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
   });
 
   /* ---------- Me tab ---------- */
@@ -85,18 +85,20 @@
       ${PHOTOS.grid(pics)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
       ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
-      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}<span class="grow"></span>${a.edit ? `<button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button>` : ''}</div></article>`;
+      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}${a.edit ? `<span class="aned"><button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button></span>` : ''}</div></article>`;
   }
   $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
   $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
-  $('anList').addEventListener('click', async e => {
+  $('anList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.dataset.like || b.dataset.cm) return;
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
     if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
     if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }
     if (b.dataset.act === 'edit') { openForm(a); return; }
-    if (!confirm('Delete “' + a.title + '”? It is removed for everyone, and its files go to the Drive trash.')) return;
-    if (await send({ t: 'ann', del: a.id }, b, 'Deleting…')) { d.list = d.list.filter(x => x !== a); keep(); render(); toast('Announcement deleted.'); refresh(); }
+    if (!BHBC.online) { toast('You need internet to delete this.'); return; }
+    remove({ id: a.id, title: a.title, op: { t: 'ann', del: a.id }, done: refresh,
+      hide() { d.list = d.list.filter(x => x.id !== a.id); keep(); render(); },
+      back() { d.list = [a].concat(d.list.filter(x => x.id !== a.id)).sort((x, y) => y.at - x.at); keep(); render(); } });
   });
 
   [LIKES, COMMENTS].forEach(x => x.wire($('anList'), id => d.list.find(a => a.id === id), keep));
