@@ -84,15 +84,27 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Script properties. While someone logs in or opens the app they are read all at once instead of about 20 times one by one.
+// As soon as anything is written or locked, every reading is fresh again.
+function props_() {
+  var p = PropertiesService.getScriptProperties(), q = MEMO_.quick; if (!q) return p;
+  return { getProperty: function (k) { return !MEMO_.quick ? p.getProperty(k) : Object.prototype.hasOwnProperty.call(q, k) ? q[k] : null; }, getProperties: function () { return p.getProperties(); },
+    setProperty: function (k, v) { MEMO_.quick = null; return p.setProperty(k, v); }, deleteProperty: function (k) { MEMO_.quick = null; return p.deleteProperty(k); } };
+}
+function lock_() { MEMO_.quick = null; return LockService.getScriptLock(); }
+
 function handle_(req) {
-  if (req.action === 'login') ensureTabsCol_();
+  if (/^(login|load)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
   pmImport27_();
   linkOnce_();
   if (/^(load|save)$/.test(req.action)) try { linkDue_(req.action === 'load'); } catch (e) { console.error('link: ' + e); } // when the app was closed before it could ask; never stops the opening
   if (/^(ver|load|notes)$/.test(req.action)) annTick_();
   switch (req.action) {
-    case 'ver': return { ok: true, ver: ver_(), cm: cmVer_() };
+    // the log-in screen asks this while the person types: the data is then ready for them
+    case 'ver': if (req.warm) try { base_(); } catch (e) { console.error('warm: ' + e); }
+      return { ok: true, ver: ver_(), cm: cmVer_() };
     case 'login': return login_(req);
     case 'logout': {
       // this phone stops getting the person's notices
@@ -112,8 +124,9 @@ function handle_(req) {
         var same = { ok: true, same: true, stamp: st, ver: ver_(), cm: cmVer_(), wtAdd: true, me: { name: me.name, access: me.access, tabs: me.tabs } };
         return same;
       }
-      var d = loadFor_(me); d.stamp = st; d.cm = cmVer_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
+      return loadAll_(me, st);
     }
+    case 'seen': { var lc = accessCols_().last; if (lc && !me.ro) sheet_(T_ACCESS).getRange(me.row, lc).setValue(new Date()); return { ok: true }; }
     case 'save': return save_(me, req.ops || []);
     case 'password': return changePassword_(me, req);
     case 'file': return saveFile_(me, req);
@@ -279,10 +292,36 @@ function setPw_(row, pw) {
   accReset_();
 }
 
+// SHA-256 worked out here. Asking Google for it 300 times made every log-in wait; the answer is the same.
+var K256_ = (function () {
+  var k = [], n = 2, p; for (; k.length < 64; n++) { for (p = 2; p * p <= n && n % p; p++); if (p * p > n) k.push((Math.pow(n, 1 / 3) % 1) * 4294967296 | 0); }
+  return k;
+})();
+function sha64_(s) {
+  s = unescape(encodeURIComponent(s)); // UTF-8
+  var len = s.length, w = [], H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], i, t, n = ((len + 8 >> 6) + 1) * 16;
+  for (i = 0; i < n; i++) w[i] = 0;
+  for (i = 0; i < len; i++) w[i >> 2] |= s.charCodeAt(i) << 24 - i % 4 * 8;
+  w[len >> 2] |= 0x80 << 24 - len % 4 * 8; w[n - 1] = len * 8;
+  for (var b = 0; b < n; b += 16) {
+    var x = w.slice(b, b + 16), h = H.slice();
+    for (t = 0; t < 64; t++) {
+      if (t > 15) { var p = x[t - 15], q = x[t - 2]; x[t] = x[t - 16] + ((p >>> 7 | p << 25) ^ (p >>> 18 | p << 14) ^ p >>> 3) + x[t - 7] + ((q >>> 17 | q << 15) ^ (q >>> 19 | q << 13) ^ q >>> 10) | 0; }
+      var e = h[4], a = h[0], t1 = h[7] + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & h[5] ^ ~e & h[6]) + K256_[t] + x[t] | 0,
+        t2 = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & h[1] ^ a & h[2] ^ h[1] & h[2]) | 0;
+      h = [t1 + t2 | 0, a, h[1], h[2], h[3] + t1 | 0, e, h[5], h[6]];
+    }
+    for (t = 0; t < 8; t++) H[t] = H[t] + h[t] | 0;
+  }
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', by = [], o = '';
+  H.forEach(function (v) { by.push(v >>> 24, v >>> 16 & 255, v >>> 8 & 255, v & 255); });
+  for (i = 0; i < 32; i += 3) { var c = by[i] << 16 | (by[i + 1] || 0) << 8 | (by[i + 2] || 0); o += A[c >> 18] + A[c >> 12 & 63] + A[c >> 6 & 63] + (i + 2 < 32 ? A[c & 63] : '='); }
+  return o;
+}
 function hash_(salt, pw) {
   var v = salt + '|' + pw;
   for (var i = 0; i < 300; i++) {
-    v = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v, Utilities.Charset.UTF_8));
+    v = sha64_(v);
   }
   return v;
 }
@@ -319,16 +358,22 @@ function login_(req) {
     if (!isHashed_(a.hash)) setPw_(a.row, pw);
   }
   cache.remove(fk);
-  var lc = accessCols_().last;
-  if (lc) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
+  var lc = accessCols_().last, out = { ok: true, name: a.name, access: a.access, tabs: a.tabs };
+  MEMO_.grid = null;
+  // The app asks for its data in the same go, so there is one trip instead of two; it reports the log-in time ('seen') after that.
+  if (req.load) try {
+    linkDue_(true); annTick_();
+    out.data = loadAll_({ user: a.user, name: a.name, access: a.access, row: a.row, tabs: a.tabs, by: '', ro: false });
+  } catch (e) { console.error('login data: ' + e); } // then the app asks for it by itself
+  if (lc && !out.data) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 }));
-  return { ok: true, token: token, name: a.name, access: a.access, tabs: a.tabs };
+  props_().setProperty('s_' + token, JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  out.token = token; return out;
 }
 
 function session_(token) {
   if (!token) return null;
-  var props = PropertiesService.getScriptProperties(), raw = props.getProperty('s_' + token);
+  var props = props_(), raw = props.getProperty('s_' + token);
   if (!raw) return null;
   var s = JSON.parse(raw);
   if (s.exp < Date.now()) { props.deleteProperty('s_' + token); return null; }
@@ -341,7 +386,7 @@ function session_(token) {
 }
 
 function endSession_(token) {
-  if (token) PropertiesService.getScriptProperties().deleteProperty('s_' + token);
+  if (token) props_().deleteProperty('s_' + token);
 }
 
 function changePassword_(me, req) {
@@ -359,8 +404,8 @@ function changePassword_(me, req) {
 function tz_() { return MEMO_.tz || (MEMO_.tz = ss_().getSpreadsheetTimeZone()); }
 function key_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-M-d'); }
 function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-function ver_() { return MEMO_.ver || (MEMO_.ver = +(PropertiesService.getScriptProperties().getProperty('ver') || 1)); }
-function bump_() { delete MEMO_.ver; var v = ver_() + 1; PropertiesService.getScriptProperties().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
+function ver_() { return MEMO_.ver || (MEMO_.ver = +(props_().getProperty('ver') || 1)); }
+function bump_() { delete MEMO_.ver; MEMO_.quick = null; var v = ver_() + 1; props_().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
 
 // Singers: three places a Sunday, up to six. Places 4 to 6 live in three columns at the far right of the Schedule tab
 // (after "Set by hand"), so sheets set up before this keep their layout.
@@ -441,11 +486,15 @@ function readAll_() {
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
 var STAMP_V = 's11'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+function loadAll_(me, st) {
+  st = st || stamp_(me);
+  var d = loadFor_(me); d.stamp = st; d.cm = cmVer_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
+}
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
-  var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
-  var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
-  seen += PropertiesService.getScriptProperties().getProperty('as_' + me.user) || '';
+  var fv = props_().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
+  var seen = props_().getProperty('ms_' + me.user) || '';
+  seen += props_().getProperty('as_' + me.user) || '';
   fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
@@ -488,7 +537,7 @@ function loadFor_(me) {
 /* ===================== saving ===================== */
 
 function save_(me, ops) {
-  var lock = LockService.getScriptLock(), res, pushAll = false, pushMine = false;
+  var lock = lock_(), res, pushAll = false, pushMine = false;
   lock.waitLock(25000);
   try {
     var log = [], soft = [], rejected = 0, cells = [], outOps = [], info = {};
@@ -536,7 +585,7 @@ function save_(me, ops) {
         if (op.t === 'church') { if (op.pm && !/^https:\/\/\S+$/i.test(String(op.pm).trim())) { rejected++; return; }
           writeChurch_(op); log.push('Church name / service time: ' + (op.name || 'BHBCapp') + ' · ' + (op.time || '9:00 AM') + (op.pm === undefined ? '' : op.pm ? ' · prayer meeting link set' : ' · no prayer meeting link')); }
         else {
-          var pr = PropertiesService.getScriptProperties(), kv = String(op.key || '').trim();
+          var pr = props_(), kv = String(op.key || '').trim();
           if (kv) pr.setProperty('claudeKey', kv); else pr.deleteProperty('claudeKey');
           log.push(kv ? 'Set the Claude key for meeting summaries' : 'Removed the Claude key');
         }
@@ -622,11 +671,11 @@ function colL_(n) { var s = ''; while (n) { var m = (n - 1) % 26; s = String.fro
 var SPEAKERS = ['Ivan', 'Jeff', 'Mark Dexter', 'Jel', 'DJ'];
 function speakerSetup_() {
   if (MEMO_.spk) return; MEMO_.spk = 1;
-  var pr = PropertiesService.getScriptProperties();
+  var pr = props_();
   if (pr.getProperty('spk') === '1') return;
   var ss = ss_(), sc = ss.getSheetByName(T_SCHED), tm = ss.getSheetByName(T_TEAM);
   if (!sc || !tm) return; // not set up yet: setting up makes these columns
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     if (pr.getProperty('spk') === '1') return;
     var at = slotIds_().length + 1; // the Speaker column of the Schedule tab
@@ -990,7 +1039,7 @@ var PM_SEED = [
   ['2027-3-31', '', 'Gonzaga Family', 'Melcris', ['Ems', 'Yvonne', 'Erica']]
 ];
 function pmSeed_() {
-  var pr = PropertiesService.getScriptProperties();
+  var pr = props_();
   if (pr.getProperty('pmSeeded')) return;
   var sh = pmSheet_();
   if (sh.getLastRow() < 2) writePM_({ days: PM_SEED.map(function (r) { return { k: r[0], note: r[1], focus: r[2], song: r[3], speaker: '', leaders: r[4] }; }) });
@@ -1001,9 +1050,9 @@ function pmSeed_() {
 // A PM speaker already set for that week stays.
 function pmImport27_() {
   if (MEMO_.pm27) return; MEMO_.pm27 = 1;
-  var pr = PropertiesService.getScriptProperties();
+  var pr = props_();
   if (pr.getProperty('pm27') === '1' || !ss_().getSheetByName(T_SCHED)) return;
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     if (pr.getProperty('pm27') === '1') return;
     var pm = pmRead_(), from = dateOf_('2027-1-1'), to = dateOf_('2027-3-31'), week = function (k) { return Math.floor((dateOf_(k) - dateOf_('2026-12-27')) / 6048e5 + 0.01); }; // weeks from Sunday
@@ -1209,7 +1258,7 @@ var ansSheet_ = function () { var sh = survSheet_(T_SURV, SURV_HEAD, [6, 7, 8]);
 function survKey_(id, user) {
   var salt = MEMO_.salt;
   if (!salt) {
-    var pr = PropertiesService.getScriptProperties(); salt = pr.getProperty('surveySalt');
+    var pr = props_(); salt = pr.getProperty('surveySalt');
     if (!salt) { salt = Utilities.getUuid(); pr.setProperty('surveySalt', salt); }
     MEMO_.salt = salt;
   }
@@ -1618,13 +1667,13 @@ function annFor_(me, b) {
 }
 
 // announcements a person has opened: script property as_<user> = [id, ...]
-function annSeen_(user) { return json_(PropertiesService.getScriptProperties().getProperty('as_' + user), []); }
+function annSeen_(user) { return json_(props_().getProperty('as_' + user), []); }
 function annRecent_(a) { return annLive_(a) && a.at > Date.now() - MIN_NEW_DAYS * 864e5; }
 function markAnnSeen_(me, ids, b) {
   var have = {}; (b.ann || []).forEach(function (a) { if (annRecent_(a)) have[a.id] = 1; });
   (b.pc || []).forEach(function (p) { if (pcRecent_(p)) have[p.id] = 1; });
   var seen = annSeen_(me.user).concat((ids || []).map(String)).filter(function (id, i, l) { return have[id] && l.indexOf(id) === i; });
-  PropertiesService.getScriptProperties().setProperty('as_' + me.user, JSON.stringify(seen));
+  props_().setProperty('as_' + me.user, JSON.stringify(seen));
 }
 function annNew_(u, b) {
   var mine = null, seen = null;
@@ -1638,12 +1687,12 @@ function annNew_(u, b) {
 // Scheduled announcements. annNext = when the next one goes out. The first request after that raises the version,
 // so every phone loads it; the 30-minute timer then sends the phone notices.
 function annNext_(list) {
-  var pr = PropertiesService.getScriptProperties(), now = Date.now(), next = 0;
+  var pr = props_(), now = Date.now(), next = 0;
   (list || []).forEach(function (a) { if (!a.draft && a.at > now && (!next || a.at < next)) next = a.at; });
   if (String(next || '') !== (pr.getProperty('annNext') || '')) { if (next) pr.setProperty('annNext', String(next)); else pr.deleteProperty('annNext'); }
 }
 function annTick_(push) {
-  var pr = PropertiesService.getScriptProperties(), next = +(pr.getProperty('annNext') || 0);
+  var pr = props_(), next = +(pr.getProperty('annNext') || 0);
   if (next && Date.now() >= next) { pr.deleteProperty('annNext'); pr.setProperty('annPush', '1'); bump_(); } // the new copy of the data finds the next one
   if (push && pr.getProperty('annPush')) { pr.deleteProperty('annPush'); pushNew_({ user: '' }); }
 }
@@ -1704,7 +1753,7 @@ function pccList_(rows) {
 // All comments, { post id: [oldest first] }, kept in the script cache like the likes. A comment does not raise the data version (that
 // makes the script read the whole spreadsheet again, 4 to 5 seconds); 'cmVer' is part of the stamp instead. An edit in the sheet raises
 // the version, and with it the comments are read again.
-function cmVer_() { return MEMO_.cmv || (MEMO_.cmv = PropertiesService.getScriptProperties().getProperty('cmVer') || '0'); }
+function cmVer_() { return MEMO_.cmv || (MEMO_.cmv = props_().getProperty('cmVer') || '0'); }
 function pccKey_() { return 'cms_' + ver_() + '_' + cmVer_(); }
 function pccMap_(rows) {
   var m = {}; rows.forEach(function (c) { (m[c.post] = m[c.post] || []).push(c); });
@@ -1719,7 +1768,7 @@ function pccAll_() {
 // after a comment was added or deleted (inside the lock): the sheet first, then the ready copy, then the number that points to it
 function pccNew_(m) {
   SpreadsheetApp.flush(); MEMO_.cms = m; MEMO_.cmv = Utilities.getUuid().slice(0, 8);
-  cachePut_(pccKey_(), m, 21600); PropertiesService.getScriptProperties().setProperty('cmVer', MEMO_.cmv);
+  cachePut_(pccKey_(), m, 21600); props_().setProperty('cmVer', MEMO_.cmv);
 }
 // the number, and the newest comments so the app shows them without asking first
 var CM_LOAD = 20;
@@ -1827,8 +1876,8 @@ function writePCC_(me, op) {
 // 'likeVer' is part of the stamp instead, so the next load brings the new numbers.
 var LIKE_HEAD = ['Post', 'Likes', 'ID', 'For the app'];
 var likeSheet_ = function () { return survSheet_(T_LIKE, LIKE_HEAD, [3, 4]); };
-function likeVer_() { return PropertiesService.getScriptProperties().getProperty('likeVer') || ''; }
-function likeNew_() { MEMO_.likes = null; PropertiesService.getScriptProperties().setProperty('likeVer', Utilities.getUuid().slice(0, 8)); }
+function likeVer_() { return props_().getProperty('likeVer') || ''; }
+function likeNew_() { MEMO_.likes = null; props_().setProperty('likeVer', Utilities.getUuid().slice(0, 8)); }
 // { post id: [user names] }
 function likes_() {
   if (MEMO_.likes) return MEMO_.likes;
@@ -1867,8 +1916,8 @@ function likeDrop_(id) {
 // their photo at once. Like the likes, a new photo changes 'picVer' and not the data version.
 var PIC_HEAD = ['Name', 'Changed on', 'User name', 'Photo (for the app)', 'Small photo (for the app)'], PIC_MAX = 1024 * 1024, PIC_SMALL = 45000;
 var picJpg_ = function (s, max) { return typeof s === 'string' && s.indexOf('/9j/') === 0 && s.length <= max && /^[A-Za-z0-9+\/]+={0,2}$/.test(s); };
-function picVer_() { return PropertiesService.getScriptProperties().getProperty('picVer') || ''; }
-function picNew_() { MEMO_.pics = null; PropertiesService.getScriptProperties().setProperty('picVer', Utilities.getUuid().slice(0, 8)); }
+function picVer_() { return props_().getProperty('picVer') || ''; }
+function picNew_() { MEMO_.pics = null; props_().setProperty('picVer', Utilities.getUuid().slice(0, 8)); }
 // { user name: file id }
 function pics_() {
   if (MEMO_.pics) return MEMO_.pics;
@@ -1895,7 +1944,7 @@ function mePic_(me, req) {
     if (!picJpg_(req.data, PIC_MAX) || !picJpg_(req.small, PIC_SMALL)) return { ok: false, error: 'That photo can’t be used. Choose another one.' };
     fid = DriveApp.getFolderById(PIC_FOLDER_ID).createFile(Utilities.newBlob(Utilities.base64Decode(req.data), 'image/jpeg', me.name.replace(/[\\/:*?"<>|]+/g, '-') + '.jpg')).getId();
   }
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try { picSet_(me.user, me.name, fid, req.small); } finally { lock.releaseLock(); }
   return { ok: true, fid: fid };
 }
@@ -1987,7 +2036,7 @@ function songFiles_(me, req) {
 function songSave_(me, req) {
   if (!canSong_(me)) return songNo_();
   var type = songType_(req), key = type === 'l' ? '' : str_(req.key, 4); if (key && !SONG_KEY.test(key)) return { ok: false, error: 'Choose a key.' };
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     var list = songs_(type), s;
     if (req.id) {
@@ -2086,7 +2135,7 @@ function annUser_(from, to) {
     });
     likeNew_();
   }
-  var pr = PropertiesService.getScriptProperties(), seen = pr.getProperty('as_' + from);
+  var pr = props_(), seen = pr.getProperty('as_' + from);
   if (seen) { if (to) pr.setProperty('as_' + to, seen); pr.deleteProperty('as_' + from); }
 }
 
@@ -2146,7 +2195,7 @@ function sha_(s) { return bytesOf_(Utilities.computeDigest(Utilities.DigestAlgor
 // the church's push key: made once
 function vapid_() {
   if (MEMO_.vapid) return MEMO_.vapid;
-  var pr = PropertiesService.getScriptProperties(), d = pr.getProperty('vapidD'), pub = pr.getProperty('vapidPub');
+  var pr = props_(), d = pr.getProperty('vapidD'), pub = pr.getProperty('vapidPub');
   if (!d || !pub) {
     var seed = sha_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now());
     var dn = EC_.mod(big_(seed), EC_.N - BigInt(1)) + BigInt(1), Q = EC_.mul(dn, EC_.G);
@@ -2183,25 +2232,25 @@ function vapidJwt_(aud) {
 
 // where each person's phones receive pushes: script property p_<user> = [endpoint, ...]
 var PUSH_HOST = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|mozilla\.com|mozaws\.net|notify\.windows\.com)\//i;
-function subsOf_(user) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('p_' + user) || '[]'); } catch (e) { return []; } }
-function setSubs_(user, list) { var pr = PropertiesService.getScriptProperties(); if (list.length) pr.setProperty('p_' + user, JSON.stringify(list.slice(-5))); else pr.deleteProperty('p_' + user); }
+function subsOf_(user) { try { return JSON.parse(props_().getProperty('p_' + user) || '[]'); } catch (e) { return []; } }
+function setSubs_(user, list) { var pr = props_(); if (list.length) pr.setProperty('p_' + user, JSON.stringify(list.slice(-5))); else pr.deleteProperty('p_' + user); }
 function pushSub_(me, req) {
   var ep = String(req.endpoint || '');
   if (!PUSH_HOST.test(ep) || ep.length > 1000) return { ok: false, error: 'This browser’s notice service isn’t supported.' };
   // one phone belongs to one person: take it off anyone else who used it before
   accessRows_().forEach(function (a) { if (a.user !== me.user) { var l = subsOf_(a.user); if (l.indexOf(ep) >= 0) setSubs_(a.user, l.filter(function (x) { return x !== ep; })); } });
   var mine = subsOf_(me.user).filter(function (x) { return x !== ep; }); mine.push(ep); setSubs_(me.user, mine);
-  PropertiesService.getScriptProperties().setProperty('pn_' + me.user, String(notes_(me).n));
+  props_().setProperty('pn_' + me.user, String(notes_(me).n));
   return { ok: true };
 }
 function pushUnsub_(me, req) { setSubs_(me.user, subsOf_(me.user).filter(function (x) { return x !== req.endpoint; })); return { ok: true }; }
 
 // minutes a person has seen: script property ms_<user> = [id, ...]
-function minSeen_(user) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ms_' + user) || '[]'); } catch (e) { return []; } }
+function minSeen_(user) { try { return JSON.parse(props_().getProperty('ms_' + user) || '[]'); } catch (e) { return []; } }
 function markMinSeen_(me, ids, b) {
   var have = {}; (b.mins || []).forEach(function (m) { have[m.id] = 1; });
   var seen = minSeen_(me.user).concat((ids || []).map(String)).filter(function (id, i, a) { return have[id] && a.indexOf(id) === i; });
-  PropertiesService.getScriptProperties().setProperty('ms_' + me.user, JSON.stringify(seen));
+  props_().setProperty('ms_' + me.user, JSON.stringify(seen));
 }
 function minNew_(u, b, seen) {
   if (!canMinView_(u)) return [];
@@ -2220,7 +2269,7 @@ function notes_(u, b) {
 }
 // after a change: anyone whose count went up gets a push. The person who made the change only has their count noted.
 function pushNew_(me) {
-  var pr = PropertiesService.getScriptProperties(), b = base_(), reqs = [], who = [];
+  var pr = props_(), b = base_(), reqs = [], who = [];
   accessRows_().forEach(function (u) {
     var subs = subsOf_(u.user); if (!subs.length) return;
     var n = notes_(u, b).n, was = +(pr.getProperty('pn_' + u.user) || 0);
@@ -2241,7 +2290,7 @@ function pushNew_(me) {
 // only the acting person's count, after they answer a survey or see minutes (so a later new thing pushes again)
 function noteMine_(me) {
   if (!subsOf_(me.user).length) return;
-  PropertiesService.getScriptProperties().setProperty('pn_' + me.user, String(notes_(me).n));
+  props_().setProperty('pn_' + me.user, String(notes_(me).n));
 }
 
 /* ===================== calendar ===================== */
@@ -2331,7 +2380,7 @@ function refreshFeeds() {
   var all = linksRead_().map(function (L) { var f = feed_(L, true); return [L.url, f.ev, f.err || '']; });
   // when a linked calendar has changed, phones load again instead of keeping their copy
   var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(all), Utilities.Charset.UTF_8));
-  var pr = PropertiesService.getScriptProperties();
+  var pr = props_();
   if (pr.getProperty('feedHash') !== h) { pr.setProperty('feedHash', h); pr.setProperty('feedVer', String(Date.now())); }
   MEMO_ = {};
   try { annTick_(true); } catch (e) { console.error('announcements: ' + e); }
@@ -2641,7 +2690,7 @@ function setupSheet() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ensureTriggers_();
   subfolder_('meetings'); subfolder_('lineups'); subfolder_('backups');
-  PropertiesService.getScriptProperties().setProperty('ver', '1');
+  props_().setProperty('ver', '1');
   ss.setActiveSheet(st);
   say_('Done. The new tabs are ready, and your old tabs are kept as "Old Team" and "Old Data".\n\nNext: Deploy > New deployment > Web app.');
 }
@@ -2711,7 +2760,7 @@ function adminLog_(me, lines) {
 }
 // end every session of one person (all their phones)
 function endUserSessions_(user) {
-  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), n = 0;
+  var props = props_(), all = props.getProperties(), n = 0;
   Object.keys(all).forEach(function (k) {
     if (k.indexOf('s_') !== 0) return;
     try { if (JSON.parse(all[k]).user === user) { props.deleteProperty(k); n++; } } catch (e) { /* not a session */ }
@@ -2724,7 +2773,7 @@ function viewAs_(me, req) {
   if (!t) return { ok: false, error: 'That person is no longer on the Access tab.' };
   if (t.user === me.user) return { ok: false, error: 'This is you.' };
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ user: t.user, by: me.user, exp: Date.now() + 2 * 36e5 }));
+  props_().setProperty('s_' + token, JSON.stringify({ user: t.user, by: me.user, exp: Date.now() + 2 * 36e5 }));
   adminLog_(me, ['Admin: viewed the app as ' + t.name]);
   return { ok: true, token: token, name: t.name, access: t.access, tabs: t.tabs };
 }
@@ -2786,15 +2835,15 @@ function linkMap_(rows, team) {
 function relink_() { return renameAll_(linkMap_(accessRead_(), teamNames_())); }
 // Name changes that still have to go to the schedules and lists: kept in 'linkDue' until linkDue_ has done them
 function linkLater_(map) {
-  var pr = PropertiesService.getScriptProperties(), due = json_(pr.getProperty('linkDue'), {}), out = {};
+  var pr = props_(), due = json_(pr.getProperty('linkDue'), {}), out = {};
   // Ivan to Bro. Ivan to Ptr. Ivan, before the first one was done: Ivan becomes Ptr. Ivan
   Object.keys(due).forEach(function (k) { var v = due[k]; out[k] = map[v.toLowerCase()] || v; });
   Object.keys(map).forEach(function (k) { out[k] = map[k]; });
   pr.setProperty('linkDue', JSON.stringify(out));
 }
 function linkDue_(quick) { // quick: someone else is at it, so don't wait for them
-  var pr = PropertiesService.getScriptProperties(); if (!pr.getProperty('linkDue')) return;
-  var lock = LockService.getScriptLock(); if (quick) { if (!lock.tryLock(500)) return; } else lock.waitLock(25000);
+  var pr = props_(); if (!pr.getProperty('linkDue')) return;
+  var lock = lock_(); if (quick) { if (!lock.tryLock(500)) return; } else lock.waitLock(25000);
   try {
     var due = json_(pr.getProperty('linkDue'), null); if (!due) return;
     var n = renameAll_(due) + relink_(); pr.deleteProperty('linkDue');
@@ -2803,9 +2852,9 @@ function linkDue_(quick) { // quick: someone else is at it, so don't wait for th
 }
 // once: the Display Names got their titles (Bro., Sis.) before the script could change the schedules with them
 function linkOnce_() {
-  var pr = PropertiesService.getScriptProperties();
+  var pr = props_();
   if (pr.getProperty('link1') === '1' || !ss_().getSheetByName(T_ACCESS) || !ss_().getSheetByName(T_TEAM)) return;
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     if (pr.getProperty('link1') === '1') return;
     var n = relink_(); pr.setProperty('link1', '1');
@@ -2845,7 +2894,7 @@ function renameAll_(map) {
 // Display Names changed on the Access tab itself, one or many at a time
 function accessNames_(e) {
   var c = accessCols_(), rg = e.range; if (!c.name || rg.getColumn() > c.name || rg.getLastColumn() < c.name || rg.getLastRow() < 2) return;
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     var rows = accessRead_(), team = teamNames_(), map = {}, log = [], one = rg.getRow() === rg.getLastRow() && rg.getColumn() === rg.getLastColumn();
     rows.forEach(function (x) {
@@ -2865,7 +2914,7 @@ function admin_(me, req) {
   if (req.op === 'list') return adminList_();
   if (req.op === 'viewas') return viewAs_(me, req);
   if (req.op === 'link') { linkDue_(); try { base_(); } catch (e) { console.error('warm: ' + e); } return adminList_(); } // the app asks for this in the background, right after a save
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var lock = lock_(); lock.waitLock(25000);
   try {
     MEMO_.grid = []; // the Access tab is read once, whole
     var rows = accessRows_(true), c = accessCols_(), sh = sheet_(T_ACCESS);

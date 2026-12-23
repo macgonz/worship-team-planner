@@ -6,9 +6,11 @@
   const apiUrl = () => (settings.api || window.BHBC_API || '').trim();
   let session = load(SKEY);
 
+  let early = null; // the data that came with the log-in: the first loading uses it instead of asking again
   async function call(action, data) {
     const url = apiUrl();
     if (!url) throw new Error('No data source set.');
+    if (action === 'load' && early) { const d = early; early = null; return d; }
     const r = await fetch(url, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: session && session.token }, data || {})) });
     if (!r.ok) throw new Error('The spreadsheet did not answer (' + r.status + ').');
     const j = await r.json();
@@ -34,6 +36,7 @@
     L('login').hidden = false; L('lgNew').hidden = true; resetCode = ''; L('lgPw').value = ''; L('lgPw2').value = '';
     L('lgGo').textContent = 'Log in'; L('lgMsg').textContent = msg || ''; L('lgRetry').hidden = true;
     if (!L('lgName').value) L('lgName').value = localStorage.getItem(LASTUSER) || '';
+    call('ver', { warm: 1 }).catch(() => {}); // wakes the spreadsheet while the person types
     setTimeout(() => (L('lgName').value ? L('lgPw') : L('lgName')).focus(), 50);
   }
   function hideLogin() { L('login').hidden = true; document.body.classList.remove('locked'); }
@@ -45,9 +48,9 @@
     if (!pw) { L('lgMsg').textContent = creating ? 'Make a password.' : 'Type your password.'; L('lgPw').focus(); return; }
     if (creating && pw !== L('lgPw2').value) { L('lgMsg').textContent = 'The two passwords don’t match.'; L('lgPw2').focus(); return; }
     if (creating && pw.length < 4) { L('lgMsg').textContent = 'Use at least 4 characters.'; L('lgPw').focus(); return; }
-    L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Checking…';
+    L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Logging in…';
     try {
-      const j = await call('login', Object.assign({ user, password: pw, create: creating }, creating && resetCode ? { code: resetCode } : {}));
+      const j = await call('login', Object.assign({ user, password: pw, create: creating, load: 1 }, creating && resetCode ? { code: resetCode } : {}));
       if (j.needNew) {
         if (j.code && !creating) resetCode = pw;
         L('lgNew').hidden = false; L('lgGo').textContent = 'Save password and log in';
@@ -58,6 +61,7 @@
       session = { token: j.token, name: j.name, access: j.access, tabs: j.tabs || [] };
       store(SKEY, session); try { localStorage.setItem(LASTUSER, user); } catch (e2) { /* storage off */ }
       hideLogin();
+      if (j.data) { early = waiters.length ? j.data : null; setTimeout(() => { if (session && session.token === j.token) call('seen').catch(() => {}); }, 1500); }
       // every log-in starts on the Me tab
       if (location.hash !== '#me') history.replaceState(null, '', location.pathname + location.search + '#me');
       const w = waiters; waiters = [];
