@@ -194,7 +194,7 @@ input[type=search],#adSearch{border-radius:999px}
 .herox h3{color:var(--ink)}.herox p{font-size:15px;margin-top:3px;color:var(--mute)}
 .heroteam{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin:16px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none!important;box-shadow:none;color:var(--ink);font-size:15px;font-weight:400;line-height:1.35;text-align:left}
 .heroteam .htx{flex:1;min-width:0;overflow-wrap:anywhere}.heroteam small{display:block;font-size:13.5px;color:var(--mute)}
-.hav{display:flex;flex:none}.hav .av{box-shadow:0 0 0 2px var(--card)}.hav .av+.av{margin-left:-6px}
+.hav{display:flex;flex:none}.hav .av+.av{margin-left:-6px}
 .herolist{margin:8px 0 0;font-size:15px}.herolist div{display:flex;justify-content:space-between;gap:14px;padding:7px 0}
 .herolist dt{color:var(--mute);flex:none}.herolist dd{margin:0;text-align:right;font-weight:500;overflow-wrap:anywhere}
 .herobt{display:flex;gap:10px;margin-top:16px}
