@@ -324,3 +324,23 @@ header.app .gear[hidden]{display:none}
 .prb{display:flex;flex-wrap:wrap;gap:0 18px}.prb:empty{display:none}:root:root body #prBody .linkb{min-height:44px;padding:0;font-size:15px;font-weight:600;text-align:left;color:var(--peachink)}:root:root body #prBody .linkb.prq{color:var(--mute)!important}
 .prf{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.prf .linkb{min-height:44px;padding:0;font-weight:600}
 #prModal .mnup{position:relative}#prModal .vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;clip:auto;cursor:pointer}
+
+/* Me: orange waves at the top, the photo in the middle over their edge, then the name, roles and life verse */
+.mecover{display:none}
+@media screen{body[data-view=me] .mecover{display:block;position:absolute;left:0;right:0;top:0;z-index:-1;height:calc(206px + env(safe-area-inset-top));background:linear-gradient(light-dark(#ffffff00,#2b1000a6),light-dark(#ffffff00,#1a0c0880)),url(../img/wave-top.svg) 0 0/100% 100%;pointer-events:none}}
+:root:root #p-me .mewho{flex-direction:column;gap:0;margin:0 0 6px;padding-top:90px;text-align:center}
+:root:root #p-me .ppic{width:118px;height:118px;box-shadow:0 0 0 6px light-dark(#fff,#132038),0 8px 22px rgba(80,40,10,.22)}
+#p-me .ppin .av{font-size:36px}#p-me .ppcam{right:1px;bottom:3px}
+#p-me .mewb{flex:none;width:100%}#p-me #meGr,#p-me #mePicAdd{display:none!important}
+:root:root #p-me h2#meHi{margin:16px 0 0;font-size:25px}
+#p-me #meRoles{margin:3px auto 0;max-width:460px;color:var(--mute);font-size:15px}
+#p-me .verse{max-width:420px;margin:8px auto 14px;padding:0 6px;text-align:center}
+#p-me .vft{gap:2px;min-height:44px;margin-right:-10px}
+.lvpen{flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink)}
+/* white circles of 38px; the part one can tap stays 44px */
+@media(max-width:760px){body[data-view=me] header.app .hbtns{margin-right:-7px}
+ :root:root body[data-view=me] header.app .hbtns .gear{background:radial-gradient(circle,light-dark(#fff,#132038) 18.5px,#0000 19px)!important}}
+/* View as: its bar comes first, the waves start under it */
+body.viewas .mecover{top:auto!important;height:206px!important}
+@media(min-width:761px) and (max-width:999px){body[data-view=me] .mecover{height:286px}:root:root body[data-view=me] nav.tabs a{color:var(--ink)!important}}
+@media(min-width:1000px){body[data-view=me] .mecover{left:240px}:root:root #p-me .mewho{padding-top:104px}}

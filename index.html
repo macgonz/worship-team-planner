@@ -30,6 +30,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div class="mecover" aria-hidden="true"></div>
 <div class="login" id="login" hidden>
   <form class="lgbox" id="lgForm" autocomplete="on">
     <img src="img/logo-mark.png" alt="" width="84" height="84">

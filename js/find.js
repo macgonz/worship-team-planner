@@ -12,10 +12,11 @@
   /* ---------- life verse ---------- */
   const FONTS = [['classic', 'Classic'], ['simple', 'Simple'], ['elegant', 'Elegant'], ['hand', 'Handwriting'], ['script', 'Script']];
   const fontOf = f => FONTS.some(x => x[0] === f) ? f : 'classic';
-  const verse = (v, foot) => `<p class="vtx vf-${fontOf(v.f)}">“${esc(v.x)}”</p>${v.r || foot ? `<div class="vft">${foot || ''}<span>${esc(v.r)}</span></div>` : ''}`;
+  const verse = (v, foot) => `<p class="vtx vf-${fontOf(v.f)}">“${esc(v.x)}”</p>${v.r || foot ? `<div class="vft"><span>${esc(v.r)}</span>${foot || ''}</div>` : ''}`;
+  const PEN = '<button type="button" class="lvpen" data-lv aria-label="Change your life verse" title="Change your life verse"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>';
   function drawMine() {
     const b = $('meVerse'), can = on && !BHBC.me.viewAs; b.hidden = !on || (!mine && !can); if (b.hidden) return;
-    b.innerHTML = mine ? verse(mine, can ? '<button type="button" class="linkb" data-lv>Change</button>' : '') : '<button type="button" class="linkb" data-lv>Add your life verse</button>';
+    b.innerHTML = mine ? verse(mine, can ? PEN : '') : '<button type="button" class="linkb" data-lv>Add your life verse</button>';
   }
   let font = 'classic';
   const drawFonts = () => { const x = $('lvText').value.trim().replace(/^["“”]+/, '').replace(/\s+/g, ' ') || 'The LORD is my shepherd', cut = x.length > 34 ? x.slice(0, 34).replace(/\s+\S*$/, '') + '…' : x;
