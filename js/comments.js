@@ -33,7 +33,7 @@
     C = { id: p.id, find, keep, n: 0, list: p.nc ? (p.cms ? p.cms.slice() : null) : [] }; $('cmOn').textContent = p.title; $('cmText').value = ''; $('cmErr').textContent = '';
     draw(); openModal('cmModal', 'cmClose'); size(); if (C.list) end(); get();
   }
-  const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); };
+  const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); if (j.later) BHBC.call('ssnotify').catch(() => {}); };
   $('cmText').oninput = () => { $('cmErr').textContent = ''; size(); };
   $('cmClose').onclick = () => closeModal('cmModal');
   // it shows at once; when it can't be sent, the words go back in the box
@@ -55,5 +55,5 @@
   };
   // box: the list; find: post by id; keep: remember the list on this phone
   function wire(box, find, keep) { box.addEventListener('click', e => { const b = e.target.closest('[data-cm]'), p = b && find(b.dataset.cm); if (p) open(p, find, keep); }); }
-  window.COMMENTS = { btn, paint, rows, wire };
+  window.COMMENTS = { open, btn, paint, rows, wire };
 })();

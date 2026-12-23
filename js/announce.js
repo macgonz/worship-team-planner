@@ -28,25 +28,25 @@
     d.list = d.list.filter(a => !gone.has(a.id)); d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
   });
 
-  /* ---------- Me tab ---------- */
+  /* ---------- Notifications ---------- */
   const fresh = () => { const cut = Date.now() - NEW_DAYS * 864e5; return d.list.filter(a => a.st === 'live' && a.forMe && !a.own && a.at > cut && !seen.has(a.id)); };
   function renderMe() {
-    const rows = me() ? fresh() : [];
-    BHBC_NOTE.set('ann', rows.length);
-    $('meAnn').innerHTML = rows.map(a => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New announcement</p><b>${esc(a.title)}</b><p class="sub">${esc(a.by)}, ${esc(low(when(a.at)))}</p></div>` +
-      `<div class="mnnb"><button class="pri" data-anopen="${esc(a.id)}">Open</button><button class="linkb" data-anx="${esc(a.id)}" aria-label="Dismiss ${esc(a.title)}">Dismiss</button></div></div>`).join('');
+    const cut = Date.now() - NEW_DAYS * 864e5;
+    BHBC_NOTE.set('ann', !me() ? [] : d.list.filter(a => a.st === 'live' && a.forMe && !a.own && a.at > cut).map(a => ({ id: a.id, at: a.at, fresh: !seen.has(a.id), t: 'New announcement', s: [a.title, when(a.at)], go: () => show(a.id) })), read);
   }
+  const read = ids => { ids.forEach(id => seen.add(id)); keep(); renderMe(); };
   function markSeen(ids) {
     ids = ids.filter(id => !seen.has(id)); if (!ids.length || !BHBC.online || !me()) return;
-    ids.forEach(id => seen.add(id)); keep(); renderMe();
+    read(ids);
     BHBC.call('save', { ops: [{ t: 'annseen', ids }] }).catch(() => {});
   }
-  $('meAnn').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.anx) { markSeen([b.dataset.anx]); return; }
-    fil = 'me'; open.add(b.dataset.anopen); location.hash = '#announce';
-    setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(b.dataset.anopen)}"]`); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
-  });
+  // from the Notifications page: this announcement, open; cm: with its comments
+  function show(id, cm) {
+    const a = d.list.find(x => x.id === id); if (!a) { toast('This announcement is no longer here.'); return; }
+    fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; open.add(id); location.hash = '#announce'; render();
+    setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (c) c.scrollIntoView({ block: 'center' }); if (cm) COMMENTS.open(a, x => d.list.find(y => y.id === x), keep); }, 80);
+  }
+  window.BHBC_ANN = { show };
   // opening the page counts as reading what is new there; the dots stay until you leave
   const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
   function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }

@@ -33,32 +33,24 @@
     list = d.minutes; (d.minSeen || []).forEach(id => seen.add(id)); keep(); render();
   });
 
-  /* ---------- Me tab: minutes uploaded in the last 30 days that I haven't opened (same rule as the script) ---------- */
+  /* ---------- Notifications: minutes uploaded in the last 30 days that I haven't opened (same rule as the script) ---------- */
   const NEW_DAYS = 30;
-  function fresh() {
+  function recent() {
     const cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - NEW_DAYS);
-    return list.filter(m => m.on && dOf(m.on) >= cut && m.by !== me() && !seen.has(m.id)).sort((a, b) => dOf(b.on) - dOf(a.on));
+    return list.filter(m => m.on && dOf(m.on) >= cut && m.by !== me()).sort((a, b) => dOf(b.on) - dOf(a.on));
   }
+  const fresh = () => recent().filter(m => !seen.has(m.id));
   function renderMe() {
-    const box = $('meMin'), rows = me() ? fresh() : [];
-    BHBC_NOTE.set('min', rows.length);
-    box.innerHTML = rows.map(m => {
-      const d = dOf(m.k), sub = [fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), m.note].filter(Boolean).join(' · ');
-      return `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New minutes</p><b>${esc(m.title)}</b><p class="sub">${esc(sub)}</p></div>` +
-        `<div class="mnnb"><button class="pri" data-mopen="${esc(m.id)}">Open</button><button class="linkb" data-mx="${esc(m.id)}" aria-label="Dismiss ${esc(m.title)}">Dismiss</button></div></div>`;
-    }).join('');
+    const now = new Set((me() ? fresh() : []).map(m => m.id));
+    BHBC_NOTE.set('min', !me() ? [] : recent().map(m => ({ id: m.id, op: 'minseen', at: dOf(m.on).getTime(), fresh: now.has(m.id), t: 'New minutes', s: [m.title, fmt(dOf(m.k), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })],
+      go: () => { if (m.files.length === 1) window.open(link(m.files[0]), '_blank', 'noopener'); else location.hash = '#meetings'; markSeen([m.id]); } })), read);
   }
+  const read = ids => { ids.forEach(id => seen.add(id)); keep(); renderMe(); };
   function markSeen(ids) {
     ids = ids.filter(id => !seen.has(id)); if (!ids.length || !BHBC.online || !me()) return;
-    ids.forEach(id => seen.add(id)); keep(); renderMe();
+    read(ids);
     BHBC.call('save', { ops: [{ t: 'minseen', ids }] }).catch(() => {});
   }
-  $('meMin').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const m = list.find(x => x.id === (b.dataset.mopen || b.dataset.mx)); if (!m) return;
-    if (b.dataset.mopen) { if (m.files.length === 1) window.open(link(m.files[0]), '_blank', 'noopener'); else location.hash = '#meetings'; }
-    markSeen([m.id]);
-  });
   // opening the Meetings page counts as seeing what's new there
   const seenOnPage = () => { if (location.hash === '#meetings' && document.body.dataset.view === 'meetings') markSeen(fresh().map(m => m.id)); };
   window.addEventListener('hashchange', () => setTimeout(seenOnPage, 300));

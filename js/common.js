@@ -308,7 +308,7 @@ function showSheetLink(el, url, lead) {
 /* ---------- tabs ---------- */
 // Schedules, Hopefuls (id: ministries) and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
 const TABS = [
-  ['me', [['', [['me', 'Me']]]]],
+  ['me', [['', [['me', 'Me']]], ['', [['notes', 'Notifications']]]]],
   ['schedules', [['Worship Speaker', [['smonth', 'Month'], ['steam', 'Team']]],
     ['Worship Team', [['sunday', 'Sunday'], ['month', 'Month'], ['team', 'Team']]],
     ['Teaching', [['tmonth', 'Month'], ['tyear', 'Year'], ['tteam', 'Team']]],
@@ -483,9 +483,9 @@ function route() {
   document.dispatchEvent(new CustomEvent('viewchange', { detail: h }));
 }
 addEventListener('hashchange', route);
-// launching the app starts on Me; a refresh stays on the page you were on (logging in goes to Me too, see sync.js)
+// launching the app starts on Me (from a phone notice, on Notifications); a refresh stays on the page you were on (logging in goes to Me too, see sync.js)
 const navType = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type;
-if (navType !== 'reload' && location.hash !== '#me') history.replaceState(null, '', location.pathname + location.search + '#me');
+if (navType !== 'reload' && location.hash !== '#me' && location.hash !== '#notes') history.replaceState(null, '', location.pathname + location.search + '#me');
 layoutTabs();
 
 /* ---------- modals ---------- */
@@ -498,7 +498,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.91';
+const APP_VERSION = '3.92';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
@@ -550,25 +550,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 }
-
-/* What is new on the Me tab (surveys to answer, new minutes): the red dot on Me, and the number on the
-   home-screen icon where the phone shows one (iPhone Home Screen app, installed app on a computer). */
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#meNote'); if (!b) return;
-  (document.querySelector('#meAnn .card, #mePc .card, #meSs .card, #meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
-window.BHBC_NOTE = (function () {
-  const n = {};
-  function update() {
-    const total = Object.keys(n).reduce((s, k) => s + n[k], 0), tab = document.getElementById('t-me');
-    const bn = document.getElementById('meNote'); const pm = document.getElementById('p-me'); if (pm) pm.classList.toggle('hasnote', total > 0);
-    if (bn) { bn.hidden = !total; document.getElementById('meNoteN').textContent = total > 1 ? total : ''; }
-    if (tab) { tab.classList.toggle('svdot', total > 0); tab.setAttribute('aria-label', total ? 'Me, ' + total + ' new' : 'Me'); }
-    try { if (total && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) { /* no badges here */ }
-    return total;
-  }
-  return { set(k, v) { n[k] = v || 0; return update(); }, get total() { return Object.keys(n).reduce((s, k) => s + n[k], 0); } };
-})();
 
 // shown by a page whose part of the spreadsheet's script is not running yet; Super Users get the steps
 window.oldScript = what => `<div class="card pad mnempty"><p>${what} not switched on yet.</p>` + (window.BHBC && BHBC.me && BHBC.me.access === 'super' ?

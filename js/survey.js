@@ -49,9 +49,10 @@
 
   let sv = { todo: [], done: [], edit: false, all: [] };
   const c0 = load(SKEY);
-  if (c0 && c0.me === me() && c0.sv) sv = Object.assign({ done: [] }, c0.sv);
+  let seen = new Set();
+  if (c0 && c0.me === me() && c0.sv) { sv = Object.assign({ done: [] }, c0.sv); seen = new Set(c0.seen || []); }
   let busyNow = 0; // ignore incoming data while one of our own saves is on the way
-  const keep = () => store(SKEY, { me: me(), sv });
+  const keep = () => store(SKEY, { me: me(), sv, seen: [...seen] });
 
   document.addEventListener('bhbcdata', e => {
     const d = e.detail || {};
@@ -61,33 +62,19 @@
   });
   const refresh = () => { if (typeof window.pull === 'function') window.pull(); };
 
-  /* ---------- Me tab: surveys to answer, and ones you answered ---------- */
+  /* ---------- Notifications: surveys to answer, and ones you answered ---------- */
   function renderMe() {
-    const box = $('meSurvey');
-    BHBC_NOTE.set('surv', me() ? sv.todo.length : 0);
-    if (!me()) { box.innerHTML = ''; return; }
-    box.innerHTML = sv.todo.map(s =>
-      `<div class="card svnote"><div class="svnb"><p class="eyebrow">New survey</p><b>${esc(s.title)}</b>` +
-      `<p class="sub">${esc([s.desc, closesTxt(s.closes)].filter(Boolean).join(' · '))}</p></div>` +
-      `<button class="pri" data-ans="${esc(s.id)}">Answer now</button></div>`).join('') +
-      (sv.done || []).map(s => {
-        const t = s.set || {};
-        return `<div class="card svnote svdone"><div class="svnb"><p class="eyebrow">You answered</p><b>${esc(s.title)}</b>` +
-          `<p class="sub">${esc(closesTxt(s.closes) || 'Open')}</p><div class="svbtns">` +
-          (t.edit ? `<button data-chg="${esc(s.id)}">Change answer</button>` : '') +
-          (t.summary ? `<button data-sum="${esc(s.id)}">See results</button>` : '') +
-          (t.multi ? `<button data-again="${esc(s.id)}">Answer again</button>` : '') + '</div></div></div>';
-      }).join('');
+    if (!me()) { BHBC_NOTE.set('surv', []); return; }
+    const end = Date.now(); // a survey has no date of its own: those to answer stand on top
+    BHBC_NOTE.set('surv', sv.todo.map((s, i) => ({ id: 's.' + s.id, at: end - i, fresh: !s.seen && !seen.has('s.' + s.id), act: 'Answer', t: 'New survey', s: [s.title, closesTxt(s.closes)], go: () => { markSeen('s.' + s.id); openAnswer(s); } }))
+      .concat((sv.done || []).map((s, i) => { const t = s.set || {}, btns = [];
+        if (t.edit) btns.push(['Change answer', () => openAnswer(s, { change: true })]);
+        if (t.summary) btns.push(['See results', () => openResults(Object.assign({}, s, { resp: s.sum || [] }), true)]);
+        if (t.multi) btns.push(['Answer again', () => openAnswer(s, { again: true })]);
+        return { id: 'd.' + s.id, at: end - 100 - i, fresh: false, t: 'You answered', s: [s.title, closesTxt(s.closes) || 'Open'], btns, go: btns[0] ? btns[0][1] : () => {} }; })), readIds);
   }
-  $('meSurvey').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.ans) openAnswer(sv.todo.find(x => x.id === b.dataset.ans));
-    const d = (sv.done || []).find(x => x.id === (b.dataset.chg || b.dataset.sum || b.dataset.again));
-    if (!d) return;
-    if (b.dataset.chg) openAnswer(d, { change: true });
-    if (b.dataset.again) openAnswer(d, { again: true });
-    if (b.dataset.sum) openResults(Object.assign({}, d, { resp: d.sum || [] }), true);
-  });
+  const readIds = ids => { ids.forEach(id => seen.add(id)); keep(); renderMe(); };
+  function markSeen(id) { if (seen.has(id) || !BHBC.online || !me()) return; readIds([id]); BHBC.call('save', { ops: [{ t: 'annseen', ids: [id] }] }).catch(() => {}); }
 
   /* ---------- answering ---------- */
   let A = null;

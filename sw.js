@@ -1,8 +1,8 @@
 /* BHBCapp offline support and fast opening: the app's own files are kept on the phone.
    Each open uses the kept copy straight away and fetches the newest in the background for next time.
    A new release changes CACHE below, so phones install it and reload once (see common.js). */
-const CACHE = 'bhbcapp-v111';
-const FILES = ['./', 'index.html', 'css/style.css', 'css/theme-warm.css', 'css/theme-event.css', 'css/flat.css', 'css/side.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/mypic.js', 'js/schedule.js', 'js/meeting.js', 'js/push.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/occasion.js', 'js/calendar.js', 'js/home.js', 'js/admin.js', 'js/photos.js', 'js/likes.js', 'js/post.js', 'js/comments.js', 'js/announce.js', 'js/pastor.js', 'js/sunday.js', 'js/tools.js', 'js/songfile.js',
+const CACHE = 'bhbcapp-v112';
+const FILES = ['./', 'index.html', 'css/style.css', 'css/theme-warm.css', 'css/theme-event.css', 'css/flat.css', 'css/side.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/mypic.js', 'js/schedule.js', 'js/meeting.js', 'js/push.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/occasion.js', 'js/calendar.js', 'js/home.js', 'js/admin.js', 'js/photos.js', 'js/notes.js', 'js/likes.js', 'js/post.js', 'js/comments.js', 'js/announce.js', 'js/pastor.js', 'js/sunday.js', 'js/tools.js', 'js/songfile.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/jszip.min.js', 'vendor/fonts/roboto-mono-regular.ttf', 'vendor/fonts/roboto-mono-bold.ttf', 'vendor/xlsx.full.min.js', 'vendor/fonts/figtree-latin.woff2', 'vendor/fonts/figtree-latin-ext.woff2', 'vendor/fonts/fraunces-latin.woff2', 'vendor/fonts/inter-latin.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
@@ -30,16 +30,16 @@ self.addEventListener('push', e => {
         const r = await fetch(a.api, { method: 'POST', body: JSON.stringify({ action: 'notes', token: a.token }), signal: ctl.signal });
         clearTimeout(t);
         const j = await r.json();
-        if (j.ok && j.n) { body = j.text; n = j.n; }
+        if (j.ok && j.n) { body = j.text; n = j.all || j.n; }
       }
     } catch (err) { /* plain notice */ }
     try { if (n && self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch (err) { /* no badges here */ }
-    await self.registration.showNotification('BHBC Portal', { body, icon: 'img/icon-192.png', badge: 'img/badge-96.png', tag: 'bhbc-new', renotify: true, data: { url: './#me' } });
+    await self.registration.showNotification('BHBC Portal', { body, icon: 'img/icon-192.png', badge: 'img/badge-96.png', tag: 'bhbc-new', renotify: true, data: { url: './#notes' } });
   })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './#me', self.registration.scope).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || './#notes', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => x.url.startsWith(self.registration.scope));
     if (c) { if (c.navigate) c.navigate(url).catch(() => {}); return c.focus(); }

@@ -81,9 +81,9 @@
   if (!me()) sessionStorage.removeItem(ASK); // logged out: ask again after the next log-in
   BHBC.ready().then(() => setTimeout(ask, 600)); // the key is known from last time, so there is no need to wait for the spreadsheet
 
-  // opening the Me tab clears the notices in the phone's notification list (and the dot on the app icon)
+  // opening Me or Notifications clears the notices in the phone's notification list (and the dot on the app icon)
   function clearShown() {
-    if (document.body.dataset.view !== 'me' || document.hidden || !('serviceWorker' in navigator)) return;
+    if (!['me', 'notes'].includes(document.body.dataset.view) || document.hidden || !('serviceWorker' in navigator)) return;
     navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications()).then(ns => (ns || []).forEach(n => n.close())).catch(() => {});
   }
   window.addEventListener('hashchange', () => setTimeout(clearShown, 300));

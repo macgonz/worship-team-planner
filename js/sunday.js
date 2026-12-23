@@ -91,25 +91,25 @@
   const work = (l, k) => d.work.find(w => w.l === l.id && w.k === k.id), mineIn = l => d.mine.filter(k => k.c === l.c && k.id), kidsIn = c => (d.kids || []).filter(k => k.c === c).sort((a, b) => a.n.localeCompare(b.n));
   const toCheck = l => d.work.filter(w => w.l === l.id && !w.cat), short = k => fmt(day(k), { weekday: 'short', month: 'short', day: 'numeric' });
   // stars and notes for one's own child, reminders, and (for the teachers of a class) work to check
-  function extra() {
-    const L = id => d.les.find(l => l.id === id), my = d.work.filter(w => w.fresh && w.cat && !seen.has('w' + w.cat) && L(w.l));
-    return my.map(w => ({ id: 'w' + w.cat, l: L(w.l), eye: 'Checked by ' + tn(w.by), title: w.n + (w.stars ? ' got ' + plural(w.stars, 'star') : ' got a note'), sub: L(w.l).title }))
-      .concat(d.rem.filter(x => L(x.l) && !seen.has(x.id) && mineIn(L(x.l)).some(k => !work(L(x.l), k))).map(x => ({ id: x.id, l: L(x.l), eye: 'Reminder', title: 'Activity for ' + L(x.l).title, sub: list(mineIn(L(x.l)).filter(k => !work(L(x.l), k)).map(k => k.n)) + (L(x.l).due ? ', due ' + short(L(x.l).due) : '') })))
-      .concat(d.les.filter(l => (d.t[l.c] || []).includes(me()) && toCheck(l).length).map(l => ({ id: '', l, w: 1, eye: 'Work to check, ' + NAME[l.c], title: l.title, sub: plural(toCheck(l).length, 'child', 'children') + ' to check' })));
+  // all: the read ones too, for "Earlier"
+  function extra(all) {
+    const L = id => d.les.find(l => l.id === id), my = d.work.filter(w => w.cat && d.mine.some(k => k.id === w.k) && L(w.l) && w.cat > Date.now() - 14 * 864e5);
+    return my.map(w => ({ id: 'w' + w.cat, at: w.cat, fresh: !!w.fresh, l: L(w.l), eye: 'Checked by ' + tn(w.by), title: w.n + (w.stars ? ' got ' + plural(w.stars, 'star') : ' got a note'), sub: L(w.l).title }))
+      .concat(d.rem.filter(x => L(x.l) && mineIn(L(x.l)).some(k => !work(L(x.l), k))).map(x => ({ id: x.id, at: remAt(x.id), fresh: true, l: L(x.l), eye: 'Reminder', title: 'Activity for ' + L(x.l).title, sub: list(mineIn(L(x.l)).filter(k => !work(L(x.l), k)).map(k => k.n)) + (L(x.l).due ? ', due ' + short(L(x.l).due) : '') })))
+      .concat(d.les.filter(l => (d.t[l.c] || []).includes(me()) && toCheck(l).length).map(l => { const at = Math.max(...toCheck(l).map(w => w.at)), id = 'q' + l.id + '.' + at; return { id, at, fresh: !d.chk || d.chk.includes(id), l, w: 1, eye: 'Work to check, ' + NAME[l.c], title: l.title, sub: plural(toCheck(l).length, 'child', 'children') + ' to check' }; }))
+      .map(x => Object.assign(x, { fresh: x.fresh && !seen.has(x.id) })).filter(x => all || x.fresh);
   }
+  const remAt = id => { const s = id.slice(id.lastIndexOf('.') + 1); return /^\d{6,}$/.test(s) ? +s : day(s).getTime() - 7 * 36e5; };
   function renderMe() {
-    const rows = me() ? extra().concat(news().map(x => ({ id: x.id, x, eye: (x.k ? 'New lesson in ' : 'News from ') + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : tn(x.by) + ', ' + low(when(x.at)) }))) : []; BHBC_NOTE.set('ss', rows.length);
-    $('meSs').innerHTML = rows.slice(0, 4).map(o => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">${esc(o.eye)}</p><b>${esc(o.title)}</b><p class="sub">${esc(o.sub)}</p></div>` +
-      `<div class="mnnb"><button class="pri" data-ssopen="${esc(o.x ? o.x.id : o.l.id)}"${o.w ? ' data-w="1"' : ''}>${o.w ? 'Check' : 'Open'}</button>${o.id ? `<button class="linkb" data-ssx="${esc(o.id)}" aria-label="Dismiss ${esc(o.x && !o.x.k ? 'class news' : o.title)}">Dismiss</button>` : ''}</div></div>`).join('');
+    const go = o => () => { const x = o.x || o.l; if (o.id) markSeen([o.id]); location.hash = o.x && !x.k ? href(x.c, 'news') : href(x.c, 'lessons', x.id, o.w); };
+    const old = Date.now() - 14 * 864e5, rows = !me() ? [] : extra(1).concat(d.les.filter(x => !x.draft && x.by !== me() && x.at > old).concat(d.news.filter(x => x.by !== me() && x.at > old)).map(x => ({ id: x.id, x, at: x.at, fresh: x.fresh && !seen.has(x.id), eye: (x.k ? 'New lesson in ' : 'News from ') + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : tn(x.by) })));
+    BHBC_NOTE.set('ss', rows.map(o => ({ id: o.id, at: o.at, fresh: o.fresh, t: o.eye, s: [o.title, o.sub, when(o.at)], act: o.w ? 'Check' : '', go: go(o) })), read);
   }
   const cut = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
-  $('meSs').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; if (b.dataset.ssx) { markSeen([b.dataset.ssx]); return; }
-    const x = d.les.concat(d.news).find(y => y.id === b.dataset.ssopen); if (x) location.hash = x.k ? href(x.c, 'lessons', x.id, b.dataset.w) : href(x.c, 'news');
-  });
+  const read = ids => { ids.forEach(id => seen.add(id)); keep(); renderMe(); };
   function markSeen(ids) {
     ids = ids.filter(id => news().some(x => x.id === id) || extra().some(x => x.id === id)); if (!ids.length || !BHBC.online || !me()) return;
-    ids.forEach(id => seen.add(id)); keep(); renderMe();
+    read(ids);
     BHBC.call('save', { ops: [{ t: 'annseen', ids }] }).catch(() => {});
   }
 

@@ -28,21 +28,16 @@
     d.list = d.list.filter(p => !deleted.has(p.id)); d.list.forEach(p => { if (p.seen) seen.add(p.id); }); LIKES.fresh(d.list); keep(); render(); renderMe(); follow();
   });
 
-  /* ---------- Me tab ---------- */
+  /* ---------- Notifications ---------- */
   const isNew = p => p.fresh && !p.own && !seen.has(p.id) && p.at > Date.now() - NEW_DAYS * 864e5;
   function renderMe() {
-    const rows = me() ? d.list.filter(isNew) : [];
-    BHBC_NOTE.set('pc', rows.length);
-    $('mePc').innerHTML = rows.map(p => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New in Preacher’s Corner</p><b>${esc(p.title)}</b><p class="sub">${esc(p.by)}, ${esc(low(when(p.at)))}</p></div>` +
-      `<div class="mnnb"><button class="pri" data-pcopen="${esc(p.id)}">${p.kind === 'vlog' ? 'Watch' : 'Read'}</button><button class="linkb" data-pcx="${esc(p.id)}" aria-label="Dismiss ${esc(p.title)}">Dismiss</button></div></div>`).join('');
+    const cut = Date.now() - NEW_DAYS * 864e5;
+    BHBC_NOTE.set('pc', !me() ? [] : d.list.filter(p => !p.draft && !p.own && p.at > cut).map(p => ({ id: p.id, at: p.at, fresh: isNew(p), t: 'New in Preacher’s Corner', s: [p.title, p.by, when(p.at)], go: () => { location.hash = '#pastor?p=' + encodeURIComponent(p.id); } })), read);
   }
-  $('mePc').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.pcx) markSeen(b.dataset.pcx); else location.hash = '#pastor?p=' + encodeURIComponent(b.dataset.pcopen);
-  });
+  const read = ids => { ids.forEach(id => seen.add(id)); keep(); renderMe(); render(); };
   function markSeen(id) {
     const p = d.list.find(x => x.id === id); if (!p || !isNew(p) || !BHBC.online || !me()) return;
-    seen.add(id); keep(); renderMe(); render();
+    read([id]);
     BHBC.call('save', { ops: [{ t: 'annseen', ids: [id] }] }).catch(() => {});
   }
 
@@ -191,7 +186,7 @@
   /* ---------- comments ---------- */
   const size = () => { const t = $('pcCText'); t.style.height = 'auto'; t.style.height = Math.min(180, Math.max(48, t.scrollHeight + 3)) + 'px'; $('pcCSend').disabled = !t.value.trim(); };
   $('pcCText').oninput = () => { $('pcCErr').textContent = ''; size(); };
-  const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); };
+  const op1 = async op => { const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') }); if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Your account can’t do this.' }); if (j.later && op.t === 'pcc') BHBC.call('ssnotify').catch(() => {}); };
   const count = f => { const p = d.list.find(x => x.id === f.id); if (p) { asked++; p.cms = f.comments.filter(c => !c.wait); p.nc = p.cms.length; if (cur === f.id) sig = sigOf(p); COMMENTS.paint(p); keep(); render(); } };
   // it shows at once; when it can't be sent, the words go back in the box
   $('pcCSend').onclick = async () => {

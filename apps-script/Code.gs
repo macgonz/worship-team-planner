@@ -152,7 +152,7 @@ function handle_(req) {
     case 'songsave': return songSave_(me, req);
     case 'pushsub': return pushSub_(me, req);
     case 'pushunsub': return pushUnsub_(me, req);
-    case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, text: nt.text }; }
+    case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, all: nt.all, text: nt.text }; }
     case 'admin': return admin_(me, req);
   }
   return { ok: false, error: 'Unknown action.' };
@@ -493,7 +493,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's14'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's15'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -516,6 +516,7 @@ function loadFor_(me) {
   d.cal = calFor_(me, b);
   d.ann = annFor_(me, b);
   d.pc = pcFor_(me, b);
+  d.act = actFor_(me, b);
   d.ss = ssFor_(me, b);
   d.pics = picsByName_(); d.pmr = ['speaker', 'song', 'leaders'].filter(function (l) { return ((b.pmLists || {})[l] || []).indexOf(me.name) >= 0; });
   if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
@@ -672,6 +673,7 @@ function save_(me, ops, bg) {
     var v = log.length ? bump_() : ver_();
     if (carry && log.length) try { carried = carryPut_(carry, v, cells, outOps); } catch (e) { console.error('carry: ' + e); }
     res = { ok: true, ver: v, rejected: rejected, info: info };
+    if (MEMO_.pushTo) { var pt = MEMO_.pushTo.filter(function (u) { return subsOf_(u).length; }); if (pt.length) { props_().setProperty('pushTo', JSON.stringify(json_(props_().getProperty('pushTo'), []).concat(pt).filter(function (u, i, l) { return l.indexOf(u) === i; }))); res.later = true; } }
     if (later) { props_().setProperty('annPush', '1'); res.later = true; } // the app asks for the notices right after ('ssnotify'); if it was closed, the timer sends them
   } finally { lock.releaseLock(); }
   // phone notices, after the lock so other saves don't wait; a failure here never undoes the save
@@ -1360,7 +1362,7 @@ function surveysFor_(me, b) {
   var keyOf = function (s) { return survKey_(s.id, me.user); };
   var mine = function (s) { return !!done[s.id + '|' + keyOf(s)]; };
   var pub = function (s) { return { id: s.id, title: s.title, desc: s.desc, anon: s.anon, closes: s.closes, qs: s.qs, set: s.set || {} }; };
-  var out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(pub) };
+  var seen = annSeen_(me.user), out = { todo: defs.filter(function (s) { return survOpen_(s) && !mine(s); }).map(function (s) { var o = pub(s); if (seen.indexOf('s.' + s.id) >= 0) o.seen = true; return o; }) };
   // surveys you answered that let you change your answer, see the results or answer again
   out.done = defs.filter(function (s) { var t = s.set || {}; return survOpen_(s) && mine(s) && (t.edit || t.summary || t.multi); }).map(function (s) {
     var o = pub(s), rs = survResp_(s, ans), k = keyOf(s);
@@ -1725,8 +1727,12 @@ function markAnnSeen_(me, ids, b) {
   (b.pc || []).forEach(function (p) { if (pcRecent_(p)) have[p.id] = 1; });
   ssNews_(b).forEach(function (x) { have[x.id] = 1; });
   ssAll_().work.forEach(function (w) { if (w.cat > Date.now() - 14 * 864e5) have['w' + w.cat] = 1; });
-  ssAll_().les.forEach(function (l) { var id = l.hand ? ssRemId_(l) : ''; if (id) have[id] = 1; });
-  var seen = annSeen_(me.user).concat((ids || []).map(String)).filter(function (id, i, l) { return have[id] && l.indexOf(id) === i; });
+  ssAll_().les.forEach(function (l) { var id = l.hand ? ssRemId_(l) : ''; if (id) have[id] = 1; id = ssChkId_(l); if (id) have[id] = 1; });
+  if (me.access !== 'student') { (surveysFor_(me, b).todo || []).forEach(function (s) { have['s.' + s.id] = 1; }); actFor_(me, b).forEach(function (x) { have[x.id] = 1; }); }
+  var old = annSeen_(me.user), mineP = {}; myPosts_(me, b).forEach(function (p) { mineP[p.id] = 1; });
+  // likes of a post are read up to a moment; that stays when the newest like is taken back
+  var top = {}, kOf = function (id) { return /^k(.+)\.(\d+)$/.exec(id); }; old.concat((ids || []).map(String)).forEach(function (id) { var m = kOf(id); if (m && mineP[m[1]]) top[m[1]] = Math.max(top[m[1]] || 0, Math.min(+m[2], Date.now())); });
+  var seen = old.concat((ids || []).map(String)).filter(function (id, i, l) { return have[id] && !kOf(id) && l.indexOf(id) === i; }).concat(Object.keys(top).map(function (p) { return 'k' + p + '.' + top[p]; }));
   props_().setProperty('as_' + me.user, JSON.stringify(seen));
 }
 function annNew_(u, b) {
@@ -1748,6 +1754,7 @@ function annNext_(list) {
 function annTick_(push) {
   var pr = props_(), next = +(pr.getProperty('annNext') || 0);
   if (next && Date.now() >= next) { pr.deleteProperty('annNext'); pr.setProperty('annPush', '1'); bump_(); } // the new copy of the data finds the next one
+  if (push) try { pushTo_(); } catch (e) { console.error('push: ' + e); }
   if (push && pr.getProperty('annPush')) { pr.deleteProperty('annPush'); pushNew_({ user: '' }); }
 }
 
@@ -1922,26 +1929,59 @@ function writePCC_(me, op) {
   sh.getRange(row, 2, 1, 5).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   var line = [new Date(), p.title, me.name, text, str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify({ byU: me.user, post: p.id })];
   sh.getRange(row, 1, 1, 6).setValues([line]); pccNew_(pccMap_(pccList_(rows.concat([line]))));
+  if (p.byU && p.byU !== me.user) MEMO_.pushTo = (MEMO_.pushTo || []).concat([p.byU]);
   return [(an ? 'Announcement' : 'Preacher’s Corner') + ': commented on ' + p.title];
+}
+
+/* ===================== likes and comments on one's own posts ===================== */
+// For the person who posted an announcement, a blog or a vlog: each comment, and the likes of a post together in one line.
+// Read ones are kept with the other read things (as_<user>). A like never sends a phone notice, a comment does.
+var ACT_DAYS = 30, ACT_MAX = 40;
+function myPosts_(u, b) {
+  return (b.ann || []).filter(function (a) { return a.byU === u.user && annLive_(a); }).map(function (a) { return { id: a.id, w: 'ann', title: a.title }; })
+    .concat((b.pc || []).filter(function (p) { return p.byU === u.user && !p.draft; }).map(function (p) { return { id: p.id, w: 'pc', title: p.title }; }));
+}
+function actFor_(u, b) {
+  var posts = u.user ? myPosts_(u, b) : []; if (!posts.length) return [];
+  var pr = props_(), start = +(pr.getProperty('actFrom') || 0), out = [], cut = Date.now() - ACT_DAYS * 864e5;
+  if (!start) { start = Date.now(); pr.setProperty('actFrom', String(start)); } // what was there before this started is not new
+  var lk = likesT_(), cms = pccAll_(), seen = annSeen_(u.user), nameOf = {};
+  accessRows_().forEach(function (a) { nameOf[a.user] = a.name; });
+  posts.forEach(function (p) {
+    (cms[p.id] || []).forEach(function (c) {
+      if (c.at > cut && c.byU !== u.user) out.push({ id: 'c' + c.id, k: 'cm', p: p.id, w: p.w, title: p.title, by: nameOf[c.byU] || c.by, text: c.text.length > 140 ? c.text.slice(0, 140) + '…' : c.text, at: c.at, seen: c.at <= start || seen.indexOf('c' + c.id) >= 0 });
+    });
+    var t = lk.t[p.id] || {}, who = (lk.l[p.id] || []).filter(function (x) { return x !== u.user && nameOf[x] && t[x] > cut; }).sort(function (x, y) { return t[y] - t[x]; }); if (!who.length) return;
+    var at = t[who[0]], pre = 'k' + p.id + '.';
+    out.push({ id: pre + at, k: 'like', p: p.id, w: p.w, title: p.title, by: nameOf[who[0]], n: who.length, at: at, seen: seen.some(function (x) { return x.indexOf(pre) === 0 && +x.slice(pre.length) >= at; }) });
+  });
+  return out.sort(function (x, y) { return y.at - x.at; }).slice(0, ACT_MAX);
+}
+// phones of these people only: someone commented on their post. Asked by the app right after the comment; else the timer sends it.
+function pushTo_() {
+  var pr = props_(), who = json_(pr.getProperty('pushTo'), []); if (!who.length) return 0;
+  pr.deleteProperty('pushTo'); var b = base_();
+  return pushSend_(accessRows_().filter(function (u) { return who.indexOf(u.user) >= 0; }).map(function (u) { pr.setProperty('pn_' + u.user, String(notes_(u, b).n)); return u.user; }));
 }
 
 /* ===================== Hopefuls: likes ===================== */
 // "Likes": one row per announcement or post that has likes. Phones get the number, and whether this person liked it; not who did.
 // A like does not raise the data version: many people like at the same time, and the rest of the data stays the same.
 // 'likeVer' is part of the stamp instead, so the next load brings the new numbers.
-var LIKE_HEAD = ['Post', 'Likes', 'ID', 'For the app'];
-var likeSheet_ = function () { return survSheet_(T_LIKE, LIKE_HEAD, [3, 4]); };
+var LIKE_HEAD = ['Post', 'Likes', 'ID', 'For the app', 'When (for the app)'];
+var likeSheet_ = function () { return survSheet_(T_LIKE, LIKE_HEAD, [3, 4, 5]); };
 function likeVer_() { return props_().getProperty('likeVer') || ''; }
 function likeNew_() { MEMO_.likes = null; props_().setProperty('likeVer', Utilities.getUuid().slice(0, 8)); }
-// { post id: [user names] }
-function likes_() {
+// { l: { post id: [user names] }, t: { post id: { user name: when } } }. Likes from before the times were kept have none.
+function likesT_() {
   if (MEMO_.likes) return MEMO_.likes;
-  var key = 'likes_' + likeVer_(), o = cacheGet_(key); if (o) return (MEMO_.likes = o);
-  o = {}; var sh = ss_().getSheetByName(T_LIKE);
-  if (sh && lastRow_(sh) >= 2) vals_(sh, 2, 1, lastRow_(sh) - 1, 4).forEach(function (r) { var l = json_(r[3], []); if (String(r[2]) && l.length) o[String(r[2])] = l; });
+  var key = 'likes2_' + likeVer_(), o = cacheGet_(key); if (o) return (MEMO_.likes = o);
+  o = { l: {}, t: {} }; var sh = ss_().getSheetByName(T_LIKE);
+  if (sh && lastRow_(sh) >= 2) vals_(sh, 2, 1, lastRow_(sh) - 1, 5).forEach(function (r) { var l = json_(r[3], []), id = String(r[2]); if (id && l.length) { o.l[id] = l; o.t[id] = json_(r[4], {}); } });
   cachePut_(key, o, 21600);
   return (MEMO_.likes = o);
 }
+function likes_() { return likesT_().l; }
 function likeOn_(o, lk, me) { var l = lk[o.id] || []; o.nl = l.length; o.liked = l.indexOf(me.user) >= 0; return o; }
 // op: { t:'like', id, on }. False when this person can't see that post.
 function writeLike_(me, op) {
@@ -1949,14 +1989,16 @@ function writeLike_(me, op) {
   (b.ann || []).forEach(function (a) { if (a.id === id && annSees_(me, a, b)) title = a.title; });
   (b.pc || []).forEach(function (p) { if (p.id === id && !p.draft) title = p.title; });
   if (!id || !title) return false;
-  var sh = likeSheet_(), last = sh.getLastRow(), i = -1, rows = last >= 2 ? sh.getRange(2, 1, last - 1, 4).getValues() : [];
+  var sh = likeSheet_(), last = sh.getLastRow(), i = -1, rows = last >= 2 ? sh.getRange(2, 1, last - 1, 5).getValues() : [];
   rows.forEach(function (r, n) { if (String(r[2]) === id) i = n; });
-  var l = i >= 0 ? json_(rows[i][3], []) : [], has = l.indexOf(me.user) >= 0;
+  var t = i >= 0 ? json_(rows[i][4], {}) : {}, l = i >= 0 ? json_(rows[i][3], []) : [], has = l.indexOf(me.user) >= 0;
   if (has === !!op.on) return true;
+  if (op.on && !t[me.user]) t[me.user] = Date.now(); // the first time counts: taking a like back and liking again is not news
   l = op.on ? l.concat([me.user]) : l.filter(function (u) { return u !== me.user; });
   var row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
-  sh.getRange(row, 1).setNumberFormat('@'); sh.getRange(row, 3, 1, 2).setNumberFormat('@');
-  sh.getRange(row, 1, 1, 4).setValues([[title, l.length, id, JSON.stringify(l)]]);
+  sh.getRange(row, 1).setNumberFormat('@'); sh.getRange(row, 3, 1, 3).setNumberFormat('@');
+  sh.getRange(row, 1, 1, 5).setValues([[title, l.length, id, JSON.stringify(l), JSON.stringify(t)]]);
+  if (!props_().getProperty('likeT')) { sh.getRange(1, 5).setValue(LIKE_HEAD[4]); sh.hideColumns(5); props_().setProperty('likeT', '1'); } // a tab from before the times
   likeNew_(); return true;
 }
 function likeDrop_(id) {
@@ -2101,7 +2143,9 @@ function ssRemId_(l) {
   if (l.rem > now - 7 * 864e5 && (!on || l.rem > auto)) return 'r' + l.id + '.' + l.rem;
   return on ? 'r' + l.id + '.' + l.due : '';
 }
-// for the notices and the Me tab, next to new lessons and news: stars and notes for one's own child, reminders, and work to check
+// work waiting for the teachers. The id changes when more is handed in.
+function ssChkId_(l) { var at = 0; ssAll_().work.forEach(function (w) { if (w.l === l.id && !w.cat) at = Math.max(at, w.at); }); return at ? 'q' + l.id + '.' + at : ''; }
+// for the notices and the Notifications page, next to new lessons and news: stars and notes for one's own child, reminders, and work to check
 function ssMore_(u, b) {
   var r = ssRole_(u, b), o = ssAll_(), out = [], own = {}, seen = null, team = b.all.team || {};
   var fresh = function (id) { seen = seen || annSeen_(u.user); return seen.indexOf(id) < 0; };
@@ -2115,7 +2159,7 @@ function ssMore_(u, b) {
   }
   TEACH.forEach(function (c) { // Super Users see everything on the page, but only the teachers get a notice
     if (r.teach.indexOf(c) < 0 || (team[c] || []).indexOf(u.name) < 0) return;
-    o.les.forEach(function (l) { if (l.c === c && o.work.some(function (w) { return w.l === l.id && !w.cat; })) out.push({ kind: 'check', id: '', l: l }); });
+    o.les.forEach(function (l) { var id = l.c === c ? ssChkId_(l) : ''; if (id && fresh(id)) out.push({ kind: 'check', id: id, l: l }); });
   });
   return out;
 }
@@ -2147,7 +2191,7 @@ function ssFor_(me, b) {
   // handed-in work: a teacher gets the class's, a parent or student only their own
   var own = {}, star = {}, more = ssMore_(me, b); r.mine.forEach(function (c) { own[c.id] = 1; }); more.forEach(function (x) { if (x.kind === 'star') star[x.w.id] = 1; });
   out.work = ssAll_().work.filter(function (w) { return own[w.k] || r.teach.indexOf(w.c) >= 0; }).map(function (w) { var o = JSON.parse(JSON.stringify(w)); if (star[w.id]) o.fresh = true; return o; });
-  out.rem = more.filter(function (x) { return x.kind === 'rem'; }).map(function (x) { return { id: x.id, l: x.l.id, kids: x.kids }; }); out.hand = true; // this script can take work
+  out.rem = more.filter(function (x) { return x.kind === 'rem'; }).map(function (x) { return { id: x.id, l: x.l.id, kids: x.kids }; }); out.chk = more.filter(function (x) { return x.kind === 'check'; }).map(function (x) { return x.id; }); out.hand = true; // this script can take work
   // who teaches on which Sunday, from the Teaching part of the Schedule tab. Parents and students get it for their lessons only.
   var from = Date.now() - SS_DAYS * 864e5, till = Date.now() + 70 * 864e5, sc = b.all.sched || {}, shown = {}; out.les.forEach(function (l) { shown[l.c + l.k] = 1; }); out.sc = {};
   Object.keys(sc).forEach(function (k) { var t0 = dateOf_(k).getTime(); if (t0 < from || t0 > till) return;
@@ -2196,6 +2240,7 @@ function ssDrop_(me, req) {
 }
 // the notices for a new lesson or news, asked for right after the save so that the save itself is quick
 function ssNotify_(me) {
+  try { pushTo_(); } catch (e) { console.error('push: ' + e); }
   var pr = props_(); if (!pr.getProperty('annPush')) return { ok: true };
   pr.deleteProperty('annPush'); return { ok: true, pushed: pushNew_(me) };
 }
@@ -2484,7 +2529,8 @@ function annUser_(from, to) {
   ssUser_(from, to);
   var k = ss.getSheetByName(T_LIKE);
   if (k && k.getLastRow() > 1) {
-    k.getRange(2, 4, k.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
+    k.getRange(2, 4, k.getLastRow() - 1, 2).getValues().forEach(function (r, i) {
+      var t = json_(r[1], {}); if (t[from]) { if (to) t[to] = t[from]; delete t[from]; k.getRange(i + 2, 5).setValue(JSON.stringify(t)); }
       var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
       l = l.map(function (u) { return u === from ? to : u; }).filter(String); k.getRange(i + 2, 2).setValue(l.length); k.getRange(i + 2, 4).setValue(JSON.stringify(l));
     });
@@ -2613,30 +2659,41 @@ function minNew_(u, b, seen) {
   return (b.mins || []).filter(function (m) { return m.on && dateOf_(m.on) >= cut && m.by !== u.name && seen.indexOf(m.id) < 0; })
     .sort(function (x, y) { return dateOf_(y.on) - dateOf_(x.on); });
 }
-// what is new on a person's Me tab: new minutes and surveys to answer
+// what is new for a person. n: what a phone notice may be about; all: with the likes, the number on the app icon
 function notes_(u, b) {
   b = b || base_();
   var cls = ssNew_(u, b).map(function (x) { return x.k ? 'New lesson in ' + SS_NAME[x.c] + ': ' + x.title : SS_NAME[x.c] + ' class news: ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text); }).concat(ssMore_(u, b).map(ssMoreText_));
-  if (u.access === 'student') return { n: cls.length, text: cls.length ? cls[0] + (cls.length > 1 ? ' (and ' + (cls.length - 1) + ' more)' : '') : '' };
-  var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = surveysFor_(u, b).todo || [];
-  var items = anns.map(function (a) { return 'New announcement: ' + a.title; }).concat(pcs.map(function (p) { return 'New in Preacher’s Corner: ' + p.title; })).concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
+  if (u.access === 'student') return { n: cls.length, all: cls.length, text: cls.length ? cls[0] + (cls.length > 1 ? ' (and ' + (cls.length - 1) + ' more)' : '') : '' };
+  var seen = annSeen_(u.user), act = actFor_(u, b).filter(function (x) { return !x.seen; }), likes = act.filter(function (x) { return x.k === 'like'; }).length;
+  var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
+  var items = anns.map(function (a) { return [a.at, 'New announcement: ' + a.title]; }).concat(pcs.map(function (p) { return [p.at, 'New in Preacher’s Corner: ' + p.title]; }))
+    .concat(act.filter(function (x) { return x.k === 'cm'; }).map(function (x) { return [x.at, x.by + ' commented on ' + x.title + ': ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text)]; }))
+    .sort(function (x, y) { return y[0] - x[0]; }).map(function (x) { return x[1]; })
+    .concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
     .concat(cls).concat(todo.map(function (s) { return 'New survey: ' + s.title + '. Tap to answer.'; }));
   var n = items.length;
-  return { n: n, text: n ? items[0] + (n > 1 ? ' (and ' + (n - 1) + ' more)' : '') : '' };
+  return { n: n, all: n + likes, text: n ? items[0] + (n > 1 ? ' (and ' + (n - 1) + ' more)' : '') : '' };
 }
 // after a change: anyone whose count went up gets a push. The person who made the change only has their count noted.
 function pushNew_(me) {
-  var pr = props_(), b = base_(), reqs = [], who = [];
+  var pr = props_(), b = base_(), to = [];
   accessRows_().forEach(function (u) {
     var subs = subsOf_(u.user); if (!subs.length) return;
     var n = notes_(u, b).n, was = +(pr.getProperty('pn_' + u.user) || 0);
     if (n !== was) pr.setProperty('pn_' + u.user, String(n));
     if (n <= was || u.user === me.user) return;
-    subs.forEach(function (ep) {
+    to.push(u.user);
+  });
+  return pushSend_(to);
+}
+function pushSend_(users) {
+  var reqs = [], who = [];
+  users.forEach(function (user) {
+    subsOf_(user).forEach(function (ep) {
       var aud = ep.match(/^https:\/\/[^\/]+/)[0];
       reqs.push({ url: ep, method: 'post', payload: '', muteHttpExceptions: true,
         headers: { Authorization: 'vapid t=' + vapidJwt_(aud) + ', k=' + vapid_().pub, TTL: '86400', Urgency: 'high', Topic: 'bhbc-new' } });
-      who.push([u.user, ep]);
+      who.push([user, ep]);
     });
   });
   if (!reqs.length) return 0;

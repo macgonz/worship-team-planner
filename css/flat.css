@@ -31,7 +31,7 @@ button.nm,.lrow .nm,.tln .nm,.nm{background:none;border:0;border-radius:8px;box-
 /* cards that are buttons stay cards */
 .tym,.pmd{background:var(--card);border-radius:12px}
 input[type=search],#adSearch,#tlSearch{border-radius:10px}
-.menote,.tlbar{border-radius:10px}.tlbar button{border-radius:6px}
+.tlbar{border-radius:10px}.tlbar button{border-radius:6px}
 
 /* the main tabs: flat bar, the current one in orange with a line above it */
 @media(max-width:760px){
@@ -92,12 +92,7 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 #p-finance .acts.fnacts{justify-content:center;gap:0 clamp(14px,5vw,28px)}
 .fnbr{flex:0 0 100%;height:0}
 /* Me: greeting, its line, the notice, the new cards, then the next serving */
-#p-me.hasnote #meSub{display:block}
-#p-me .menote{margin:10px 0 8px;padding:0 12px;min-height:44px;font-size:14px;font-weight:600;box-shadow:none}
-#p-me .svnote{gap:12px;padding:8px 6px 8px 14px;margin:0 0 8px;border-radius:14px}
-#p-me .svnote .eyebrow{font-size:12px;margin:0}#p-me .svnb b{font-size:14.5px}#p-me .svnb .sub{font-size:12.5px;margin:0}
 @media(max-width:350px){#p-finance .acts.fnacts{gap:0 12px}#p-finance .fnacts button{font-size:13.5px;white-space:nowrap}}
-#p-me .svnote .linkb{color:var(--mute)!important}
 
 /* Pastor's Corner: photos and videos from edge to edge, whole; a video plays in the list */
 .pcpic{aspect-ratio:auto;background:#0d111a}
@@ -274,3 +269,28 @@ nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-f
 #sgWork{margin:12px 0}#sgWork>button+button{margin-top:4px}:root:root #sgWork .sstext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;margin-top:10px}#sgWork .wait img{visibility:hidden}:root:root #sgStars button{background:none;border:0;box-shadow:none;border-radius:0;min-width:56px;min-height:52px;padding:4px 6px;margin:0}#sgStars{display:flex;gap:4px;margin-left:-6px}#sgStars svg{width:40px;height:40px;fill:none;stroke:var(--mute);stroke-width:1.300}#sgStars .on svg{fill:var(--acc);stroke:var(--acc)}#sgModal .lbl,#slHandBox .lbl{font-weight:500}
 .slp.big{width:72px;height:72px}#shAct{white-space:pre-line;margin:4px 0 14px}#shModal textarea{min-height:104px;height:104px}#sgModal textarea{min-height:84px;height:84px}
 :root:root body #scBody button.sshand{background:var(--acc);color:#171b26!important;text-decoration:none}
+/* header: smaller logo and names; the bell and Settings beside them */
+header.app .mark{width:34px;height:34px}header.app .church{gap:9px}header.app .kicker{font-size:11px;line-height:1.25;letter-spacing:0}header.app h1{font-size:17px;line-height:1.2}
+#bell{position:relative;text-decoration:none;color:var(--ink)}
+.bn{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#C8321F;color:#fff;font-size:11.5px;font-weight:600;line-height:18px;text-align:center}.bn[hidden]{display:none}
+@media(max-width:760px){header.app .hbtns{gap:2px;margin-right:-10px}header.app .gear svg{width:22px;height:22px}}
+/* Notifications */
+#p-notes{max-width:720px}
+.ntbar{display:flex;align-items:center;gap:4px;min-height:52px;margin:0 0 4px}.ntbar h2{flex:1;margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+:root:root body .ntback{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink)}
+#p-notes .linkb{font-size:15px;font-weight:600;min-height:44px;padding:0;white-space:nowrap}
+.nthd{margin:14px 2px 8px;font-size:16px;font-weight:600;color:var(--ink)}.ntnone{margin:6px 2px 0}
+.ntlist{list-style:none;margin:0 0 18px;padding:0;overflow:hidden}.ntlist .ntrow{margin:0;padding:0}.ntrow+.ntrow{border-top:1px solid var(--line)}
+:root:root body .ntgo{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:64px;padding:13px 14px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;font-weight:400}
+:root:root body .ntgo:hover{background:var(--soft);text-decoration:none}.ntgo:focus-visible{outline-offset:-3px}
+.ntgo .av,.ntic{flex:none;width:40px;height:40px;border-radius:50%;font-size:14px}.ntic{display:grid;place-items:center;background:light-dark(#FFE9D8,#33291f);color:var(--peachink)}.ntic svg{width:21px;height:21px}
+.ntb{flex:1;min-width:0;overflow-wrap:anywhere}.ntb b{display:block;font-size:16px;line-height:1.35}:root:root .ntrow:not(.new) .ntb b{font-weight:400!important}.ntrow.new .ntb b{font-weight:600}.ntb small{display:block;font-size:14px;line-height:1.45;color:var(--mute)}
+.ntact{align-self:center;color:var(--peachink);font-size:15px;font-weight:600}.ntgo .andot{margin-top:7px}
+.ntbtns{display:flex;flex-wrap:wrap;gap:0 20px;margin:-10px 14px 4px 66px}
+@media(max-width:760px){
+ body[data-view=notes] header.app .top{display:none}body[data-view=notes] header.app{padding-top:0!important;padding-bottom:0!important;min-height:0}
+ body[data-view=notes] main.band,body[data-view=notes] main>.wrap{padding-top:0}body[data-view=notes]:not(.viewas) main.band{padding-top:env(safe-area-inset-top)}
+ .ntbar{padding-top:10px}
+}
+@media(max-width:350px){header.app .kicker{white-space:normal}.ntbar h2{font-size:19px}#p-notes .ntbar .linkb{font-size:14px}}
+@media(min-width:761px){#bell{font-weight:600}#bell .bn{position:static}.ntback{display:none!important}.ntbar h2{font-size:26px}}
