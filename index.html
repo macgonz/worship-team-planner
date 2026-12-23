@@ -8,12 +8,12 @@
 <link rel="icon" type="image/png" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1e3257">
+<meta name="theme-color" content="#f1f2f4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BHBC Portal">
-<script>try{var t=(JSON.parse(localStorage.getItem('wtp-settings')||'{}').theme)||'';if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=(JSON.parse(localStorage.getItem('wtp-settings')||'{}').theme)||'';if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.querySelector('meta[name=theme-color]').content='#0a1222'}catch(e){}</script>
 <!-- open the connections to the data server early, while the page is still loading -->
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>

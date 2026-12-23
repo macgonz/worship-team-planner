@@ -42,8 +42,18 @@ function applyTheme() {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   const d = isDark();
   document.querySelectorAll('#setTheme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeIs === t)));
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0c1730' : '#1e3257';
+  barColor();
 }
+// the phone's own bar at the top takes the color of the page under it: light gray, peach at the waves of Me and of a person's page, navy at the log-in
+function barColor() {
+  const m = document.querySelector('meta[name=theme-color]'); if (!m) return;
+  const lg = document.getElementById('login'), v = document.body.dataset.view, w = (v === 'me' || v === 'person') && document.querySelector('.mecover');
+  const c = lg && !lg.hidden ? '#1e3257' : isDark() ? '#0a1222' : w && scrollY < w.offsetHeight * .9 ? '#ffe8d2' : '#f1f2f4';
+  if (m.content !== c) m.content = c;
+}
+addEventListener('scroll', barColor, { passive: true });
+document.addEventListener('viewchange', barColor);
+if (document.getElementById('login')) new MutationObserver(barColor).observe(document.getElementById('login'), { attributes: true, attributeFilter: ['hidden'] });
 darkMQ.addEventListener('change', applyTheme);
 // in Settings; a tap changes the app at once and is kept
 $('setTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.theme = b.dataset.themeIs; store(KEYS.settings, settings); applyTheme(); };
@@ -500,7 +510,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.02';
+const APP_VERSION = '4.03';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
