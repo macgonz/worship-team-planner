@@ -28,6 +28,7 @@ var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
 // The Drive folder for photos and files attached to announcements (Hopefuls tab).
 var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
 var PASTOR_FOLDER_ID = '1QWtII8pNGBJr1Cq-CKP64Aa8CyBGqfYN'; // photos of Pastor's Corner
+var PIC_FOLDER_ID = '1KW4IdztoVlnpvA302wh7NWTG6BXhbhjM'; // profile photos
 var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs (with chords)
 var LYRICS_FOLDER_ID = '1QH-NuQNSriXpEcaniJjqRZXtBqfGWBtm'; // Songs Lyrics (lyrics only)
 
@@ -121,6 +122,7 @@ function handle_(req) {
     case 'annfile': return annFile_(me, req);
     case 'pcfile': return pcFile_(me, req);
     case 'mepic': return mePic_(me, req);
+    case 'picget': return picGet_(me, req);
     case 'pcget': return pcGet_(me, req);
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
@@ -1857,9 +1859,11 @@ function likeDrop_(id) {
 }
 
 /* ===================== profile photos ===================== */
-// "Profile Photos": one row per person with a photo. Everyone adds, changes and removes only their own, on the Me tab. The photos are in the
-// folder "Profile photos" inside the Announcement folder. Like the likes, a new photo changes 'picVer' and not the data version.
-var PIC_HEAD = ['Name', 'Changed on', 'User name', 'Photo (for the app)'], PIC_MAX = 1024 * 1024;
+// "Profile Photos": one row per person with a photo. Everyone adds, changes and removes only their own, on the Me tab. The photo itself is in the
+// folder below, and is not shared with a link. A tiny copy is in the sheet: phones get that one through the script, once, and keep it, so names show
+// their photo at once. Like the likes, a new photo changes 'picVer' and not the data version.
+var PIC_HEAD = ['Name', 'Changed on', 'User name', 'Photo (for the app)', 'Small photo (for the app)'], PIC_MAX = 1024 * 1024, PIC_SMALL = 45000;
+var picJpg_ = function (s, max) { return typeof s === 'string' && s.indexOf('/9j/') === 0 && s.length <= max && /^[A-Za-z0-9+\/]+={0,2}$/.test(s); };
 function picVer_() { return PropertiesService.getScriptProperties().getProperty('picVer') || ''; }
 function picNew_() { MEMO_.pics = null; PropertiesService.getScriptProperties().setProperty('picVer', Utilities.getUuid().slice(0, 8)); }
 // { user name: file id }
@@ -1873,36 +1877,38 @@ function pics_() {
 }
 // { display name: file id }, for people who are still on the Access tab
 function picsByName_() { var p = pics_(), o = {}; accessRows_().forEach(function (a) { if (p[a.user]) o[a.name] = p[a.user]; }); return o; }
-// req: { data (base64 JPEG) } for a new photo, or { del: true }. The old photo goes to the bin and can't be opened with its link any more.
+// The photos this phone does not have yet: { ids: [file ids] } gives { pics: { file id: small JPEG } }; big: also the person's own photo in full
+function picGet_(me, req) {
+  var want = {}, out = {}, sh = ss_().getSheetByName(T_PIC), last = sh ? sh.getLastRow() : 0, own = pics_()[me.user], r = { ok: true, pics: out };
+  (Array.isArray(req.ids) ? req.ids : []).slice(0, 300).forEach(function (f) { want[String(f)] = 1; });
+  if (last >= 2) sh.getRange(2, 4, last - 1, 2).getValues().forEach(function (x) { if (want[String(x[0])] && x[1]) out[String(x[0])] = String(x[1]); });
+  if (req.big && own) try { r.big = Utilities.base64Encode(DriveApp.getFileById(own).getBlob().getBytes()); r.bigId = own; } catch (e) { /* the small one stays */ }
+  return r;
+}
+// req: { data, small (base64 JPEGs) } for a new photo, or { del: true }. The old photo goes to the bin.
 function mePic_(me, req) {
   var fid = '';
   if (!req.del) {
-    var j = Utilities.base64Decode(req.data || '').length > PIC_MAX ? { ok: false, error: 'That photo is too big.' }
-      : putFile_({ data: req.data, mime: 'image/jpeg', name: me.name + '.jpg' }, picFolder_().getId(), /^image\/jpeg$/, 'Add a photo.');
-    if (!j.ok) return j;
-    fid = j.fid;
+    if (!picJpg_(req.data, PIC_MAX) || !picJpg_(req.small, PIC_SMALL)) return { ok: false, error: 'That photo can’t be used. Choose another one.' };
+    fid = DriveApp.getFolderById(PIC_FOLDER_ID).createFile(Utilities.newBlob(Utilities.base64Decode(req.data), 'image/jpeg', me.name.replace(/[\\/:*?"<>|]+/g, '-') + '.jpg')).getId();
   }
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
-  try { picSet_(me.user, me.name, fid); } finally { lock.releaseLock(); }
+  try { picSet_(me.user, me.name, fid, req.small); } finally { lock.releaseLock(); }
   return { ok: true, fid: fid };
 }
-function picFolder_() {
-  var up = DriveApp.getFolderById(ANN_FOLDER_ID), it = up.getFoldersByName('Profile photos');
-  return it.hasNext() ? it.next() : up.createFolder('Profile photos');
-}
-function picSet_(user, name, fid) {
+function picSet_(user, name, fid, small) {
   var sh = ss_().getSheetByName(T_PIC); if (!sh && !fid) return;
-  sh = sh || survSheet_(T_PIC, PIC_HEAD, [3, 4]);
+  sh = sh || survSheet_(T_PIC, PIC_HEAD, [3, 4, 5]);
   var last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, 4).getValues() : [], i = -1;
   rows.forEach(function (r, n) { if (String(r[2]) === user) i = n; });
   var old = i >= 0 ? String(rows[i][3]) : '';
   if (fid) {
     var row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
-    sh.getRange(row, 1, 1, 4).setNumberFormat('@'); sh.getRange(row, 2).setNumberFormat('d mmm yyyy');
-    sh.getRange(row, 1, 1, 4).setValues([[name, new Date(), user, fid]]);
+    sh.getRange(row, 1, 1, 5).setNumberFormat('@'); sh.getRange(row, 2).setNumberFormat('d mmm yyyy');
+    sh.getRange(row, 1, 1, 5).setValues([[name, new Date(), user, fid, small]]);
   } else if (i >= 0) sh.deleteRow(i + 2);
   if (old && old !== fid) {
-    try { var f = DriveApp.getFileById(old); try { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW); } catch (e) {} f.setTrashed(true); } catch (e2) { /* already gone */ }
+    try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* already gone */ }
   }
   picNew_();
 }
