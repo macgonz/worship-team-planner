@@ -271,7 +271,7 @@
   function drawPick() {
     const { k, f, i } = pk, d = dOf(k), day = get(k), q = $('ppSearch').value.trim().toLowerCase();
     const cur = who(day, f, i), list = [...new Set(pm.lists[f].filter(p => !isNone(p) && !blank(p)))];
-    const others = f === 'speaker' ? [] : [...new Set((window.teamPeople ? teamPeople() : []))].filter(p => !list.includes(p)).sort((a, b) => a.localeCompare(b));
+    const others = f === 'speaker' ? [] : [...new Set((window.teamPeople ? teamPeople() : []))].filter(p => !list.includes(p)).sort((a, b) => byName(a, b));
     const ys = yearKeys(d.getFullYear()), mk = monthSlots().filter(x => x !== k);
     const info = p => {
       let n = 0, last = null; ys.forEach(x => { if (x !== k && did(pm.days[x], f, p)) { n++; if (dOf(x) < d && (!last || dOf(x) > last)) last = dOf(x); } });
@@ -281,7 +281,7 @@
       const txt = warn || [(last ? 'Last ' + short(last) : 'Not yet this year'), plural(n, 'time') + ' in ' + d.getFullYear(), ...(also.length ? ['also on ' + also.join(', ')] : [])].join(' · ');
       return { p, n, last: last ? +last : -Infinity, warn, txt };
     };
-    const rank = a => a.map(info).sort((x, y) => (!!x.warn - !!y.warn) || x.n - y.n || x.last - y.last || x.p.localeCompare(y.p));
+    const rank = a => a.map(info).sort((x, y) => (!!x.warn - !!y.warn) || x.n - y.n || x.last - y.last || byName(x.p, y.p));
     const row = (o, best) => `<button class="pprow${best ? ' best' : ''}${o.p === cur ? ' cur' : ''}" data-p="${esc(o.p)}"><span class="adav" aria-hidden="true">${esc(o.p.charAt(0).toUpperCase())}</span>` +
       `<span class="adx2"><b>${esc(o.p)}${o.p === cur ? ' <span class="mute">(now)</span>' : ''}</b><small${o.warn ? ' class="w"' : ''}>${esc(o.txt)}</small></span></button>`;
     const match = p => !q || p.toLowerCase().includes(q);
@@ -396,7 +396,7 @@
     const bal = parts.map(([f, lab]) => {
       const c = {}; [...new Set(pm.lists[f])].filter(p => !blank(p) && !isNone(p)).forEach(p => { c[p] = 0; });
       P.ks.forEach(k => { const d = P.days[k]; (f === 'leaders' ? d.leaders : [d[f]]).forEach(p => { if (!blank(p) && !isNone(p)) c[p] = (c[p] || 0) + 1; }); });
-      const rows = Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const rows = Object.entries(c).sort((a, b) => b[1] - a[1] || byName(a[0], b[0]));
       if (!rows.length) return '';
       const max = rows[0][1] || 1, tot = rows.reduce((a, x) => a + x[1], 0), lo = rows[rows.length - 1][1];
       spread = Math.max(spread, max - lo);

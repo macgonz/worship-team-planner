@@ -9,10 +9,10 @@
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
   const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner (can post)', announce: 'Announcement (can post)' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
-  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null;
+  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
-  const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const initials = n => bareName(n).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   const inTeam = n => team.some(t => t.toLowerCase() === n.toLowerCase());
   const when = iso => {
     if (!iso) return '';
@@ -24,14 +24,14 @@
 
   async function load() {
     if (!isSuper() || busy) return;
-    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; loaded = true; draw(); }
+    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; nm = !!j.nm; loaded = true; draw(); }
     catch (e) { if (!loaded) $('adList').innerHTML = `<div class="card pad"><p class="sub">${esc(e.message || 'Could not load the Access tab.')}</p></div>`; }
   }
   function draw() {
     $('adFil').innerHTML = FIL.map(([k, n]) => { const c = people.filter(p => match(p, k)).length; return (k === 'locked' && !c && fil !== k) ? '' : `<button type="button" data-f="${k}" aria-pressed="${k === fil}">${n} ${c}</button>`; }).join('');
     const q = $('adSearch').value.trim().toLowerCase();
     const list = people.filter(p => match(p, fil) && (!q || p.name.toLowerCase().includes(q) || p.user.includes(q)))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => byName(a.name, b.name));
     $('adList').innerHTML = !list.length ? '<div class="card pad"><p class="sub">No one here.</p></div>' : '<div class="card adlist">' + list.map(p => {
       const note = p.locked ? '<small class="w">Locked out · too many wrong passwords</small>' : p.pw === 'code' ? '<small class="w">Reset code sent · not used yet</small>'
         : !p.last ? '<small class="w">Never logged in</small>' : `<small>${esc(p.user)} · ${esc(when(p.last))}</small>`;
@@ -49,8 +49,9 @@
   }
   function nameWarn() {
     const n = $('adName').value.trim(), w = $('adNameWarn');
-    w.hidden = !n || !team.length || inTeam(n);
-    w.textContent = 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
+    const moved = nm && cur && n && n !== cur.name, back = nm && cur && team.find(t => t !== n && bareName(n) !== n && t.toLowerCase() === bareName(n).toLowerCase());
+    w.classList.toggle('good', !!(moved || back)); w.hidden = !n || !team.length || (inTeam(n) && !moved);
+    w.textContent = moved ? 'Saving changes ' + cur.name + ' to ' + n + ' on every schedule and list too.' : back ? 'The schedules still say ' + back + '. Tap Save to change them to ' + n + '.' : 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
   }
   function open(p) {
     cur = p || null; lvl = p ? p.level : 'user';

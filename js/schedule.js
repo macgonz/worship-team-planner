@@ -289,8 +289,8 @@ const filled=day=>WR.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
 
 // ---------- small view helpers ----------
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
-const initials=p=>{const w=String(p).trim().split(/\s+/);return (w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2)).toUpperCase()};
-const av=(p,cls)=>`<i class="av ${cls||''}" data-pn="${esc(p)}" style="--h:${hue(p)}" aria-hidden="true">${esc(initials(p))}${BHBC_PIC.img(p)}</i>`;window.BHBC_AV=av;
+const initials=p=>{const w=bareName(p).split(/\s+/);return (w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2)).toUpperCase()};
+const av=(p,cls)=>`<i class="av ${cls||''}" data-pn="${esc(p)}" style="--h:${hue(bareName(p))}" aria-hidden="true">${esc(initials(p))}${BHBC_PIC.img(p)}</i>`;window.BHBC_AV=av;
 const pill=(cls,t)=>`<span class="pill ${cls}">${t}</span>`;
 const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 
@@ -420,7 +420,7 @@ function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DAT
  $('mTable').innerHTML=`<table><thead><tr><th scope="col">Sunday</th>${WR.map(r=>`<th scope="col">${esc({singers:'Singers',guitar:'Guitar'}[r.id]||r.tag)}</th>`).join('')}</tr></thead><tbody>`+
   rows.map(o=>`<tr data-go="${o.i}"${o.past?' class="past"':''}><th scope="row"><button data-go="${o.i}" aria-label="Open ${fmt(o.d,{weekday:'long',month:'long',day:'numeric'})}">${dayStr(o.d)}</button>${o.fix?`<small>${o.fix}</small>`:''}</th>${WR.map(r=>`<td>${o.names(r,'<br>')}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
  const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
- const bars=(cnt,el)=>{const ps=people(),mx=Math.max(1,...ps.map(p=>cnt[p]||0));$(el).innerHTML=ps.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(cnt[p]||0)/mx*100}%"></i><em>${cnt[p]||0}</em></div>`).join('')||'<p class="hint">No one on the team yet.</p>'};
+ const bars=(cnt,el)=>{const ps=people(),mx=Math.max(1,...ps.map(p=>cnt[p]||0));$(el).innerHTML=ps.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||byName(a,b)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(cnt[p]||0)/mx*100}%"></i><em>${cnt[p]||0}</em></div>`).join('')||'<p class="hint">No one on the team yet.</p>'};
  bars(mc,'mLoads');bars(T.tot,'loads')}
 $('mPrev').onclick=()=>setMonth(month-1);$('mNext').onclick=()=>setMonth(month+1);
 $('monthSel').onchange=e=>setMonth(+e.target.value);
@@ -606,7 +606,7 @@ const inScope=p=>scopeRs().some(r=>team[r.id].includes(p));
 // a scoped admin changes limits and away dates only for people who serve nowhere else
 const ownOnly=p=>isFull()||rolesOf(p).every(r=>scopeRs().includes(r));
 document.addEventListener('viewchange',e=>{const sc={team:'w',tteam:'t',uteam:'u',steam:'s'}[e.detail];if(sc&&sc!==tScope){tScope=sc;tFilter='';tSearch='';$('tSearch').value='';renderTeam()}});
-function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().filter(inScope).sort((a,b)=>a.localeCompare(b));
+function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().filter(inScope).sort((a,b)=>byName(a,b));
  if(tFilter&&!rs.some(r=>r.id===tFilter))tFilter='';
  $('tTitle').textContent=SCOPES[tScope].title;
  $('tCount').textContent=plural(ps.length,'person','people');
@@ -622,7 +622,7 @@ function renderTeam(){const T=tallies(),rs=scopeRs(),w=tScope==='w',ps=people().
  if(need.length&&ps.length)$('tList').insertAdjacentHTML('afterbegin',`<p class="note warn" style="margin:10px">Not enough people for: ${need.map(r=>esc(r.name.toLowerCase())+' (needs '+r.n+', has '+team[r.id].length+')').join(', ')}.</p>`);
  $('defm').value=String(defM);
  $('rlPiano').checked=rl.piano;
- const wtp=[...new Set(WT.flatMap(id=>team[id]))].sort((a,b)=>a.localeCompare(b));if(rl.first&&!wtp.includes(rl.first))wtp.unshift(rl.first);
+ const wtp=[...new Set(WT.flatMap(id=>team[id]))].sort((a,b)=>byName(a,b));if(rl.first&&!wtp.includes(rl.first))wtp.unshift(rl.first);
  $('rlFirst').innerHTML='<option value="">Nobody</option>'+wtp.map(p=>`<option ${p===rl.first?'selected':''}>${esc(p)}</option>`).join('');
  $('rLims').innerHTML=rs.map(r=>`<div class="rlim"><span class="ric">${svg(r.id,18)}</span><label for="rl-${r.id}">${r.name}</label><select id="rl-${r.id}" data-role="${r.id}"><option value="">No limit</option>${[1,2,3,4].map(n=>`<option value="${n}" ${roleLim[r.id]===n?'selected':''}>${n} a month each</option>`).join('')}</select></div>`).join('');
  // the parts that belong to the worship team only
@@ -668,12 +668,13 @@ function openPerson(p){const isNew=!people().includes(p);P={p,apart:apartOf(p)};
  $('pYear').value=l.y||'';$('pAway').value=away[p]||'';awayCheck();
  renderApart();$('pDel').hidden=isNew;openModal('pmodal','pCancel')}
 function renderApart(){$('pApart').innerHTML=P.apart.length?P.apart.map(q=>`<button class="chip x" data-q="${esc(q)}" aria-label="Remove ${esc(q)}">${esc(q)} ✕</button>`).join(''):'<span class="hint">No one.</span>';
- $('pApartAdd').innerHTML=`<option value="">Add someone…</option>`+people().filter(q=>q!==P.p&&!P.apart.includes(q)).sort((a,b)=>a.localeCompare(b)).map(q=>`<option>${esc(q)}</option>`).join('')}
+ $('pApartAdd').innerHTML=`<option value="">Add someone…</option>`+people().filter(q=>q!==P.p&&!P.apart.includes(q)).sort((a,b)=>byName(a,b)).map(q=>`<option>${esc(q)}</option>`).join('')}
 $('pApart').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(!b)return;P.apart=P.apart.filter(q=>q!==b.dataset.q);renderApart()});
 $('pApartAdd').onchange=e=>{if(e.target.value){P.apart.push(e.target.value);renderApart();$('pApartAdd').focus()}};
 function awayCheck(){const r=parseAwayStr($('pAway').value);$('pAwayMsg').textContent=r.bad.length?'Can’t read: '+r.bad.join(', ')+'. Write dates like Mar 7, Apr 11-25 or Jul.':'Dates they can’t serve, separated by commas. A month on its own means the whole month.';$('pAwayMsg').classList.toggle('err',!!r.bad.length);return !r.bad.length}
 $('pAway').addEventListener('input',awayCheck);
 $('pCancel').onclick=()=>closeModal('pmodal');
+$('pName').addEventListener('input',()=>{$('pNameMsg').textContent=ON()&&people().includes(P.p)&&$('pName').value.trim()!==P.p?'If they log in to the app, a Super User should change the name on the Admin tab instead.':''});
 $('pSave').onclick=()=>{const old=P.p,name=$('pName').value.replace(/\s+/g,' ').trim();
  if(!name){$('pNameMsg').textContent='Add a name.';$('pName').focus();return}
  if(name!==old&&people().some(q=>lc(q)===lc(name)&&q!==old)){$('pNameMsg').textContent='Someone called '+name+' is already on the team.';$('pName').focus();return}
@@ -696,8 +697,8 @@ $('pDel').onclick=()=>{const p=P.p,rs=scopeRs().map(r=>r.id),list=SCOPES[tScope]
 // add people
 function lev(a,b){a=lc(a);b=lc(b);const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let prev=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return m[b.length]}
 function addPlan(){const ps=people(),names=parseNames($('aNames').value);
- return names.map(n=>{const ex=ps.find(p=>lc(p)===lc(n));if(ex)return {n,to:ex,kind:'same'};
-  const near=ps.filter(p=>Math.min(p.length,n.length)>=4&&lev(p,n)<=(Math.min(p.length,n.length)>=8?2:1)).sort((a,b)=>lev(a,n)-lev(b,n))[0];
+ return names.map(n=>{const ex=ps.find(p=>lc(p)===lc(n));const bn=lc(bareName(n)),tl=ex?null:ps.find(p=>lc(bareName(p))===bn);if(ex)return {n,to:ex,kind:'same'};
+  const near=tl||ps.filter(p=>Math.min(p.length,n.length)>=4&&lev(p,n)<=(Math.min(p.length,n.length)>=8?2:1)).sort((a,b)=>lev(a,n)-lev(b,n))[0];
   const keepSep=($('aPrev').querySelector(`input[data-n="${CSS.escape(n)}"]`)||{}).checked;
   return near?{n,to:keepSep?n:near,kind:'near',near,keepSep:!!keepSep}:{n,to:n,kind:'new'}})}
 function renderAdd(){const plan=addPlan(),roles=[...document.querySelectorAll('#aRoles input:checked')];
@@ -849,7 +850,7 @@ function renderDYear(D){const T=tallies(),adm=isAdmin(),ed=dutyEdit(D),idx=tIdx(
   const w=open||(adm&&fix),st=open?plural(open,'place')+' to fill':adm&&fix?plural(fix,'thing')+' to check':'All filled';
   return `<button class="tym${m===tMon[D.k]?' cur':''}" data-tm="${m}" aria-label="${fmt(new Date(year,m,1),{month:'long'})}: ${st}"><b>${fmt(new Date(year,m,1),{month:'short'})}</b><small class="${w?'w':'ok'}">${st}</small><span class="sq">${sq}</span></button>`}).join('');
  const cnt={};idx.forEach(i=>{const day=ensure(key(DATES[i]));D.rs.forEach(r=>day[r.id].forEach(p=>{if(p)cnt[p]=(cnt[p]||0)+1}))});
- const ps=[...new Set([...D.rs.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
+ const ps=[...new Set([...D.rs.flatMap(r=>team[r.id]),...Object.keys(cnt)])].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||byName(a,b)),mx=Math.max(1,...ps.map(p=>cnt[p]||0));
  E(D,'yTurns').innerHTML=ps.length?ps.map(p=>`<div class="trn">${av(p)}<span class="tnm">${esc(p)}<small>${D.rs.filter(r=>team[r.id].includes(p)).map(r=>r.tag).join(' · ')||'Not on the list now'}</small></span><span class="tbar"><i style="width:${(cnt[p]||0)/mx*100}%"></i></span><b>${cnt[p]||0}</b></div>`).join('')
   :`<p class="empty">No ${D.many} yet. Add them on the Team page.</p>`}
 function renderTeaching(){Object.values(DUTIES).forEach(D=>{renderDMonth(D);if(!D.noYear)renderDYear(D)})}

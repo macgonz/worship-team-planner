@@ -819,6 +819,7 @@ function onSheetEdit(e) {
         }
       }
     }
+    if (name === T_ACCESS && e.range.getLastRow() > 1) try { accessNames_(e); } catch (er) { console.error('names: ' + er); }
     if (name !== T_LOG && name.charAt(0) !== '_') {
       bump_();
       var who = (Session.getActiveUser().getEmail() || 'Someone') + ' (in the sheet)';
@@ -2736,8 +2737,80 @@ function adminList_() {
   });
   var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = tsh.getLastRow(), team = [];
   if (tc.name && tl >= 2) tsh.getRange(2, tc.name, tl - 1, 1).getValues().forEach(function (r) { var n = String(r[0]).trim(); if (n) team.push(n); });
-  return { ok: true, people: out, team: team };
+  return { ok: true, people: out, team: team, nm: 1 }; // nm: a new display name goes to the schedules too
 }
+/* ----- a new Display Name goes everywhere ----- */
+// The app links people to the schedules by their Display Name. So when it changes (Ivan to Bro. Ivan), on the Admin tab or on the Access tab of the
+// sheet, the same change is made on every tab that holds the name. What was written in the change log, and typed texts, stay as they were.
+var TITLE_RE = /^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|dr|mr|mrs|ms)(?:\.\s*|\s+)(?=\S)/i;
+var nm_ = function (s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' '); };
+var bare_ = function (s) { return nm_(s).replace(TITLE_RE, '').toLowerCase(); };
+function teamNames_() {
+  var tc = teamCols_(), sh = sheet_(T_TEAM), last = sh.getLastRow(), o = {};
+  if (tc.name && last >= 2) sh.getRange(2, tc.name, last - 1, 1).getValues().forEach(function (r) { var n = nm_(r[0]); if (n) o[n.toLowerCase()] = n; });
+  return o;
+}
+// What must change for one person: { map: { old name in small letters: new name } } or { error }. rows: the Access tab, self: this person's row there.
+function renamePlan_(was, name, rows, self, team) {
+  var lo = name.toLowerCase(), o = nm_(was).toLowerCase(), b = bare_(name), map = {};
+  var others = rows.filter(function (x) { return x !== self && x.row !== (self || {}).row; });
+  if (others.some(function (x) { return x.name.toLowerCase() === lo; })) return { map: {}, error: 'Someone else already has the display name “' + name + '”.' };
+  if (o && nm_(was) !== name) {
+    if (others.some(function (x) { return x.name.toLowerCase() === o; })) return { map: {}, error: 'Two people have the display name “' + was + '”, so the app can’t tell whose schedule to change.' };
+    if (o !== lo && team[o] && team[lo]) return { map: {}, error: 'Both “' + was + '” and “' + name + '” are on the Team tab. Remove one of them there first.' };
+    map[o] = name;
+  }
+  // the name was changed earlier and the schedules still have it without the title: link them again
+  if (b !== lo && b !== o && !others.some(function (x) { return bare_(x.name) === b; }) && !team[lo] && team[b]) map[b] = name;
+  return { map: map };
+}
+function renameAll_(map) {
+  if (!Object.keys(map).length) return 0;
+  var ss = ss_(), n = 0;
+  var block = function (sh, r, c, w, alias) {
+    var last = sh.getLastRow(); if (!c || w < 1 || last < r || c > sh.getLastColumn()) return;
+    var rg = sh.getRange(r, c, last - r + 1, w), v = rg.getValues(), hit = 0;
+    v.forEach(function (row) { for (var i = 0; i < row.length; i++) {
+      if (typeof row[i] !== 'string' || !row[i]) continue;
+      var k = nm_(row[i]).toLowerCase(); if (alias && PM_ALIAS[k]) k = PM_ALIAS[k].toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(map, k) && row[i] !== map[k]) { row[i] = map[k]; hit++; }
+    } });
+    if (hit) { rg.setValues(v); n += hit; }
+  };
+  var tab = function (name, fn) { var sh = ss.getSheetByName(name); if (sh && sh.getLastRow() > 1) fn(sh); };
+  tab(T_TEAM, function (sh) { block(sh, 2, teamCols_().name, 1); });
+  tab(T_SCHED, function (sh) { var w = slotIds_().length; block(sh, 2, 2, w); block(sh, 2, w + 4, Math.min(XS, sh.getLastColumn() - w - 3)); });
+  tab(T_OUT, function (sh) { block(sh, 2, 2, 1); });
+  tab(T_RULES, function (sh) { if (sh.getLastRow() >= 4) { var c = sh.getRange(4, 2), k = nm_(c.getValue()).toLowerCase(); if (map[k]) { c.setValue(map[k]); n++; } } block(sh, 2, 4, 2); });
+  tab(T_PM, function (sh) { var m = heads_(sh); [['song leader*'], ['prayer leader*'], ['pm speaker*', 'speaker*']].forEach(function (h) { block(sh, 2, col_(m, h), 1, true); }); });
+  tab(T_PMS, function (sh) { var c = pmCols_(sh); [c.speaker, c.song].concat(c.leaders).forEach(function (x) { block(sh, 2, x, 1); }); });
+  // who wrote it: the name is what shows the photo beside a post or comment
+  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_SURV, 3]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
+  tab(T_GRP, function (sh) {
+    var rg = sh.getRange(2, 2, sh.getLastRow() - 1, 1), hit = 0, v = rg.getValues().map(function (r) {
+      return [String(r[0]).split(', ').map(function (x) { var k = nm_(x).toLowerCase(); if (map[k] && map[k] !== x) { hit++; return map[k]; } return x; }).join(', ')]; });
+    if (hit) rg.setValues(v);
+  });
+  picNew_(); delete MEMO_.sheets;
+  return n;
+}
+// Display Names changed on the Access tab itself, one or many at a time
+function accessNames_(e) {
+  var c = accessCols_(), rg = e.range; if (!c.name || rg.getColumn() > c.name || rg.getLastColumn() < c.name || rg.getLastRow() < 2) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var rows = accessRead_(), team = teamNames_(), map = {}, log = [], one = rg.getRow() === rg.getLastRow() && rg.getColumn() === rg.getLastColumn();
+    rows.forEach(function (x) {
+      if (x.row < rg.getRow() || x.row > rg.getLastRow()) return;
+      var p = renamePlan_(one && e.oldValue ? String(e.oldValue) : x.name, x.name, rows, x, team);
+      if (p.error) log.push('Name not changed on the schedules: ' + p.error);
+      Object.keys(p.map).forEach(function (k) { map[k] = p.map[k]; });
+    });
+    var n = renameAll_(map); Object.keys(map).forEach(function (k) { log.push('Changed the name to ' + map[k] + ' on the schedules and lists'); });
+    if (log.length) adminLog_({ name: 'Access tab' }, log);
+  } finally { lock.releaseLock(); }
+}
+
 function admin_(me, req) {
   if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
   if (req.op === 'list') return adminList_();
@@ -2756,12 +2829,15 @@ function admin_(me, req) {
       if (rows.some(function (x) { return x.user === user && x !== was; })) return { ok: false, error: 'Someone already has the user name “' + user + '”.' };
       if (was && was.user === me.user && lvl !== 'super') return { ok: false, error: 'You can’t take away your own Super User.' };
       if (was && was.access === 'super' && lvl !== 'super' && supers <= 1) return { ok: false, error: 'There must always be one Super User.' };
+      var plan = renamePlan_(was ? was.name : '', name, rows, was, teamNames_());
+      if (plan.error) return { ok: false, error: plan.error };
       if (!c.tabs) { ensureTabsCol_(); c = accessCols_(); }
       var row = was ? was.row : sh.getLastRow() + 1, vals = sh.getRange(row, 1, 1, c.w).getValues()[0];
       var set = function (i, v) { if (i) vals[i - 1] = v; };
       set(c.user, String(p.user).trim()); set(c.name, name); set(c.role, LEVELS[lvl][0]); set(c.acc, LEVELS[lvl][1]);
       set(c.tabs, lvl === 'super' ? '' : (p.tabs || []).filter(function (t) { return TAB_NAME[t]; }).map(function (t) { return TAB_NAME[t]; }).join(', '));
       sh.getRange(row, 1, 1, c.w).setValues([vals]);
+      res.renamed = renameAll_(plan.map); res.nm = 1;
       if (!was) log.push('Admin: added ' + name + ' (' + LEVEL_NAME[lvl] + ')');
       else {
         var ch = [];
