@@ -355,3 +355,6 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 /* Login History: small rows, the time on the right */
 #p-logins{max-width:640px}#p-logins .nthd{margin:8px 2px 5px;font-size:14px}#p-logins .ntlist{margin-bottom:10px}
 .lhr{display:flex;align-items:center;gap:10px;padding:4px 14px;min-height:42px}.lhr .av{flex:none;width:28px;height:28px;font-size:11px}.lhr .ntb b{font-size:14px;line-height:17px}.lht{flex:none;font-size:13px;color:var(--mute)}
+
+/* phones: the main tabs always stay on screen; nothing around them may cut them off (iPhone) */
+@media(max-width:760px){header.app{overflow:visible}}

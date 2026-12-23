@@ -449,12 +449,6 @@ const placeStats = () => STATS.forEach(s => phone() ? s.head.querySelector('.hd'
 placeStats(); matchMedia('(max-width:760px)').addEventListener('change', placeStats);
 // a soft shadow under the title bar once it sticks to the top
 addEventListener('scroll', () => $('secBar').classList.toggle('stuck', scrollY > 40), { passive: true });
-// phone: the bottom tab bar slides away while you read down the page, and slides back as soon as you scroll up
-let lastY = scrollY;
-addEventListener('scroll', () => {
-  const y = scrollY, dy = y - lastY; if (Math.abs(dy) < 10) return; lastY = y;
-  document.body.classList.toggle('tabsaway', dy > 0 && y > 90);
-}, { passive: true });
 $('secShade').addEventListener('click', closeSecPop);
 $('secPop').addEventListener('click', e => { if (e.target.closest('a')) closeSecPop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSecPop(); });
@@ -510,7 +504,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.04';
+const APP_VERSION = '4.05';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
