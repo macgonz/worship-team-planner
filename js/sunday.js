@@ -6,7 +6,7 @@
 (function () {
   const SKEY = 'bhbc-ss', FILES = 'bhbc-ss', MAX = 10, MAX_MB = 10;
   const NAME = { kids: 'Kids', juniors: 'Juniors' }, AGES = { kids: 'Ages 4 to 7', juniors: 'Ages 8 to 12' };
-  const { when, low, text: links, smaller, uploadAll, remove, gone } = BHBC_POST;
+  const { when, low, text: links, smaller, to64, remove, gone } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const today = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
@@ -22,10 +22,10 @@
   const CHEV = svg('<path d="M9 6l6 6-6 6"/>'), DOC = svg('<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>'), PLAY = svg('<rect x="3" y="5" width="18" height="14" rx="1.500"/><path d="M10 9l5 3-5 3z"/>'), PEN = svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>');
   const EMPTY = { cls: [], teach: [], t: {}, mine: [], les: [], news: [] };
 
-  let d = EMPTY, seen = new Set(), saving = 0;
+  let d = EMPTY, seen = new Set(), Q = [], sending = false, tries = 0, again = 0, missed = false; // Q: changes on their way to the spreadsheet, [{ op, was }]
   const c0 = load(SKEY);
-  if (c0 && c0.me === me() && c0.d && Array.isArray(c0.d.les)) { d = c0.d; seen = new Set(c0.seen || []); }
-  const keep = () => store(SKEY, { me: me(), d, seen: [...seen] });
+  if (c0 && c0.me === me() && c0.d && Array.isArray(c0.d.les)) { d = c0.d; seen = new Set(c0.seen || []); Q = Array.isArray(c0.q) ? c0.q : []; }
+  const keep = () => store(SKEY, { me: me(), d, seen: [...seen], q: Q });
   const refresh = () => { if (typeof window.pull === 'function') window.pull(); };
   const teaches = c => d.teach.includes(c);
   const byDay = l => l.sort((a, b) => day(a.k) - day(b.k));
@@ -35,7 +35,8 @@
   };
 
   document.addEventListener('bhbcdata', e => {
-    const x = e.detail || {}; if (saving || !x.me) return;
+    const x = e.detail || {}; if (!x.me) return;
+    if (Q.length) { missed = true; pump(); return; } // what was just changed here is newer
     d = x.ss || Object.assign({ old: x.ss === undefined }, EMPTY);
     d.les = d.les.filter(l => !gone.has(l.id)); d.news = d.news.filter(n => !gone.has(n.id)); keep(); show(); renderMe();
   });
@@ -118,7 +119,8 @@
   const card = s => `<div class="card pad mnempty">${s}</div>`, head = (t, r) => `<div class="sshd"><h3>${t}</h3>${r ? `<span>${r}</span>` : ''}</div>`;
   const dot = x => x.fresh && !seen.has(x.id) ? '<i class="andot" role="img" aria-label="New"></i>' : '';
   const soon = k => { const n = days(k); return n === 0 ? 'Today' : n > 0 && n < 7 && day(k).getDay() === 0 ? 'This Sunday' : ''; };
-  const row = (l, sub) => `<a class="ssrow" href="${href(l.c, 'lessons', l.id)}"><span class="ssdt">${fmt(day(l.k), { month: 'short' })}<b>${day(l.k).getDate()}</b></span><span class="sst"><b>${esc(l.title)}</b><small>${esc(sub)}</small></span>${dot(l)}${CHEV}</a>`;
+  const waits = id => Q.some(q => q.op.put && q.op.put.id === id);
+  const row = (l, sub) => (sub = waits(l.id) ? 'Saving…' : sub, `<a class="ssrow" href="${href(l.c, 'lessons', l.id)}"><span class="ssdt">${fmt(day(l.k), { month: 'short' })}<b>${day(l.k).getDate()}</b></span><span class="sst"><b>${esc(l.title)}</b><small>${esc(sub)}</small></span>${dot(l)}${CHEV}</a>`);
   const coming = c => d.les.filter(l => l.c === c && days(l.k) >= 0), past = c => d.les.filter(l => l.c === c && days(l.k) < 0 && !l.draft).reverse();
   const tnames = c => (d.t[c] || []).join(', ');
 
@@ -160,14 +162,14 @@
   function drawNews() {
     const l = d.news.filter(n => n.c === W.c), t = teaches(W.c);
     if (!l.length) return card(`<p>No class news yet.</p><p class="sub">${t ? 'Tap Write news to tell the parents something.' : 'News from the teachers shows here.'}</p>`);
-    return l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(n.by)}</b><small>${esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('');
+    return l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(n.by)}</b><small>${waits(n.id) ? 'Saving…' : esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('');
   }
   const TONE = ['#8a2f3d', '#2f6f8a', '#3b7d3a', '#7a3b8a', '#8a6a1f', '#2f8a72'];
   const face = n => `<span class="ssav" style="background:${TONE[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % TONE.length]}" aria-hidden="true">${esc(n.slice(0, 2).toUpperCase())}</span>`;
   function drawKids() {
     const l = (d.kids || []).filter(k => k.c === W.c).sort((a, b) => a.n.localeCompare(b.n));
     if (!l.length) return card('<p>No children yet.</p><p class="sub">Tap Add child. Then the parents you choose can open this class.</p>');
-    return head(plural(l.length, 'child', 'children'), AGES[W.c]) + `<div class="card">${l.map(k => `<button type="button" class="ssrow" data-kid="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small>${k.u ? '<small>Has own log-in</small>' : ''}</span><em>Change</em></button>`).join('')}</div><p class="sub ssnote">Only teachers see this list. Parents see only their own child’s class.</p>`;
+    return head(plural(l.length, 'child', 'children'), AGES[W.c]) + `<div class="card">${l.map(k => `<button type="button" class="ssrow" data-kid="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(waits(k.id) ? 'Saving…' : k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small>${k.u ? '<small>Has own log-in</small>' : ''}</span><em>Change</em></button>`).join('')}</div><p class="sub ssnote">Only teachers see this list. Parents see only their own child’s class.</p>`;
   }
 
   $('scBody').addEventListener('click', async e => {
@@ -188,19 +190,41 @@
   });
   function drop(list, x, t, title) {
     if (!BHBC.online) { toast('You need internet to delete this.'); return; }
+    if (waits(x.id)) { toast('This is still being saved. Try again in a moment.'); return; }
     remove({ id: x.id, title, op: { t, del: x.id }, hide() { d[list] = d[list].filter(y => y.id !== x.id); keep(); show(); renderMe(); },
       back() { d[list] = [x].concat(d[list].filter(y => y.id !== x.id)); if (list === 'les') byDay(d.les); else d.news.sort((a, b) => b.at - a.at); keep(); show(); }, done: refresh });
   }
 
-  async function send(op, btn, label, msg, before) {
-    saving++;
-    try {
-      return await busy(btn, label, async () => {
-        if (before && (await before()) === false) return false;
-        const j = await BHBC.call('save', { ops: [op] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: String(j.error || '').replace(/^Error: /, '') });
-        if (j.rejected) throw Object.assign(new Error('no'), { userMessage: 'Not saved. Only a teacher of this class can do this.' }); return true;
-      }, msg);
-    } finally { saving--; }
+  /* A change shows at once and goes to the spreadsheet in the background, in order. It is kept on this phone until it is saved,
+     so nothing is lost when the app is closed or the internet drops. Sending something twice does no harm: it has its own id. */
+  function later(op, was) { Q.push({ op: Object.assign({ bg: 1 }, op), was: was || null }); keep(); show(); tries = 0; pump(); }
+  async function pump() {
+    if (sending || !Q.length || !me()) return; clearTimeout(again); sending = true; let one = false;
+    while (Q.length) {
+      const part = Q.slice(0, one ? 1 : 10); let j = null, err = '';
+      try { j = await BHBC.call('save', { ops: part.map(q => q.op) }); } catch (e) { err = 'net'; }
+      if (!me()) break; // logged out meanwhile
+      if (j && !j.ok) err = String(j.error || 'It was not saved.').replace(/^Error: /, '');
+      if (j && j.ok && j.rejected && part.length > 1) { one = true; continue; } // find the one that was refused
+      if (err === 'net' || (err && ++tries < 3)) { // no answer: wait and try again
+        if (err === 'net' && !tries++) toast('Not saved yet. It is kept on this phone and will be sent when the internet is back.');
+        again = setTimeout(pump, Math.min(60, 4 * tries) * 1000); break;
+      }
+      Q.splice(0, part.length); keep(); tries = 0;
+      if (err || j.rejected) { missed = true; refused(part, err || 'Only a teacher of this class can do this.'); }
+      else if (j.later) BHBC.call('ssnotify').catch(() => {});
+    }
+    sending = false; show();
+    if (!Q.length && missed) { missed = false; refresh(); }
+  }
+  addEventListener('online', () => { tries = 0; pump(); });
+  // the words are not lost: the form opens again with them
+  function refused(part, why) {
+    const q = part[0], x = q.op.put, free = !document.querySelector('.modal:not([hidden])') && document.body.dataset.view === 'sschool';
+    if (!x || !free || part.length > 1) { toast('Not saved. ' + why); return; }
+    if (q.op.t === 'ssn') { openNews(x); N.was = q.was; $('snErr').textContent = 'Not saved. ' + why; }
+    else if (q.op.t === 'ssl') { openLesson(x); F.was = q.was; F.live = !!q.was && !q.was.draft; $('slErr').textContent = 'Not saved. ' + why; }
+    else { openKid(x); K.was = q.was; $('skDel').hidden = !q.was; $('skErr').textContent = 'Not saved. ' + why; }
   }
   const put = (list, x) => { d[list] = [x].concat(d[list].filter(y => y.id !== x.id)); };
 
@@ -218,12 +242,27 @@
   const ytTip = () => { const v = $('slYt').value.trim(); $('slYtTip').textContent = !v ? '' : ytId(v) ? 'Video found.' : 'This is not a YouTube video link.'; };
   $('slAct').oninput = dueBox; $('slYt').oninput = ytTip; $('slIn').addEventListener('input', () => { $('slErr').textContent = ''; });
   function drawFiles() {
-    $('slFiles').innerHTML = F.files.map((f, i) => `<div class="slf">${isPic(f) ? '<span class="slp"><img alt=""></span>' : DOC}<span><b>${esc(f.name)}</b><small>${kind(f)}${i === F.files.findIndex(isPic) ? ', shown on top of the lesson' : ''}</small></span><button type="button" class="linkb" data-i="${i}" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');
-    [...$('slFiles').children].forEach((n, i) => { const f = F.files[i], im = n.querySelector('img'); if (!im) return; if (f.file) im.src = f.url || (f.url = URL.createObjectURL(f.file)); else fileUrl(F.id, f).then(u => { im.src = u; }).catch(() => {}); });
+    $('slFiles').innerHTML = F.files.map((f, i) => `<div class="slf">${isPic(f) ? '<span class="slp"><img alt=""></span>' : DOC}<span><b>${esc(f.name)}</b><small>${kind(f)}${f.bad ? '. Not uploaded yet' : f.file ? '. Uploading…' : i === F.files.findIndex(isPic) ? ', shown on top of the lesson' : ''}</small></span><button type="button" class="linkb" data-i="${i}" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');
+    [...$('slFiles').children].forEach((n, i) => { const f = F.files[i], im = n.querySelector('img'); if (!im) return; if (f.file || f.url) im.src = f.url || (f.url = URL.createObjectURL(f.file)); else fileUrl(F.id, f).then(u => { im.src = u; }).catch(() => {}); });
     $('slUpP').hidden = $('slUpF').hidden = F.files.length >= MAX;
   }
+  // A photo or file is sent as soon as it is picked, three at a time, while the teacher is still typing.
+  let ups = 0; const line = [];
+  function sendUp(f) { f.bad = ''; f.up = new Promise(res => { line.push([f, res]); }); nextUp(); }
+  async function nextUp() {
+    if (ups >= 3 || !line.length) return; const [f, res] = line.shift(); if (f.off) { res(); nextUp(); return; } ups++;
+    try {
+      const j = await BHBC.call('ssfile', { name: f.name, mime: f.mime, data: await to64(f.file) }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error });
+      f.fid = j.fid; f.name = j.name || f.name; const blob = f.file; delete f.file; // this phone has it already: no need to fetch it again
+      mem.set(f.fid, Promise.resolve(URL.createObjectURL(blob))); caches.open(FILES).then(c => c.put('/ss-file/' + encodeURIComponent(f.fid), new Response(blob, { headers: { 'Content-Type': f.mime } }))).catch(() => {});
+      if (f.off) unused([f]);
+    } catch (e) { f.bad = e.userMessage || 'Check your internet connection.'; }
+    ups--; res(); if (F && F.files.includes(f)) { drawFiles(); if (F.tell) F.tell(); } nextUp();
+  }
+  // picked but not used after all: out of Drive again
+  function unused(files) { files.forEach(f => { f.off = true; }); const fids = files.filter(f => f.fid && f.mine).map(f => f.fid); if (fids.length) BHBC.call('ssdrop', { fids }).catch(() => {}); }
   const free = f => { if (f.url) { URL.revokeObjectURL(f.url); delete f.url; } };
-  $('slFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { F.files.splice(+b.dataset.i, 1).forEach(free); drawFiles(); } };
+  $('slFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const x = F.files.splice(+b.dataset.i, 1); unused(x); x.forEach(free); drawFiles(); } };
   const pick = async e => {
     const got = [...e.target.files], form = F, say = []; e.target.value = ''; $('slErr').textContent = ''; lock(true);
     for (const f0 of got) {
@@ -231,25 +270,29 @@
       const f = /^image\//.test(f0.type) ? await smaller(f0) : f0;
       if (!/^(image\/|application\/(pdf|msword|vnd\.ms-(excel|powerpoint)|vnd\.openxmlformats))/.test(f.type || '')) { say.push(f0.name + ' can’t be added. Use a photo, PDF, Word, Excel or PowerPoint file.'); continue; }
       if (f.size > MAX_MB * 1048576) { say.push(f0.name + ' is over ' + MAX_MB + ' MB.'); continue; }
-      form.files.push({ file: f, name: f.name, mime: f.type });
+      const x = { file: f, name: f.name, mime: f.type, mine: true }; form.files.push(x); sendUp(x);
     }
-    if (form !== F || $('slModal').hidden) return; lock(false); $('slErr').textContent = say.join(' '); drawFiles();
+    if (form !== F || $('slModal').hidden) { if (form.end) unused(form.files); return; } lock(false); $('slErr').textContent = say.join(' '); drawFiles();
   };
   $('slPickP').addEventListener('change', pick); $('slPickF').addEventListener('change', pick);
   $('ssAddL').onclick = () => openLesson(null);
-  $('slCancel').onclick = () => { if (F.sending) F.stop = true; closeModal('slModal'); };
+  $('slCancel').onclick = () => { F.stop = F.end = true; unused(F.files); F.files.forEach(free); closeModal('slModal'); };
   async function saveLesson(draft, btn) {
     const msg = $('slErr'), title = $('slTitle').value.trim(), dv = $('slDay').value, link = $('slYt').value.trim(), yt = ytId(link), act = $('slAct').value.trim(), form = F; msg.textContent = '';
     const no = (t, id) => { msg.textContent = t; $(id).focus(); };
     if (!title) return no('Give the lesson a title.', 'slTitle'); if (!dv) return no('Choose the Sunday.', 'slDay'); if (link && !yt) return no('Paste the YouTube link of the video, or leave it empty.', 'slYt');
     const k = v => v.split('-').map(Number).join('-'), p = { id: form.id, c: form.c, k: k(dv), title, pas: $('slPas').value.trim(), verse: $('slVerse').value.trim(), text: $('slText').value.trim(), yt, act, due: act && $('slDue').value ? k($('slDue').value) : '', draft };
     const other = btn === $('slSave') ? $('slDraft') : $('slSave'); form.sending = true; other.disabled = true; $('slIn').inert = true;
-    const ok = await send({ t: 'ssl', put: p }, btn, draft || form.live ? 'Saving…' : 'Posting…', msg, async () => { if ((await uploadAll(form.files, 'ssfile', btn, form)) === false) return false; p.files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime })); });
-    form.sending = false; if (form === F) { other.disabled = false; $('slIn').inert = false; }
-    if (!ok) { if (form.stop) toast('Stopped. The lesson was not ' + (draft || form.live ? 'saved.' : 'posted.')); return; }
-    form.files.forEach(free); if (form === F && !form.stop) closeModal('slModal');
-    put('les', Object.assign({}, p, { by: form.was ? form.was.by : me(), at: form.live ? form.was.at : Date.now(), draft: draft && !form.live })); byDay(d.les); keep(); show();
-    toast(draft ? 'Draft saved. Only teachers see it.' : form.live ? 'Lesson saved.' : 'Lesson posted to ' + NAME[p.c] + '.'); refresh();
+    // usually everything is uploaded by now; what failed gets one more try
+    const old = btn.innerHTML, count = () => form.files.filter(f => !f.file).length; btn.disabled = true; form.files.filter(f => f.file && f.bad).forEach(sendUp);
+    form.tell = () => { if (form === F && form.files.some(f => f.file)) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (form.files.length > 1 ? 'Uploading ' + Math.min(count() + 1, form.files.length) + ' of ' + form.files.length + '…' : 'Uploading…'); };
+    form.tell(); await Promise.all(form.files.map(f => f.up)); form.tell = null; form.sending = false;
+    if (form === F) { btn.disabled = false; btn.innerHTML = old; other.disabled = false; $('slIn').inert = false; }
+    if (form.stop) return;
+    const bad = form.files.filter(f => f.file); if (bad.length) { msg.textContent = 'Not uploaded: ' + bad.map(f => f.name).join(', ') + '. ' + (bad[0].bad || '') + ' Tap the button to try again.'; drawFiles(); return; }
+    p.files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime })); form.files.forEach(free); closeModal('slModal');
+    put('les', Object.assign({}, p, { by: form.was ? form.was.by : me(), at: form.live ? form.was.at : Date.now(), draft: draft && !form.live })); byDay(d.les); later({ t: 'ssl', put: p }, form.was);
+    toast(draft ? 'Draft saved. Only teachers see it.' : form.live ? 'Lesson saved.' : 'Lesson posted to ' + NAME[p.c] + '.');
   }
   $('slSave').onclick = e => saveLesson(false, e.currentTarget); $('slDraft').onclick = e => saveLesson(true, e.currentTarget);
 
@@ -257,11 +300,10 @@
   let N = null;
   function openNews(n) { N = { id: n ? n.id : newId(), c: n ? n.c : W.c, was: n || null }; $('snHead').textContent = (n ? 'Change news, ' : 'Write news, ') + NAME[N.c]; $('snText').value = n ? n.text : ''; $('snErr').textContent = ''; $('snSave').textContent = n ? 'Save' : 'Post to ' + NAME[N.c]; openModal('snModal', 'snText'); }
   $('ssAddN').onclick = () => openNews(null); $('snCancel').onclick = () => closeModal('snModal');
-  $('snSave').onclick = async e => {
+  $('snSave').onclick = () => {
     const text = $('snText').value.trim(), n = N; $('snErr').textContent = ''; if (!text) { $('snErr').textContent = 'Write something first.'; $('snText').focus(); return; }
-    if (!(await send({ t: 'ssn', put: { id: n.id, c: n.c, text } }, e.currentTarget, n.was ? 'Saving…' : 'Posting…', $('snErr')))) return;
-    put('news', { id: n.id, c: n.c, text, by: n.was ? n.was.by : me(), at: n.was ? n.was.at : Date.now() }); d.news.sort((a, b) => b.at - a.at); keep(); show();
-    if (n === N) closeModal('snModal'); toast(n.was ? 'News saved.' : 'News posted to ' + NAME[n.c] + '.'); refresh();
+    put('news', { id: n.id, c: n.c, text, by: n.was ? n.was.by : me(), at: n.was ? n.was.at : Date.now() }); d.news.sort((a, b) => b.at - a.at); closeModal('snModal'); later({ t: 'ssn', put: { id: n.id, c: n.c, text } }, n.was);
+    toast(n.was ? 'News saved.' : 'News posted to ' + NAME[n.c] + '.');
   };
 
   /* ---------- a child ---------- */
@@ -283,19 +325,17 @@
   $('skPeople').onchange = e => { if (e.target.checked) K.p.add(e.target.value); else K.p.delete(e.target.value); drawKid(); };
   $('skSearch').oninput = e => { const q = e.target.value.trim().toLowerCase(); [...$('skPeople').children].forEach(l => { l.hidden = !l.textContent.toLowerCase().includes(q); }); };
   $('ssAddC').onclick = () => openKid(null); $('skCancel').onclick = () => closeModal('skModal');
-  $('skSave').onclick = async e => {
+  $('skSave').onclick = () => {
     const n = $('skName').value.trim().replace(/\s+/g, ' '), k = K, x = { id: k.id, n, c: k.c, p: [...k.p], u: k.c === 'juniors' ? $('skUser').value : '' }; $('skErr').textContent = '';
     if (!n) { $('skErr').textContent = 'Type the child’s first name.'; $('skName').focus(); return; } if (x.p.length > 6) { $('skErr').textContent = 'Choose up to 6 people.'; return; }
-    if (!(await send({ t: 'ssc', put: x }, e.currentTarget, 'Saving…', $('skErr')))) return;
     d.kids = d.kids || []; d.studs = (d.studs || []).concat(k.was && k.was.u ? [k.was.u] : []).filter(s => s !== x.u); put('kids', x); if (!teaches(x.c)) d.kids = d.kids.filter(y => y.id !== x.id);
-    keep(); show(); if (k === K) closeModal('skModal'); toast(k.was ? n + ' saved.' : n + ' added to ' + NAME[x.c] + '.'); refresh();
+    closeModal('skModal'); later({ t: 'ssc', put: x }, k.was); toast(k.was ? n + ' saved.' : n + ' added to ' + NAME[x.c] + '.');
   };
-  $('skDel').onclick = async e => {
+  $('skDel').onclick = () => {
     const k = K.was; if (!k || !confirm('Remove ' + k.n + ' from ' + NAME[k.c] + '? The parents won’t see this class any more, unless they have another child in it.')) return;
-    if (!(await send({ t: 'ssc', del: k.id }, e.currentTarget, 'Removing…', $('skErr')))) return;
-    d.kids = d.kids.filter(y => y.id !== k.id); keep(); show(); closeModal('skModal'); toast('Removed ' + k.n + '.'); refresh();
+    d.kids = d.kids.filter(y => y.id !== k.id); if (k.u) d.studs = (d.studs || []).concat(k.u); closeModal('skModal'); later({ t: 'ssc', del: k.id }); toast('Removed ' + k.n + '.');
   };
 
   renderMe(); if (typeof window.applyAccess === 'function') applyAccess(); // the page shows up in the tabs once this file knows the classes
-  show();
+  show(); pump(); // what was not saved yet when the app was closed
 })();

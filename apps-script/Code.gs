@@ -93,10 +93,10 @@ function props_() {
   return { getProperty: function (k) { return !MEMO_.quick ? p.getProperty(k) : Object.prototype.hasOwnProperty.call(q, k) ? q[k] : null; }, getProperties: function () { return p.getProperties(); },
     setProperty: function (k, v) { MEMO_.quick = null; return p.setProperty(k, v); }, deleteProperty: function (k) { MEMO_.quick = null; return p.deleteProperty(k); } };
 }
-function lock_() { MEMO_.quick = null; return LockService.getScriptLock(); }
+function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService.getScriptLock(); }
 
 function handle_(req) {
-  if (/^(login|load)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (/^(login|load|save|ssfile|ssget|ssnotify)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
   pmImport27_();
@@ -106,7 +106,7 @@ function handle_(req) {
   switch (req.action) {
     // the log-in screen asks this while the person types: the data is then ready for them
     case 'ver': if (req.warm) try { base_(); } catch (e) { console.error('warm: ' + e); }
-      return { ok: true, ver: ver_(), cm: cmVer_() };
+      return { ok: true, ver: ver_(), cm: cm_() };
     case 'login': return login_(req);
     case 'logout': {
       // this phone stops getting the person's notices
@@ -117,7 +117,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|mepic|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -125,7 +125,7 @@ function handle_(req) {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
       var st = stamp_(me);
       if (req.have && req.have === st) {
-        var same = { ok: true, same: true, stamp: st, ver: ver_(), cm: cmVer_(), wtAdd: true, me: { name: me.name, access: me.access, tabs: me.tabs } };
+        var same = { ok: true, same: true, stamp: st, ver: ver_(), cm: cm_(), wtAdd: true, me: { name: me.name, access: me.access, tabs: me.tabs } };
         return same;
       }
       return loadAll_(me, st);
@@ -145,6 +145,8 @@ function handle_(req) {
     case 'pcget': return pcGet_(me, req);
     case 'ssfile': return ssFile_(me, req);
     case 'ssget': return ssGet_(me, req);
+    case 'ssdrop': return ssDrop_(me, req);
+    case 'ssnotify': return ssNotify_(me);
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
@@ -206,8 +208,8 @@ function base_(fresh) {
   pmSeed_();
   MEMO_.grid = [];
   b = { ver: v, all: readAll_(), pm: pmRead_(), pmLists: pmLists_(), fin: finRead_(), survDefs: survDefs_().list, survAns: survAnswers_(), mins: minRead_(),
-    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_(), ann: annRead_(), grps: grpRead_(), pc: pcRead_(), ss: ssRead_() };
-  MEMO_.cms = null; pccAll_(); pcFull_(true); // read from the same copy of the tabs, ready for whoever opens a post
+    cal: calRead_().map(function (e) { delete e.row; return e; }), links: linksRead_(), ann: annRead_(), grps: grpRead_(), pc: pcRead_() };
+  MEMO_.ss = null; ssAll_(); MEMO_.cms = null; pccAll_(); pcFull_(true); // read from the same copy of the tabs, ready for whoever opens a post
   MEMO_.grid = null;
   annNext_(b.ann);
   cachePut_(key, b, BASE_SECS);
@@ -411,7 +413,7 @@ function tz_() { return MEMO_.tz || (MEMO_.tz = ss_().getSpreadsheetTimeZone());
 function key_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-M-d'); }
 function dateOf_(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function ver_() { return MEMO_.ver || (MEMO_.ver = +(props_().getProperty('ver') || 1)); }
-function bump_() { delete MEMO_.ver; MEMO_.quick = null; var v = ver_() + 1; props_().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
+function bump_() { delete MEMO_.ver; MEMO_.quick = null; MEMO_.ss = null; var v = ver_() + 1; props_().setProperty('ver', String(v)); MEMO_.ver = v; return v; }
 
 // Singers: three places a Sunday, up to six. Places 4 to 6 live in three columns at the far right of the Schedule tab
 // (after "Set by hand"), so sheets set up before this keep their layout.
@@ -491,17 +493,17 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's12'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's13'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
-  var d = loadFor_(me); d.stamp = st; d.cm = cmVer_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
+  var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
 }
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = props_().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = props_().getProperty('ms_' + me.user) || '';
   seen += props_().getProperty('as_' + me.user) || '';
-  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_';
+  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_' + ssVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -545,7 +547,7 @@ function loadFor_(me) {
 /* ===================== saving ===================== */
 
 function save_(me, ops) {
-  var lock = lock_(), res, pushAll = false, pushMine = false;
+  var lock = lock_(), res, pushAll = false, pushMine = false, later = false;
   lock.waitLock(25000);
   try {
     var log = [], soft = [], rejected = 0, cells = [], outOps = [], info = {};
@@ -569,7 +571,8 @@ function save_(me, ops) {
         soft = soft.concat(cl); // in the change log, without making everyone's data new
       } else if (op.t === 'ssl' || op.t === 'ssn' || op.t === 'ssc') {
         var sl2 = writeSS_(me, op); if (!sl2) { rejected++; return; }
-        log = log.concat(sl2.log); if (sl2.push) pushAll = true;
+        soft = soft.concat(sl2.log); // in the change log, without making everyone's data new
+        if (sl2.push) { if (op.bg) later = true; else pushAll = true; }
       } else if (op.t === 'grp') {
         if (me.access !== 'super') { rejected++; return; }
         log = log.concat(writeGrp_(me, op));
@@ -636,6 +639,7 @@ function save_(me, ops) {
     }
     var v = log.length ? bump_() : ver_();
     res = { ok: true, ver: v, rejected: rejected, info: info };
+    if (later) { props_().setProperty('annPush', '1'); res.later = true; } // the app asks for the notices right after ('ssnotify'); if it was closed, the timer sends them
   } finally { lock.releaseLock(); }
   // phone notices, after the lock so other saves don't wait; a failure here never undoes the save
   try { if (pushAll) res.pushed = pushNew_(me); else if (pushMine) noteMine_(me); } catch (e) { console.error('push: ' + e); }
@@ -1766,6 +1770,7 @@ function pccList_(rows) {
 // makes the script read the whole spreadsheet again, 4 to 5 seconds); 'cmVer' is part of the stamp instead. An edit in the sheet raises
 // the version, and with it the comments are read again.
 function cmVer_() { return MEMO_.cmv || (MEMO_.cmv = props_().getProperty('cmVer') || '0'); }
+function cm_() { return cmVer_() + '.' + ssVer_(); } // what an open app compares, to see new comments and class changes
 function pccKey_() { return 'cms_' + ver_() + '_' + cmVer_(); }
 function pccMap_(rows) {
   var m = {}; rows.forEach(function (c) { (m[c.post] = m[c.post] || []).push(c); });
@@ -2006,23 +2011,39 @@ function sslRow_(r) {
     by: String(r[9]).trim(), byU: x.byU || '', draft: /^draft/i.test(String(r[10])) || !(r[11] instanceof Date), at: r[11] instanceof Date ? r[11].getTime() : 0, files: x.files || [] };
 }
 function ssnRow_(r) { var x = json_(r[5], {}); return { id: String(r[4]).trim(), at: r[0] instanceof Date ? r[0].getTime() : 0, c: ssCls_(r[1]), text: String(r[2]), by: String(r[3]).trim(), byU: x.byU || '' }; }
+// The classes have a version and a stored copy of their own (like the comments), so a new child, lesson or news item
+// doesn't make the script read all the other tabs again.
+function ssVer_() { return MEMO_.ssv || (MEMO_.ssv = props_().getProperty('ssVer') || '0'); }
+function ssKey_() { return 'ssd_' + STAMP_V + '_' + ver_() + '_' + ssVer_(); }
+function ssAll_() {
+  if (MEMO_.ss) return MEMO_.ss;
+  var key = ssKey_(), o = MEMO_.grid ? null : cacheGet_(key); // the key is taken before the tabs are read
+  if (!o) { o = ssMake_(ssRows_(T_SSC, 6), ssRows_(T_SSL, 14), ssRows_(T_SSN, 6)); cachePut_(key, o, 21600); }
+  return (MEMO_.ss = o);
+}
+// one tab changed: rows is what it holds now
+function ssFresh_(t, rows) {
+  var o = ssAll_(), n = ssMake_(t === 'ssc' ? rows : [], t === 'ssl' ? rows : [], t === 'ssn' ? rows : []), k = { ssc: 'kids', ssl: 'les', ssn: 'news' }[t];
+  o[k] = n[k]; SpreadsheetApp.flush(); MEMO_.ssv = Utilities.getUuid().slice(0, 8);
+  cachePut_(ssKey_(), o, 21600); props_().setProperty('ssVer', MEMO_.ssv);
+}
 // the last six months go to the phones; older lessons and news stay in the spreadsheet
-function ssRead_() {
+function ssMake_(kids, les, news) {
   var from = Date.now() - SS_DAYS * 864e5;
-  return { kids: ssRows_(T_SSC, 6).map(sscRow_).filter(function (c) { return c.id && c.n && c.c; }),
-    les: ssRows_(T_SSL, 14).map(sslRow_).filter(function (l) { return l.id && l.c && l.k && dateOf_(l.k).getTime() > from; }).sort(function (a, b) { return dateOf_(a.k) - dateOf_(b.k); }),
-    news: ssRows_(T_SSN, 6).map(ssnRow_).filter(function (n) { return n.id && n.c && n.at > from; }).sort(function (a, b) { return b.at - a.at; }) };
+  return { kids: kids.map(sscRow_).filter(function (c) { return c.id && c.n && c.c; }),
+    les: les.map(sslRow_).filter(function (l) { return l.id && l.c && l.k && dateOf_(l.k).getTime() > from; }).sort(function (a, b) { return dateOf_(a.k) - dateOf_(b.k); }),
+    news: news.map(ssnRow_).filter(function (n) { return n.id && n.c && n.at > from; }).sort(function (a, b) { return b.at - a.at; }) };
 }
 // teach: classes this person teaches; look: classes of their own children (or, for a student, their own class)
 function ssRole_(u, b) {
   if (!SS_OPEN && u.access !== 'super') return { teach: [], look: [], mine: [] };
-  if (u.access === 'student') return { teach: [], look: ['juniors'], mine: (b.ss.kids || []).filter(function (c) { return c.u === u.user && c.c === 'juniors'; }) };
-  var team = b.all.team || {}, mine = (b.ss.kids || []).filter(function (c) { return c.par.indexOf(u.user) >= 0; });
+  if (u.access === 'student') return { teach: [], look: ['juniors'], mine: (ssAll_().kids).filter(function (c) { return c.u === u.user && c.c === 'juniors'; }) };
+  var team = b.all.team || {}, mine = (ssAll_().kids).filter(function (c) { return c.par.indexOf(u.user) >= 0; });
   return { teach: TEACH.filter(function (c) { return u.access === 'super' || (team[c] || []).indexOf(u.name) >= 0; }), look: TEACH.filter(function (c) { return mine.some(function (k) { return k.c === c; }); }), mine: mine };
 }
 function ssNews_(b) {
   var now = Date.now(); // what can still be new: this week's lesson and later ones, and news of two weeks
-  return b.ss.les.filter(function (l) { return !l.draft && l.at > now - MIN_NEW_DAYS * 864e5 && dateOf_(l.k).getTime() > now - 7 * 864e5; }).concat(b.ss.news.filter(function (n) { return n.at > now - 14 * 864e5; }));
+  return ssAll_().les.filter(function (l) { return !l.draft && l.at > now - MIN_NEW_DAYS * 864e5 && dateOf_(l.k).getTime() > now - 7 * 864e5; }).concat(ssAll_().news.filter(function (n) { return n.at > now - 14 * 864e5; }));
 }
 function ssNew_(u, b) {
   var look = ssRole_(u, b).look, seen = null; if (!look.length) return [];
@@ -2035,12 +2056,12 @@ function ssFor_(me, b) {
   ssNew_(me, b).forEach(function (x) { isNew[x.id] = 1; });
   var out1 = function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k !== 'byU') o[k] = x[k]; }); if (isNew[x.id]) o.fresh = true; return o; };
   cls.forEach(function (c) { t[c] = (team[c] || []).filter(String); });
-  var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return { n: c.n, c: c.c }; }), les: b.ss.les.filter(inCls).map(out1), news: b.ss.news.filter(inCls).map(out1) };
+  var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return { n: c.n, c: c.c }; }), les: ssAll_().les.filter(inCls).map(out1), news: ssAll_().news.filter(inCls).map(out1) };
   if (!SS_OPEN) out.only = true; // the page says so
   if (r.teach.length) { // the children, and the people a teacher can choose as parents: names only
     var name = {}, rows = accessRows_(); rows.forEach(function (a) { name[a.user] = a.name; });
-    out.kids = b.ss.kids.filter(function (c) { return r.teach.indexOf(c.c) >= 0; }).map(function (c) { return { id: c.id, n: c.n, c: c.c, p: c.par.map(function (u) { return name[u]; }).filter(Boolean), u: name[c.u] || '' }; });
-    var used = {}; b.ss.kids.forEach(function (c) { if (c.u) used[c.u] = 1; });
+    out.kids = ssAll_().kids.filter(function (c) { return r.teach.indexOf(c.c) >= 0; }).map(function (c) { return { id: c.id, n: c.n, c: c.c, p: c.par.map(function (u) { return name[u]; }).filter(Boolean), u: name[c.u] || '' }; });
+    var used = {}; ssAll_().kids.forEach(function (c) { if (c.u) used[c.u] = 1; });
     out.people = rows.filter(function (a) { return a.access !== 'student'; }).map(function (a) { return a.name; });
     out.studs = rows.filter(function (a) { return a.access === 'student' && !used[a.user]; }).map(function (a) { return a.name; });
   }
@@ -2068,12 +2089,23 @@ function ssFile_(me, req) {
   if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
   if (!ANN_MIME.test(mime)) return { ok: false, error: 'Add a photo, a PDF, or a Word, Excel or PowerPoint file.' };
   var fo = ssFolder_(), f = fo.createFile(Utilities.newBlob(bytes, mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File'));
-  CacheService.getScriptCache().put('annup_' + f.getId(), fo.getId(), 21600);
+  var up = {}; up['annup_' + f.getId()] = fo.getId(); up['ssup_' + f.getId()] = me.user; CacheService.getScriptCache().putAll(up, 21600);
   return { ok: true, fid: f.getId(), name: f.getName() };
+}
+// req: { fids }. Files are sent as soon as they are picked; these were not used after all. Only one's own, and never one a lesson has.
+function ssDrop_(me, req) {
+  var c = CacheService.getScriptCache(), used = {}; ssAll_().les.forEach(function (l) { l.files.forEach(function (f) { used[f.fid] = 1; }); });
+  (req.fids || []).slice(0, 20).map(String).forEach(function (f) { if (!used[f] && c.get('ssup_' + f) === me.user) { c.removeAll(['ssup_' + f, 'annup_' + f]); ssTrash_(f); } });
+  return { ok: true };
+}
+// the notices for a new lesson or news, asked for right after the save so that the save itself is quick
+function ssNotify_(me) {
+  var pr = props_(); if (!pr.getProperty('annPush')) return { ok: true };
+  pr.deleteProperty('annPush'); return { ok: true, pushed: pushNew_(me) };
 }
 // req: { id: lesson, fid }. The file itself, for people who can see that lesson.
 function ssGet_(me, req) {
-  var b = base_(), r = ssRole_(me, b), l = b.ss.les.filter(function (x) { return x.id === String(req.id); })[0];
+  var b = base_(), r = ssRole_(me, b), l = ssAll_().les.filter(function (x) { return x.id === String(req.id); })[0];
   var f = l && (r.teach.indexOf(l.c) >= 0 || (!l.draft && r.look.indexOf(l.c) >= 0)) && l.files.filter(function (x) { return x.fid === String(req.fid); })[0];
   if (!f) return { ok: false, gone: true, error: 'This file is no longer here.' };
   try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(f.fid).getBlob().getBytes()), mime: f.mime, name: f.name }; } catch (e) { return { ok: false, error: 'The file could not be opened.' }; }
@@ -2085,13 +2117,15 @@ function writeSS_(me, op) {
   var team = base_().all.team || {}, can = function (c) { return !!SS_NAME[c] && (me.access === 'super' || (SS_OPEN && me.access !== 'student' && (team[c] || []).indexOf(me.name) >= 0)); };
   if (!can('kids') && !can('juniors')) return null;
   var T = { ssl: [T_SSL, SSL_HEAD, sslRow_, 12], ssn: [T_SSN, SSN_HEAD, ssnRow_, 4], ssc: [T_SSC, SSC_HEAD, sscRow_, 4] }[op.t], w = T[1].length;
-  var sh = survSheet_(T[0], T[1], [w - 1, w]), last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, w).getValues() : [];
+  var sh = ss_().getSheetByName(T[0]), all = sh ? sh.getDataRange().getValues() : []; // the tab is read once
+  if (!sh || !String((all[0] || [''])[0]).trim()) { sh = survSheet_(T[0], T[1], [w - 1, w]); all = [T[1]]; }
+  var last = all.length, rows = all.slice(1).map(function (r) { r = r.slice(0, w); while (r.length < w) r.push(''); return r; });
   var x = op.put || {}, key = String(op.del || x.id || ''), i = -1; rows.forEach(function (r, n) { if (key && String(r[T[3]]) === key) i = n; });
   var was = i >= 0 ? T[2](rows[i]) : null, L = 'Children’s Sunday School, ';
   if (was && !can(was.c)) return null;
   if (op.del) {
     if (!was) return { log: [] };
-    sh.deleteRow(i + 2); if (was.files) was.files.forEach(function (f) { ssTrash_(f.fid); });
+    sh.deleteRow(i + 2); rows.splice(i, 1); ssFresh_(op.t, rows); if (was.files) was.files.forEach(function (f) { ssTrash_(f.fid); });
     return { log: [L + SS_NAME[was.c] + ': deleted ' + (op.t === 'ssl' ? 'the lesson “' + was.title + '”' : op.t === 'ssn' ? 'class news' : 'a child from the class list')] };
   }
   var c = String(x.c), now = new Date(), id = key.slice(0, 40), out, res; if (!id || !SS_NAME[c]) return null;
@@ -2105,14 +2139,14 @@ function writeSS_(me, op) {
     out = [dateOf_(x.k), SS_NAME[c], title, str_(x.pas, 120), str_(x.verse, 400), str_(x.text, 3000), yt ? 'https://youtu.be/' + yt : '', act, act && day.test(String(x.due)) ? dateOf_(x.due) : '',
       was ? was.by : me.name, draft ? 'Draft' : 'Posted', draft ? '' : live ? new Date(was.at) : now, id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, files: files })];
     res = { log: draft ? [] : [L + SS_NAME[c] + ': ' + (live ? 'changed' : 'posted') + ' the lesson “' + title + '”'], push: !draft && !live };
-    if (draft) res.log = [L + SS_NAME[c] + ': saved a draft']; // the log also makes the data new, so the other teachers see the draft
+    if (draft) res.log = [L + SS_NAME[c] + ': saved a draft'];
     if (was) was.files.forEach(function (f) { if (!files.some(function (y) { return y.fid === f.fid; })) ssTrash_(f.fid); });
   } else if (op.t === 'ssn') {
     var text = str_(x.text, 2000); if (!text) return null;
     out = [was ? new Date(was.at) : now, SS_NAME[c], text, was ? was.by : me.name, id, JSON.stringify({ byU: was ? was.byU : me.user })];
     res = { log: [L + SS_NAME[c] + ': ' + (was ? 'changed' : 'posted') + ' class news'], push: !was };
   } else {
-    var n = str_(x.n, 40).replace(/\s+/g, ' '), acc = accessRows_(true), user = function (nm, st) { var a = acc.filter(function (y) { return y.name === String(nm) && (y.access === 'student') === st; })[0]; return a ? a.user : ''; }; if (!n) return null;
+    var n = str_(x.n, 40).replace(/\s+/g, ' '), acc = accessRows_(), user = function (nm, st) { var a = acc.filter(function (y) { return y.name === String(nm) && (y.access === 'student') === st; })[0]; return a ? a.user : ''; }; if (!n) return null;
     var par = (Array.isArray(x.p) ? x.p : []).slice(0, 6).map(function (nm) { return user(nm, false); }).filter(String), own = c === 'juniors' && x.u ? user(x.u, true) : '';
     if (own && rows.some(function (r, m) { return m !== i && json_(r[5], {}).u === own; })) return null; // one log-in, one child
     out = [n, SS_NAME[c], par.map(function (u) { return acc.filter(function (y) { return y.user === u; })[0].name; }).join(', '), own ? String(x.u) : '', id, JSON.stringify({ par: par, u: own })];
@@ -2122,6 +2156,7 @@ function writeSS_(me, op) {
   sh.getRange(row, 1, 1, w).setNumberFormat('@');
   (op.t === 'ssl' ? [1, 9, 12] : op.t === 'ssn' ? [1] : []).forEach(function (k) { sh.getRange(row, k).setNumberFormat('d mmm yyyy'); });
   sh.getRange(row, 1, 1, w).setValues([out]);
+  rows[row - 2] = out; ssFresh_(op.t, rows);
   return res;
 }
 // a user name changed (to) or was removed (to is empty)

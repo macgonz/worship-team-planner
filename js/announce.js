@@ -280,6 +280,6 @@
     d.groups = d.groups.filter(x => x !== g); keep(); closeModal('grModal'); drawGroups(); toast('Group removed.'); refresh();
   };
 
-  Object.assign(BHBC_POST, { smaller, uploadAll }); // for Pastor's Corner
+  Object.assign(BHBC_POST, { smaller, uploadAll, to64 }); // for Pastor's Corner
   render(); drawGroups();
 })();
