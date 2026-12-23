@@ -500,7 +500,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's17'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's18'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2262,7 +2262,7 @@ function prnUser_(from, to) {
 // "Sunday School Lessons" and "Sunday School News": one row each. Parents get only their children's class and never the list of
 // children; a child of the Juniors with an own log-in (Access level "Junior student") gets only the Juniors class.
 // Files stay in a private Drive folder (SS_FOLDER_ID); there are no links, they go out through 'ssget' to people of that class.
-var SS_OPEN = false; // false: only Super Users see and use it. true: teachers, parents and Junior students too
+var SS_OPEN = true; // true: teachers, parents and Junior students see it; teachers (and Super Users) edit. false: only Super Users see and use it
 var SS_NAME = { kids: 'Kids', juniors: 'Juniors' }, SS_DAYS = 183, SS_FILES = 10;
 var SSC_HEAD = ['First name', 'Class', 'Parents', 'Own log-in', 'ID', 'For the app'];
 var SSL_HEAD = ['Sunday', 'Class', 'Title', 'Bible passage', 'Memory verse', 'Lesson', 'YouTube', 'Activity at home', 'Due', 'By', 'Status', 'Posted on', 'ID', 'For the app'];
