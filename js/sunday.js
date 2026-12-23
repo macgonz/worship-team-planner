@@ -1,11 +1,11 @@
 /* Hopefuls tab: Children's Sunday School. Two classes, Kids and Juniors, each with news, lessons and (teachers only) the children.
    Teachers come from the Kids and Juniors lists; parents and Junior students see only their own class. The script decides what each
    person gets and checks every change. Files are private: they come through the script ('ssget') and are kept on this phone.
-   Work: a parent or Junior hands in a photo or an answer ('ssw'), a teacher gives stars and a note ('ssg') or reminds the others ('ssr').
+   Work: a parent or Junior hands in a photo, a video clip or an answer ('ssw'), a teacher gives stars and a note ('ssg') or reminds the others ('ssr').
    Address: #sschool?c=kids&t=news|lessons|children&l=<lesson id>&w=1 (w: check the work of that lesson) */
 'use strict';
 (function () {
-  const SKEY = 'bhbc-ss', FILES = 'bhbc-ss', MAX = 10, MAX_MB = 10;
+  const SKEY = 'bhbc-ss', FILES = 'bhbc-ss', MAX = 10, MAX_MB = 10, CLIP_MB = 60, PIECE = 6 * 1048576; // a video clip goes up and comes back in pieces
   const NAME = { kids: 'Kids', juniors: 'Juniors' }, AGES = { kids: 'Ages 4 to 7', juniors: 'Ages 8 to 12' };
   const { when, low, text: links, smaller, to64, remove, gone } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
@@ -17,7 +17,7 @@
   const long = k => fmt(day(k), { weekday: 'long', month: 'long', day: 'numeric' });
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b || a + 's');
   const ytId = u => { const m = String(u || '').trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/); return m ? m[1] : ''; };
-  const isPic = f => /^image\//.test(f.mime);
+  const isPic = f => /^image\//.test(f.mime), isClip = f => /^video\//.test(f.mime), mb = n => Math.max(1, Math.round(n / 1048576)) + ' MB';
   const kind = f => isPic(f) ? 'Photo' : /pdf/.test(f.mime) ? 'PDF' : /word/.test(f.mime) ? 'Word file' : /excel|sheet/.test(f.mime) ? 'Excel file' : /powerpoint|presentation/.test(f.mime) ? 'PowerPoint file' : 'File';
   const svg = p => `<svg class="ssi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const CHEV = svg('<path d="M9 6l6 6-6 6"/>'), DOC = svg('<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>'), PLAY = svg('<rect x="3" y="5" width="18" height="14" rx="1.500"/><path d="M10 9l5 3-5 3z"/>'), PEN = svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>');
@@ -75,6 +75,31 @@
       return URL.createObjectURL(blob);
     })();
     mem.set(f.fid, go); go.catch(() => mem.delete(f.fid)); return go;
+  }
+  // A video clip: its pieces, two at a time, put together again. Only fetched when someone taps play, and not stored on the phone.
+  function clipUrl(id, f, tell) {
+    if (mem.has(f.fid)) return mem.get(f.fid);
+    const go = (async () => {
+      const ids = [f.fid, ...(f.more || [])], got = []; let next = 0, done = 0;
+      const run = async () => { while (next < ids.length) {
+        const i = next++, j = await BHBC.call('ssget', { w: id, fid: ids[i] }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error });
+        const bin = atob(j.data), b = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) b[k] = bin.charCodeAt(k); got[i] = b; tell(Math.round(++done / ids.length * 100));
+      } };
+      await Promise.all([run(), run()]); return URL.createObjectURL(clipBlob(got, f.mime));
+    })();
+    mem.set(f.fid, go); go.catch(() => mem.delete(f.fid)); return go;
+  }
+  const clipBlob = (parts, mime) => new Blob(parts, { type: /quicktime/.test(mime) ? 'video/mp4' : mime }); // an iPhone's .mov plays elsewhere under this name
+  const clipTile = (w, f) => `<button type="button" class="ssclip" data-clip="${esc(w.id)}" aria-label="Play the video clip of ${esc(w.n)}">${PLAY}<span>${f.size ? 'Play video clip, ' + mb(f.size) : 'Play video clip'}</span></button>`;
+  // the button turns into the video, right where it is
+  async function playClip(b, w) {
+    const f = w && w.files.find(isClip), t = b.querySelector('span'); if (!f || b.disabled) return; const was = t.textContent; b.disabled = true; t.textContent = 'Getting the video…';
+    try {
+      const u = await clipUrl(w.id, f, p => { t.textContent = 'Getting the video, ' + p + '%'; }); if (!b.isConnected) return;
+      const v = document.createElement('video'); v.className = 'ssfilm'; v.controls = true; v.playsInline = true; v.setAttribute('aria-label', 'Video clip of ' + w.n);
+      v.onerror = () => { const a = document.createElement('button'); a.type = 'button'; a.className = 'ssclip'; a.innerHTML = PLAY + '<span>This phone can’t play this clip. Tap to save it.</span>'; a.onclick = async e => { e.stopPropagation(); saveFile(f.name || 'Video clip.mp4', await (await fetch(u)).blob()); }; v.replaceWith(a); };
+      v.src = u; b.replaceWith(v); v.play().catch(() => {}); // some phones want one more tap
+    } catch (x) { b.disabled = false; t.textContent = was; toast(x.userMessage || 'The video could not be shown. Check your internet connection.'); }
   }
   // the photos on the page fill in as they arrive
   function fill(box) {
@@ -196,12 +221,12 @@
       ${l.yt ? `<div class="svvf pcvid ssvid"><button type="button" data-play aria-label="Play the video"><img src="https://i.ytimg.com/vi/${encodeURIComponent(l.yt)}/hqdefault.jpg" alt=""><span class="pcplay" aria-hidden="true"></span></button></div>` : ''}
       ${docs.map((f, i) => `<button type="button" class="ssrow" data-doc="${i}">${DOC}<span class="sst"><b>${esc(f.name.replace(/\.\w{2,5}$/, ''))}</b><small>${kind(f)}</small></span><em>Download</em></button>`).join('')}
       <div class="ssby">Posted by ${esc(tn(l.by))}</div></article>
-      ${l.act ? `<div class="card"><div class="ssin"><h3>Activity at home</h3>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}<div class="sstext">${links(l.act)}</div>${l.hand && !l.draft ? mineIn(l).filter(k => !work(l, k)).map(k => `<button type="button" class="dark sshand" data-hand="${esc(k.id)}">${l.hand === 'w' ? 'Write the answer' : 'Hand in a photo'}${mineIn(l).length > 1 ? ', ' + esc(k.n) : ''}</button>`).join('') : ''}</div>
+      ${l.act ? `<div class="card"><div class="ssin"><h3>Activity at home</h3>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}<div class="sstext">${links(l.act)}</div>${l.hand && !l.draft ? mineIn(l).filter(k => !work(l, k)).map(k => `<button type="button" class="dark sshand" data-hand="${esc(k.id)}">${l.hand === 'w' ? 'Write the answer' : l.hand === 'v' ? 'Hand in a video clip' : 'Hand in a photo'}${mineIn(l).length > 1 ? ', ' + esc(k.n) : ''}</button>`).join('') : ''}</div>
         ${t && !l.draft && (l.hand || d.work.some(w => w.l === l.id)) ? `<a class="ssrow" href="${href(l.c, 'lessons', l.id, 1)}">${PEN}<span class="sst"><b>Handed in</b><small>${count(l)}${toCheck(l).length ? '. ' + toCheck(l).length + ' to check' : ''}</small></span><em>${toCheck(l).length ? 'Check' : 'Open'}</em></a>` : ''}</div>` : ''}
       ${mineIn(l).map(k => work(l, k)).filter(Boolean).map(w => drawWork(l, w)).join('')}
       ${t ? `<div class="ssed"><button class="linkb" type="button" data-edit>Change lesson</button><button class="linkb ghostwarn" type="button" data-del>Delete</button></div>` : ''}`;
   }
-  const pics = w => w.files.map((f, i) => `<button type="button" class="wait" data-wp="${i}" data-wk="${esc(w.id)}" aria-label="Open photo ${i + 1} of ${w.files.length}">${photo({ id: w.id }, f, '', true)}</button>`).join('');
+  const pics = w => w.files.some(isClip) ? clipTile(w, w.files.find(isClip)) : w.files.map((f, i) => `<button type="button" class="wait" data-wp="${i}" data-wk="${esc(w.id)}" aria-label="Open photo ${i + 1} of ${w.files.length}">${photo({ id: w.id }, f, '', true)}</button>`).join('');
   // one's own child's work: what was handed in, then the stars and the note
   function drawWork(l, w) {
     return `<div class="card ssmy"><div class="ssin"><div class="ssch"><b>${esc(w.n)}</b>${waits(w.id) ? '<small>Saving…</small>' : `<span class="ssdone">${OK}Handed in</span>`}</div><small>${w.paper ? 'Given in class' : esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}</div>
@@ -215,7 +240,7 @@
     const nw = all.filter(k => (work(l, k) || { cat: 1 }).cat === 0), done = all.filter(k => (work(l, k) || {}).cat), not = kids.filter(k => !work(l, k));
     const said = l.rem && Date.now() - l.rem < 12 * 36e5;
     return head('Activity at home', count(l)) + `<div class="card ssin"><div class="sstext sstop">${links(l.act)}</div>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}</div>` +
-      (nw.length ? head('To check') + `<div class="card">${nw.map(k => { const w = work(l, k); return `<div class="sswc">${w.files.length ? `<div class="sswth">${pics(w).replace(/<\/button>[\s\S]*/, '</button>')}${w.files.length > 1 ? `<small>${w.files.length} photos</small>` : ''}</div>` : ''}<div><b>${esc(w.n)}</b><small>${esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}<button type="button" class="linkb" data-stars="${esc(k.id)}">Give stars and a note</button></div></div>`; }).join('')}</div>` : '') +
+      (nw.length ? head('To check') + `<div class="card">${nw.map(k => { const w = work(l, k); return `<div class="sswc">${w.files.some(isClip) ? `<div class="sswth"><button type="button" class="ssclip" data-stars="${esc(k.id)}" aria-label="Open the video clip of ${esc(w.n)}">${PLAY}<span>Video clip</span></button></div>` : w.files.length ? `<div class="sswth">${pics(w).replace(/<\/button>[\s\S]*/, '</button>')}${w.files.length > 1 ? `<small>${w.files.length} photos</small>` : ''}</div>` : ''}<div><b>${esc(w.n)}</b><small>${esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}<button type="button" class="linkb" data-stars="${esc(k.id)}">Give stars and a note</button></div></div>`; }).join('')}</div>` : '') +
       (done.length ? head('Checked') + `<div class="card">${done.map(k => { const w = work(l, k); return `<button type="button" class="ssrow" data-stars="${esc(k.id)}">${face(w.n)}<span class="sst"><b>${esc(w.n)}</b>${waits(w.id) ? '<small>Saving…</small>' : w.note ? `<small>${esc(cut(w.note, 60))}</small>` : ''}</span>${starsOf(w.stars) || '<em>Open</em>'}</button>`; }).join('')}</div>` : '') +
       (not.length ? head('Not yet') + `<div class="card">${not.map(k => `<button type="button" class="ssrow" data-stars="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small></span><em>Given in class</em></button>`).join('')}</div>` : '') +
       (not.length && l.hand ? said ? '<p class="sub ssnote">A reminder was sent today.</p>' : `<button type="button" class="linkb" data-rem>${esc(not.length > 3 ? 'Remind the parents of ' + not.length + ' children' : 'Remind the parents of ' + list(not.map(k => k.n)))}</button>` : '');
@@ -237,6 +262,7 @@
     const b = e.target.closest('button'); if (!b) return; const l = d.les.find(x => x.id === W.l), s = b.dataset;
     if (s.newl) { openLesson(null); $('slDay').value = iso(day(s.newl)); whoTip(); return; }
     if (s.wp) { const w = d.work.find(x => x.id === s.wk); if (!w) return; try { const u = await Promise.all(w.files.map(f => fileUrl(w.id, f, true))); PHOTOS.open(w.files.map((f, i) => ({ fid: f.fid, name: w.n + '.jpg', url: u[i] })), +s.wp, w.n); } catch (x) { toast('This photo could not be shown. Check your internet connection.'); } }
+    else if (s.clip) playClip(b, d.work.find(x => x.id === s.clip));
     else if (s.hand && l) { const k = d.mine.find(x => x.id === s.hand); if (k) openHand(l, k, work(l, k)); }
     else if (s.stars && l) openStars(l, s.stars);
     else if (s.rem !== undefined && l) { l.rem = Date.now(); later({ t: 'ssr', put: { id: 'rem' + l.id, l: l.id } }); toast('The parents get a reminder.'); }
@@ -308,7 +334,7 @@
     F.hand = l ? l.hand || '' : 'p'; handBox(); $('slDraft').hidden = F.live; $('slSave').textContent = F.live ? 'Save' : 'Post to ' + NAME[c]; lock(false); dueBox(); whoTip(); ytTip(); drawFiles(); openModal('slModal', 'slCancel');
   }
   const lock = on => { $('slSave').disabled = $('slDraft').disabled = on; $('slIn').inert = on; };
-  const handBox = () => { $('slHandBox').hidden = !d.hand; $('slHand').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.h === F.hand))); };
+  const handBox = () => { $('slHandBox').hidden = !d.hand; $('slHand').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.h === F.hand)); if (b.dataset.h === 'v') b.hidden = !d.clip; }); };
   $('slHand').onclick = e => { const b = e.target.closest('button'); if (b) { F.hand = b.dataset.h; handBox(); } };
   const whoTip = () => { const v = $('slDay').value, n = v && F ? whoYou(F.c, v.split('-').map(Number).join('-')) : ''; $('slWho').textContent = !v ? '' : n ? 'On the schedule: ' + n : 'No teacher on the schedule for this day.'; };
   $('slDay').addEventListener('change', whoTip);
@@ -326,24 +352,37 @@
   async function nextUp() {
     if (ups >= 3 || !line.length) return; const [f, res] = line.shift(); if (f.off) { res(); nextUp(); return; } ups++;
     try {
+      if (isClip(f)) await sendClip(f); else {
       const j = await BHBC.call('ssfile', { name: f.name, mime: f.mime, data: await to64(f.file) }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error });
       f.fid = j.fid; f.name = j.name || f.name; const blob = f.file; delete f.file; // this phone has it already: no need to fetch it again
       mem.set(f.fid, Promise.resolve(URL.createObjectURL(blob))); caches.open(FILES).then(c => c.put('/ss-file/' + encodeURIComponent(f.fid), new Response(blob, { headers: { 'Content-Type': f.mime } }))).catch(() => {});
+      }
       if (f.off) unused([f]);
     } catch (e) { f.bad = e.userMessage || 'Check your internet connection.'; }
     ups--; res(); if (f.on) f.on(); nextUp();
   }
+  // a clip in pieces, two at a time; pieces that are up stay up when the internet drops and it is tried again
+  async function sendClip(f) {
+    const n = Math.ceil(f.file.size / PIECE), got = f.got = f.got || []; const todo = []; for (let i = 0; i < n; i++) if (!got[i]) todo.push(i);
+    const pct = () => { f.pct = Math.round(got.filter(Boolean).length / n * 100); if (f.on) f.on(); }; pct();
+    const run = async () => { while (todo.length && !f.off) {
+      const i = todo.shift(), j = await BHBC.call('ssfile', { name: n > 1 ? f.name + ', part ' + (i + 1) + ' of ' + n : f.name, mime: f.mime, part: n > 1 ? i + 1 : 0, data: await to64(f.file.slice(i * PIECE, (i + 1) * PIECE)) });
+      if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error }); got[i] = j.fid; pct();
+    } };
+    const r = await Promise.allSettled([run(), run()]), bad = r.find(x => x.status === 'rejected'); if (f.off) { unused([f]); return; } if (bad) throw bad.reason;
+    f.fid = got[0]; f.more = got.slice(1); f.size = f.file.size; mem.set(f.fid, Promise.resolve(URL.createObjectURL(clipBlob([f.file], f.mime)))); delete f.file; delete f.got;
+  }
   // waits until the files of a form are up; usually they are by now, and what failed gets one more try. False when stopped or not uploaded.
   async function ready(form, btn, msg, free2) {
     const old = btn.innerHTML, n = () => form.files.filter(f => !f.file).length; btn.disabled = true; form.files.filter(f => f.file && f.bad).forEach(sendUp);
-    form.tell = () => { if (!form.stop && form.files.some(f => f.file)) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (form.files.length > 1 ? 'Uploading ' + Math.min(n() + 1, form.files.length) + ' of ' + form.files.length + '…' : 'Uploading…'); };
+    form.tell = () => { if (!form.stop && form.files.some(f => f.file)) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + (form.files.some(f => f.pct) ? 'Uploading, ' + form.files.find(f => f.pct).pct + '%' : form.files.length > 1 ? 'Uploading ' + Math.min(n() + 1, form.files.length) + ' of ' + form.files.length + '…' : 'Uploading…'); };
     form.tell(); await Promise.all(form.files.map(f => f.up)); form.tell = null;
     if (!form.stop) { btn.disabled = false; btn.innerHTML = old; } free2(); if (form.stop) return false;
     const bad = form.files.filter(f => f.file); if (bad.length) msg.textContent = 'Not uploaded: ' + bad.map(f => f.name).join(', ') + '. ' + (bad[0].bad || '') + ' Tap the button to try again.';
     return !bad.length;
   }
   // picked but not used after all: out of Drive again
-  function unused(files) { files.forEach(f => { f.off = true; }); const fids = files.filter(f => f.fid && f.mine).map(f => f.fid); if (fids.length) BHBC.call('ssdrop', { fids }).catch(() => {}); }
+  function unused(files) { files.forEach(f => { f.off = true; }); const fids = files.filter(f => f.mine).flatMap(f => f.fid ? [f.fid, ...(f.more || [])] : (f.got || []).filter(Boolean)); if (fids.length) BHBC.call('ssdrop', { fids }).catch(() => {}); }
   const free = f => { if (f.url) { URL.revokeObjectURL(f.url); delete f.url; } };
   $('slFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const x = F.files.splice(+b.dataset.i, 1); unused(x); x.forEach(free); drawFiles(); } };
   const pick = async e => {
@@ -376,15 +415,15 @@
   /* ---------- hand in ---------- */
   let H = null; const PICS = 5;
   function openHand(l, k, w) {
-    const wr = l.hand === 'w'; H = { l, k, was: work(l, k) || null, files: w ? w.files.map(f => Object.assign({}, f)) : [], wr };
+    const wr = l.hand === 'w', vd = l.hand === 'v'; H = { vd, l, k, was: work(l, k) || null, files: w ? w.files.map(f => Object.assign({}, f)) : [], wr };
     $('shHead').textContent = (H.was ? 'Change the work' : 'Hand in') + (BHBC.me.access === 'student' ? '' : ', ' + k.n); $('shAct').textContent = l.act; $('shPics').hidden = wr && !H.files.length;
-    $('shLbl').textContent = wr ? 'Answer' : 'Message to the teacher (optional)'; $('shText').value = w ? w.text : ''; $('shErr').textContent = ''; $('shSave').textContent = H.was ? 'Save' : 'Hand in'; $('shSave').disabled = false; $('shIn').inert = false;
+    $('shVTip').hidden = !vd; $('shLbl').textContent = wr ? 'Answer' : 'Message to the teacher (optional)'; $('shText').value = w ? w.text : ''; $('shErr').textContent = ''; $('shSave').textContent = H.was ? 'Save' : 'Hand in'; $('shSave').disabled = false; $('shIn').inert = false;
     drawPics(); openModal('shModal', wr ? 'shText' : 'shCancel');
   }
   function drawPics() {
-    $('shFiles').innerHTML = H.files.map((f, i) => `<div class="slf"><span class="slp big"><img alt=""></span><span><b>Photo ${i + 1}</b><small>${f.bad ? 'Not uploaded yet' : f.file ? 'Uploading…' : 'Ready'}</small></span><button type="button" class="linkb" data-i="${i}" aria-label="Remove photo ${i + 1}">Remove</button></div>`).join('');
-    [...$('shFiles').children].forEach((n, i) => { const f = H.files[i], im = n.querySelector('img'); if (f.file || f.url) im.src = f.url || (f.url = URL.createObjectURL(f.file)); else fileUrl(H.was ? H.was.id : '', f, true).then(u => { im.src = u; }).catch(() => {}); });
-    $('shUp').hidden = H.files.length >= PICS || H.wr; $('shUpT').textContent = H.files.length ? 'Add another photo' : 'Add a photo';
+    $('shFiles').innerHTML = H.files.map((f, i) => isClip(f) ? `<div class="slf"><span class="slp big ssfr">${PLAY}</span><span><b>Video clip${f.size || f.file ? ', ' + mb(f.size || f.file.size) : ''}</b><small role="status">${f.bad ? 'Not uploaded yet' : f.file ? 'Uploading, ' + (f.pct || 0) + '%' : 'Ready'}</small></span><button type="button" class="linkb" data-i="${i}" aria-label="Remove the video clip">Remove</button></div>` : `<div class="slf"><span class="slp big"><img alt=""></span><span><b>Photo ${i + 1}</b><small>${f.bad ? 'Not uploaded yet' : f.file ? 'Uploading…' : 'Ready'}</small></span><button type="button" class="linkb" data-i="${i}" aria-label="Remove photo ${i + 1}">Remove</button></div>`).join('');
+    [...$('shFiles').children].forEach((n, i) => { const f = H.files[i], im = n.querySelector('img'); if (!im) return; if (f.file || f.url) im.src = f.url || (f.url = URL.createObjectURL(f.file)); else fileUrl(H.was ? H.was.id : '', f, true).then(u => { im.src = u; }).catch(() => {}); });
+    $('shUp').hidden = H.files.length >= PICS || H.wr || H.vd; $('shUpV').hidden = !H.vd; $('shUpVT').textContent = H.files.some(isClip) ? 'Choose another clip' : 'Add a video clip'; $('shUpT').textContent = H.files.length ? 'Add another photo' : 'Add a photo';
   }
   $('shFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const x = H.files.splice(+b.dataset.i, 1); unused(x); x.forEach(free); drawPics(); } };
   $('shPick').addEventListener('change', async e => {
@@ -396,13 +435,20 @@
     }
     if (form !== H || form.stop) { unused(form.files); return; } $('shSave').disabled = false; $('shErr').textContent = say.join(' '); drawPics();
   });
+  $('shPickV').addEventListener('change', e => {
+    const f = e.target.files[0], form = H; e.target.value = ''; if (!f) return; $('shErr').textContent = '';
+    if (!/^video\//.test(f.type)) { $('shErr').textContent = f.name + ' is not a video.'; return; }
+    if (f.size > CLIP_MB * 1048576) { $('shErr').textContent = 'This video is ' + mb(f.size) + '. The limit is ' + CLIP_MB + ' MB. Trim it or record a shorter one.'; return; }
+    unused(form.files); form.files.forEach(free); // one clip, in place of what was there
+    const x = { file: f, name: f.name, mime: f.type, mine: true, on() { if (H === form && form.files.includes(x)) { drawPics(); if (form.tell) form.tell(); } } }; form.files = [x]; sendUp(x); drawPics();
+  });
   $('shText').oninput = () => { $('shErr').textContent = ''; };
   $('shCancel').onclick = () => { H.stop = true; unused(H.files); H.files.forEach(free); closeModal('shModal'); };
   $('shSave').onclick = async e => {
     const form = H, text = $('shText').value.trim(), msg = $('shErr'), btn = e.currentTarget; msg.textContent = '';
-    if (form.wr ? !text : !form.files.length) { msg.textContent = form.wr ? 'Write the answer first.' : 'Add a photo first.'; return; }
+    if (form.wr ? !text : !form.files.length) { msg.textContent = form.wr ? 'Write the answer first.' : form.vd ? 'Add a video clip first.' : 'Add a photo first.'; return; }
     $('shIn').inert = true; if (!(await ready(form, btn, msg, () => { if (form === H) { $('shIn').inert = false; drawPics(); } }))) return;
-    const files = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime })), x = { id: form.l.id + '|' + form.k.id, l: form.l.id, k: form.k.id, text, files }; form.files.forEach(free); closeModal('shModal');
+    const files = form.files.map(f => isClip(f) ? { fid: f.fid, more: f.more || [], size: f.size || 0, name: f.name, mime: f.mime } : { fid: f.fid, name: f.name, mime: f.mime }), x = { id: form.l.id + '|' + form.k.id, l: form.l.id, k: form.k.id, text, files }; form.files.forEach(free); closeModal('shModal');
     put('work', Object.assign({ c: form.l.c, n: form.k.n, at: Date.now(), stars: 0, note: '', by: '', cat: 0 }, x)); later({ t: 'ssw', put: x }, form.was); renderMe(); toast(form.was ? 'Work changed.' : 'Handed in. The teacher can see it now.');
   };
 
@@ -411,10 +457,11 @@
   function openStars(l, kid, w) {
     const k = kidsIn(l.c).find(x => x.id === kid), was = d.work.find(x => x.l === l.id && x.k === kid) || null, n = was ? was.n : k ? k.n : ''; if (!n) return; w = w || was || {};
     G = { l, k: kid, n, was, s: w.stars || 0 }; $('sgHead').textContent = n; $('sgSub').textContent = !was || was.paper ? 'Given in class, ' + l.title : 'Handed in ' + low(when(was.at)) + ', ' + l.title;
-    $('sgWork').innerHTML = !was ? '' : `${was.files.map((f, i) => `<button type="button" class="wait" data-wp="${i}" aria-label="Open photo ${i + 1} of ${was.files.length}">${photo({ id: was.id }, f, '', true)}</button>`).join('')}${was.text ? `<div class="sstext">${links(was.text)}</div>` : ''}`; fill($('sgWork'));
+    $('sgWork').innerHTML = !was ? '' : `${was.files.some(isClip) ? clipTile(was, was.files.find(isClip)) : was.files.map((f, i) => `<button type="button" class="wait" data-wp="${i}" aria-label="Open photo ${i + 1} of ${was.files.length}">${photo({ id: was.id }, f, '', true)}</button>`).join('')}${was.text ? `<div class="sstext">${links(was.text)}</div>` : ''}`; fill($('sgWork'));
     $('sgNote').value = w.note || ''; $('sgErr').textContent = ''; drawStars(); openModal('sgModal', 'sgCancel');
   }
-  $('sgWork').onclick = async e => { const b = e.target.closest('[data-wp]'); if (!b || !G.was) return; const w = G.was; try { const u = await Promise.all(w.files.map(f => fileUrl(w.id, f, true))); PHOTOS.open(w.files.map((f, i) => ({ fid: f.fid, name: w.n + '.jpg', url: u[i] })), +b.dataset.wp, w.n); } catch (x) { toast('This photo could not be shown. Check your internet connection.'); } };
+  new MutationObserver(() => { if ($('sgModal').hidden) $('sgWork').querySelectorAll('video').forEach(v => v.pause()); }).observe($('sgModal'), { attributes: true, attributeFilter: ['hidden'] }); // closed: the sound stops too
+  $('sgWork').onclick = async e => { const cb = e.target.closest('[data-clip]'); if (cb) { playClip(cb, G.was); return; } const b = e.target.closest('[data-wp]'); if (!b || !G.was) return; const w = G.was; try { const u = await Promise.all(w.files.map(f => fileUrl(w.id, f, true))); PHOTOS.open(w.files.map((f, i) => ({ fid: f.fid, name: w.n + '.jpg', url: u[i] })), +b.dataset.wp, w.n); } catch (x) { toast('This photo could not be shown. Check your internet connection.'); } };
   function drawStars() { $('sgStars').querySelectorAll('button').forEach(b => { b.innerHTML = STAR; b.classList.toggle('on', +b.dataset.n <= G.s); b.setAttribute('aria-pressed', String(+b.dataset.n === G.s)); }); }
   $('sgStars').onclick = e => { const b = e.target.closest('button'); if (b) { G.s = +b.dataset.n === G.s ? 0 : +b.dataset.n; $('sgErr').textContent = ''; drawStars(); } };
   $('sgCancel').onclick = () => closeModal('sgModal');

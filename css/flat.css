@@ -358,3 +358,10 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 
 /* phones: the main tabs always stay on screen; nothing around them may cut them off (iPhone) */
 @media(max-width:760px){header.app{overflow:visible}}
+/* Sunday School: a child's video clip, a dark tile that turns into the video */
+:root:root :is(#scBody .sswp,#scBody .sswth,#sgWork)>button.ssclip,:root:root .ssclip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;aspect-ratio:16/9;padding:12px;border:0;border-radius:0;background:#171b26;color:#fff;font-size:15px;font-weight:500;text-decoration:none;box-shadow:none}
+.ssclip .ssi{width:40px;height:40px;color:var(--acc)}:root:root #scBody .sswth>button.ssclip{aspect-ratio:1;padding:6px;font-size:13px}#scBody .sswth .ssclip .ssi{width:30px;height:30px}
+.ssfilm{display:block;width:100%;max-height:70vh;background:#000}.ssfr{display:grid;place-items:center;background:#171b26;color:var(--acc)}.ssfr .ssi{width:30px;height:30px}
+.modal.bs .anup label[hidden]{display:none!important}:root:root .slf>.ssfr .ssi{color:var(--acc)}
+/* four choices: a second line on a narrow phone, never cut off */
+#slHand{flex-wrap:wrap;overflow:visible}@media(max-width:400px){:root:root body #slHand{gap:0 14px}:root:root body #slHand button{padding-left:0;padding-right:0}}

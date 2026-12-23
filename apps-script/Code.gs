@@ -522,7 +522,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's19'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's20'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2290,6 +2290,10 @@ var SSC_HEAD = ['First name', 'Class', 'Parents', 'Own log-in', 'ID', 'For the a
 var SSL_HEAD = ['Sunday', 'Class', 'Title', 'Bible passage', 'Memory verse', 'Lesson', 'YouTube', 'Activity at home', 'Due', 'By', 'Status', 'Posted on', 'ID', 'For the app'];
 // one row per child and activity; seen only by the teachers of the class, that child's parents and the child
 var SSW_HEAD = ['Handed in', 'Class', 'Lesson', 'Child', 'Answer', 'Photos', 'Stars', 'Teacher’s note', 'Checked by', 'ID', 'For the app'], SSW_PICS = 5;
+// A video clip is too big for one request: the app sends it in pieces, and each piece is a file in the same private folder.
+// In the work's list of files: { fid: first piece, more: [the other pieces], size, name, mime }.
+var SS_PARTS = 10, SS_CLIP_MAX = 60 * 1024 * 1024;
+function ssFids_(f) { return [f.fid].concat(Array.isArray(f.more) ? f.more : []); }
 var SSN_HEAD = ['Posted on', 'Class', 'News', 'By', 'ID', 'For the app'];
 function ssRows_(name, w) { var sh = ss_().getSheetByName(name); return sh && lastRow_(sh) >= 2 ? vals_(sh, 2, 1, lastRow_(sh) - 1, w) : []; }
 function ssCls_(v) { return /^jun/i.test(String(v)) ? 'juniors' : /^kid/i.test(String(v)) ? 'kids' : ''; }
@@ -2399,7 +2403,7 @@ function ssFor_(me, b) {
   // handed-in work: a teacher gets the class's, a parent or student only their own
   var own = {}, star = {}, more = ssMore_(me, b); r.mine.forEach(function (c) { own[c.id] = 1; }); more.forEach(function (x) { if (x.kind === 'star') star[x.w.id] = 1; });
   out.work = ssAll_().work.filter(function (w) { return own[w.k] || r.teach.indexOf(w.c) >= 0; }).map(function (w) { var o = JSON.parse(JSON.stringify(w)); if (star[w.id]) o.fresh = true; return o; });
-  out.rem = more.filter(function (x) { return x.kind === 'rem'; }).map(function (x) { return { id: x.id, l: x.l.id, kids: x.kids }; }); out.chk = more.filter(function (x) { return x.kind === 'check'; }).map(function (x) { return x.id; }); out.hand = true; // this script can take work
+  out.rem = more.filter(function (x) { return x.kind === 'rem'; }).map(function (x) { return { id: x.id, l: x.l.id, kids: x.kids }; }); out.chk = more.filter(function (x) { return x.kind === 'check'; }).map(function (x) { return x.id; }); out.hand = true; out.clip = true; // this script can take work, also video clips
   // who teaches on which Sunday, from the Teaching part of the Schedule tab. Parents and students get it for their lessons only.
   var from = Date.now() - SS_DAYS * 864e5, till = Date.now() + 70 * 864e5, sc = b.all.sched || {}, shown = {}; out.les.forEach(function (l) { shown[l.c + l.k] = 1; }); out.sc = {};
   Object.keys(sc).forEach(function (k) { var t0 = dateOf_(k).getTime(); if (t0 < from || t0 > till) return;
@@ -2431,18 +2435,19 @@ function ssFolder_() {
 function ssFile_(me, req) {
   var role = ssRole_(me, base_()), mime = str_(req.mime, 120);
   if (!role.teach.length && !role.mine.length) return { ok: false, error: 'Only teachers and parents of the class can add files.' };
-  if (!role.teach.length && !/^image\//.test(mime)) return { ok: false, error: 'Add a photo.' };
+  var clip = /^video\//.test(mime) && role.mine.length > 0; // (a piece of) a video clip of a child's work
+  if (!role.teach.length && !clip && !/^image\//.test(mime)) return { ok: false, error: 'Add a photo.' };
   var bytes = Utilities.base64Decode(req.data || '');
   if (!bytes.length) return { ok: false, error: 'That file is empty.' };
   if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
-  if (!ANN_MIME.test(mime)) return { ok: false, error: 'Add a photo, a PDF, or a Word, Excel or PowerPoint file.' };
-  var fo = ssFolder_(), f = fo.createFile(Utilities.newBlob(bytes, mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File'));
+  if (!clip && !ANN_MIME.test(mime)) return { ok: false, error: 'Add a photo, a PDF, or a Word, Excel or PowerPoint file.' };
+  var fo = ssFolder_(), f = fo.createFile(Utilities.newBlob(bytes, req.part ? 'application/octet-stream' : mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File'));
   var up = {}; up['annup_' + f.getId()] = fo.getId(); up['ssup_' + f.getId()] = me.user; CacheService.getScriptCache().putAll(up, 21600);
   return { ok: true, fid: f.getId(), name: f.getName() };
 }
 // req: { fids }. Files are sent as soon as they are picked; these were not used after all. Only one's own, and never one a lesson has.
 function ssDrop_(me, req) {
-  var c = CacheService.getScriptCache(), used = {}; ssAll_().les.concat(ssAll_().work).forEach(function (l) { l.files.forEach(function (f) { used[f.fid] = 1; }); });
+  var c = CacheService.getScriptCache(), used = {}; ssAll_().les.concat(ssAll_().work).forEach(function (l) { l.files.forEach(function (f) { ssFids_(f).forEach(function (y) { used[y] = 1; }); }); });
   (req.fids || []).slice(0, 20).map(String).forEach(function (f) { if (!used[f] && c.get('ssup_' + f) === me.user) { c.removeAll(['ssup_' + f, 'annup_' + f]); ssTrash_(f); } });
   return { ok: true };
 }
@@ -2457,7 +2462,7 @@ function ssGet_(me, req) {
   var b = base_(), r = ssRole_(me, b), l = ssAll_().les.filter(function (x) { return x.id === String(req.id); })[0];
   var f = l && (r.teach.indexOf(l.c) >= 0 || (!l.draft && r.look.indexOf(l.c) >= 0)) && l.files.filter(function (x) { return x.fid === String(req.fid); })[0];
   if (req.w) { var wk = ssAll_().work.filter(function (x) { return x.id === String(req.w); })[0];
-    f = wk && (r.teach.indexOf(wk.c) >= 0 || r.mine.some(function (c) { return c.id === wk.k; })) && wk.files.filter(function (x) { return x.fid === String(req.fid); })[0]; }
+    f = wk && (r.teach.indexOf(wk.c) >= 0 || r.mine.some(function (c) { return c.id === wk.k; })) && wk.files.filter(function (x) { return ssFids_(x).indexOf(String(req.fid)) >= 0; })[0]; if (f) f = { fid: String(req.fid), mime: f.mime, name: f.name }; }
   if (!f) return { ok: false, gone: true, error: 'This file is no longer here.' };
   try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(f.fid).getBlob().getBytes()), mime: f.mime, name: f.name }; } catch (e) { return { ok: false, error: 'The file could not be opened.' }; }
 }
@@ -2496,11 +2501,18 @@ function writeWork_(me, op) {
   } else {
     if (!l.hand && !was) return null;
     if (was && was.cat) return null; // checked already
-    var text = str_(x.text, 2000), fo = null, ok = {}; j.files.forEach(function (f) { ok[f.fid] = 1; });
-    var files = (Array.isArray(x.files) ? x.files : []).slice(0, SSW_PICS).map(function (f) { return { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) }; }).filter(function (f) {
-      return f.fid && /^image\//.test(f.mime) && (ok[f.fid] || (CacheService.getScriptCache().get('ssup_' + f.fid) === me.user && fileIn_(f.fid, (fo = fo || ssFolder_()).getId()))); });
+    var text = str_(x.text, 2000), fo = null, ok = {}; j.files.forEach(function (f) { ssFids_(f).forEach(function (y) { ok[y] = 1; }); });
+    var files = (Array.isArray(x.files) ? x.files : []).slice(0, SSW_PICS).map(function (f) {
+      var o = { fid: str_(f.fid, 80), name: str_(f.name, 100), mime: str_(f.mime, 120) };
+      if (/^video\//.test(o.mime)) { o.more = (Array.isArray(f.more) ? f.more : []).map(function (y) { return str_(y, 80); }); o.size = Math.max(0, Math.round(+f.size || 0)); }
+      return o;
+    }).filter(function (f) {
+      var mine = function (y) { return ok[y] || (CacheService.getScriptCache().get('ssup_' + y) === me.user && fileIn_(y, (fo = fo || ssFolder_()).getId())); };
+      if (/^video\//.test(f.mime)) return f.fid && (l.hand === 'v' || ok[f.fid]) && f.more.length < SS_PARTS && f.size <= SS_CLIP_MAX && ssFids_(f).every(mine);
+      return f.fid && /^image\//.test(f.mime) && mine(f.fid); });
+    var film = files.filter(function (f) { return /^video\//.test(f.mime); })[0]; if (film) files = [film]; // one clip, nothing next to it
     if (!text && !files.length) return null;
-    j.files.forEach(function (f) { if (!files.some(function (y) { return y.fid === f.fid; })) ssTrash_(f.fid); });
+    j.files.forEach(function (f) { if (!files.some(function (y) { return y.fid === f.fid; })) ssFids_(f).forEach(ssTrash_); });
     j.files = files; j.byU = me.user;
     out = [now, SS_NAME[l.c], l.title, kid.n, text, files.length, '', '', '', id, JSON.stringify(j)];
     res = { log: [L + (was ? 'changed' : 'handed in') + ' work for “' + l.title + '”'], push: !was };
@@ -2515,7 +2527,7 @@ function ssWipe_(key, id) {
   var tb = ssTab_(T_SSW, SSW_HEAD), hit = false;
   for (var i = tb.rows.length - 1; i >= 0; i--) {
     var j = json_(tb.rows[i][10], {}); if (j[key] !== id) continue;
-    (j.files || []).forEach(function (f) { ssTrash_(f.fid); }); tb.sh.deleteRow(i + 2); tb.rows.splice(i, 1); hit = true;
+    (j.files || []).forEach(function (f) { ssFids_(f).forEach(ssTrash_); }); tb.sh.deleteRow(i + 2); tb.rows.splice(i, 1); hit = true;
   }
   if (hit) ssFresh_('ssw', tb.rows);
 }
@@ -2545,7 +2557,7 @@ function writeSS_(me, op) {
       return f.fid && ANN_MIME.test(f.mime) && (ok[f.fid] || fileIn_(f.fid, (fo = fo || ssFolder_()).getId())); });
     var live = was && !was.draft, draft = !!x.draft && !live, yt = /^[\w-]{11}$/.test(String(x.yt || '')) ? String(x.yt) : '', act = str_(x.act, 1000);
     out = [dateOf_(x.k), SS_NAME[c], title, str_(x.pas, 120), str_(x.verse, 400), str_(x.text, 3000), yt ? 'https://youtu.be/' + yt : '', act, act && day.test(String(x.due)) ? dateOf_(x.due) : '',
-      was ? was.by : me.name, draft ? 'Draft' : 'Posted', draft ? '' : live ? new Date(was.at) : now, id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, files: files, hand: act && /^[pw]$/.test(String(x.hand)) ? String(x.hand) : '', rem: was ? was.rem : 0 })];
+      was ? was.by : me.name, draft ? 'Draft' : 'Posted', draft ? '' : live ? new Date(was.at) : now, id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, files: files, hand: act && /^[pvw]$/.test(String(x.hand)) ? String(x.hand) : '', rem: was ? was.rem : 0 })];
     res = { log: draft ? [] : [L + SS_NAME[c] + ': ' + (live ? 'changed' : 'posted') + ' the lesson “' + title + '”'], push: !draft && !live };
     if (draft) res.log = [L + SS_NAME[c] + ': saved a draft'];
     if (was) was.files.forEach(function (f) { if (!files.some(function (y) { return y.fid === f.fid; })) ssTrash_(f.fid); });
