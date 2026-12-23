@@ -13,7 +13,7 @@
   const t12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + ':' + pad2(m) + (h < 12 ? ' AM' : ' PM'); };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const canPrayer = () => !!(window.BHBC_PM && BHBC_PM.canEdit());
-  let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false, mode = '', teamOpen = false;
+  let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false, mode = '', teamOpen = false, pick = '';
 
   // what I do in church, from the Team lists and the prayer meeting
   const ROLE = { lead: 'Worship leader', guitar: 'Guitar', bass: 'Bass', piano: 'Piano', cajon: 'Cajon', singers: 'Singer', rehearsal: 'Rehearsal leader', kids: 'Kids teacher', juniors: 'Juniors teacher', ushers: 'Usher', speaker: 'Speaker' };
@@ -66,10 +66,9 @@
       const go = o.g === 'w' && o.i != null ? `<button class="herogo" data-go="${o.i}">View schedule</button>`
         : o.g === 't' || o.g === 'u' || o.g === 's' ? `<button class="herogo" data-duty="${o.g}" data-k="${o.k}">View schedule</button>`
         : o.g === 'p' ? (canPrayer() ? '<a class="herogo" href="#prayer">View schedule</a>' : `<button class="herogo" data-pmk="${n}">View details</button>`) : '';
-      const cant = !ro ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
-      return `<section class="hero" aria-label="Your next serving"><p class="herolbl"><span>Your next serving</span><b>${esc(soon(o.k))}</b></p><div class="herotop">` +
-        `<span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
-        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}<div class="herobt">${o.g === 'p' ? BHBC_JOIN.btn(o.note, o.k === kOf(t) ? 'now' : '') : ''}${go}${cant}</div></section>`;
+      const cant = !ro && o.out ? `<button class="herogo" data-back="${o.k}">I can make it after all</button>` : !ro ? `<button class="herocant" data-cantk="${o.k}">Can’t make it</button>` : '';
+      return `<section class="hero" aria-label="${esc(o.what)}"><p class="herolbl"><span>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}</span><b>${o.out ? 'Can’t make it' : esc(soon(o.k))}</b></p><div class="herotop">` +
+        `<div class="herox"><h3>${esc(o.what)}</h3>${(o.out && o.why ? ['You wrote: ' + o.why] : o.g === 'u' ? ['Sunday service, ' + svc] : linesOf(o)).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>${teamHtml(o)}<div class="herobt">${o.g === 'p' ? BHBC_JOIN.btn(o.note, o.k === kOf(t) ? 'now' : '') : ''}${go}${cant}</div></section>`;
     };
     const row = (o, n) => {
       const d = dOf(o.k), past = d < t;
@@ -87,25 +86,37 @@
         `<span class="msx"><b>${esc(o.what)}</b>${(o.out && o.why ? ['You wrote: ' + o.why] : linesOf(o)).map(l => `<small>${esc(l)}</small>`).join('')}</span>${pill}</button>${join}` +
         (acts ? `<div class="msa">${acts}</div>` : '') + '</div>';
     };
-    const hero = ahead[0] || null;
-    $('meNext').innerHTML = hero ? heroHtml(hero, heroN) : '';
+    const hero = ahead[0] || null, idOf = o => o.k + o.g;
+    // numbers: days to the next serving, how many times ahead, how many in that month, new notifications
+    if (hero) {
+      const mon = ahead.filter(o => o.k.split('-').slice(0, 2).join('-') === hero.k.split('-').slice(0, 2).join('-')).length;
+      $('meStats').innerHTML = [[soon(hero.k).replace(/^In /, ''), 'Next serving'], [ahead.length, 'Coming up'], [mon, 'In ' + fmt(dOf(hero.k), { month: 'long' })]].map(([b, s]) => `<div><b>${esc(String(b))}</b><small>${esc(s)}</small></div>`).join('') + `<a href="#notes"><b id="meNew">${$('bellN').hidden ? 0 : esc($('bellN').textContent)}</b><small>New</small></a>`;
+    }
+    $('meStats').hidden = !hero;
+    // my next times as picture cards; the one tapped is shown in full below them
+    const cards = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t).slice(0, 8);
+    const sel = cards.find(([o]) => idOf(o) === pick) || cards.find(([o]) => o === hero) || cards[0] || null, at = $('meTiles').scrollLeft;
+    $('meTiles').innerHTML = cards.map(([o, n]) => { const d = dOf(o.k), on = sel && sel[1] === n;
+      return `<button type="button" class="mtile g-${o.g}${o.out ? ' out' : ''}" data-tile="${n}" aria-pressed="${on}"><span class="mtp"><i>${o.out ? 'Can’t make it' : esc(soon(o.k))}</i><b>${esc(fmt(d, { month: 'short', day: 'numeric' }))}</b></span><small>${o.g === 'p' ? 'Prayer meeting' : o.g === 't' ? 'Sunday school' : 'Sunday service'}</small><strong>${esc(o.what)}</strong><span class="mtf"><span>${esc(fmt(d, { weekday: 'long' }))}</span>${on ? '' : '<em>View</em>'}</span></button>`; }).join('');
+    $('meTiles').scrollLeft = at;
+    $('meNext').innerHTML = sel ? heroHtml(sel[0], sel[1]) : '';
 
     // Mine: the next few dates, or every planned date from the start of this month
-    const up = its.map((o, n) => [o, n]).filter(([o]) => dOf(o.k) >= t && o !== hero), few = up.slice(0, 5), more = up.length > few.length;
+    const more = its.length > cards.length || cards.length > 2;
     if (!more) msAll = false;
-    const list = msAll ? its.map((o, n) => [o, n]) : few;
+    const list = msAll ? its.map((o, n) => [o, n]) : [];
     let h = '', hm = '';
     list.forEach(([o, n]) => {
       const m = o.k.split('-').slice(0, 2).join('-');
       if (m !== hm) { const c = msAll ? list.filter(([x]) => x.k.split('-').slice(0, 2).join('-') === m).length : 0; h += `<div class="msmon"><b>${esc(fmt(dOf(o.k), { month: 'long', year: 'numeric' }))}</b>${c ? `<small>${plural(c, 'time')}</small>` : ''}</div>`; hm = m; }
       h += row(o, n);
     });
-    if (!list.length) h = `<p class="msnone first">${hero ? 'Nothing else planned for you yet.' : 'Nothing planned for you yet.'}</p>`;
+    if (!cards.length && !list.length) h = '<p class="msnone first">Nothing planned for you yet.</p>';
     if (more) h += `<button class="msmore" id="msAll" aria-expanded="${msAll}">${msAll ? 'Show less' : 'Show all ' + plural(ahead.length, 'time')}<i class="mechev${msAll ? ' up' : ''}"></i></button>`;
-    $('meMy').innerHTML = '<div class="card mslist">' + h + '</div>';
+    $('meMy').innerHTML = h ? '<div class="card mslist' + (list.length || !more ? '' : ' only') + '">' + h + '</div>' : '';
     const mine = (mode || (its.some(o => dOf(o.k) >= t) ? 'mine' : 'all')) === 'mine';
     $('meMine').setAttribute('aria-pressed', mine); $('meAll').setAttribute('aria-pressed', !mine);
-    $('meMy').hidden = !mine; $('meList').hidden = mine; $('meMoreRow').hidden = mine;
+    $('meMy').hidden = $('meTiles').hidden = $('meNext').hidden = !mine; $('meList').hidden = mine; $('meMoreRow').hidden = mine;
 
     // coming up
     const end = addDays(t, weeks * 7), inRange = k => { const d = dOf(k); return d >= t && d < end; };
@@ -147,6 +158,11 @@
     const ck = e.target.closest('[data-cantk]'); if (ck) { BHBC_ME.cantK(ck.dataset.cantk); return; }
     const du = e.target.closest('[data-duty]'); if (du) { BHBC_ME.goDuty(du.dataset.duty, du.dataset.k); return; }
     const pk = e.target.closest('[data-pmk]'); if (pk) { const o = msItems[+pk.dataset.pmk]; if (o && window.BHBC_CAL) BHBC_CAL.open({ kind: 'pm', t: 'Wednesday prayer meeting', k0: o.k, k1: o.k, s: '', e: '', p: '', n: o.note || '', mine: [o.what] }); return; }
+    const ti = e.target.closest('[data-tile]'); if (ti) {
+      const o = msItems[+ti.dataset.tile]; pick = o.k + o.g; teamOpen = false; draw(); const b = $('meTiles').querySelector('[aria-pressed=true]'); b.focus({ preventScroll: true });
+      const r = b.getBoundingClientRect(), w = $('meTiles').getBoundingClientRect(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+      if (r.left < w.left + 16 || r.right > w.right - 16) $('meTiles').scrollBy({ left: r.left - w.left - 18, behavior: calm ? 'auto' : 'smooth' }); return;
+    }
     if (e.target.closest('#heroTeam')) { teamOpen = !teamOpen; draw(); $('heroTeam').focus({ preventScroll: true }); return; }
     if (e.target.closest('#msAll')) { msAll = !msAll; draw(); if (!msAll) { const hd = $('msHead'); if (hd && hd.getBoundingClientRect().top < 0) hd.scrollIntoView({ block: 'start' }); } $('msAll').focus({ preventScroll: true }); return; }
     const ms = e.target.closest('.msrow'); if (ms) { const it = ms.parentElement, on = !it.classList.contains('open'); it.classList.toggle('open', on); ms.setAttribute('aria-expanded', on); return; }
@@ -162,6 +178,7 @@
   $('meAll').onclick = () => { mode = 'all'; draw(); };
   $('meMore').onclick = () => { weeks = Math.min(26, weeks + 4); draw(); };
 
+  new MutationObserver(() => { const n = $('meNew'); if (n) n.textContent = $('bellN').hidden ? 0 : $('bellN').textContent; }).observe($('bellN'), { attributes: true, childList: true });
   window.BHBC_HOME = { render, roles, soon };
   render();
 })();
