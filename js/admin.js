@@ -7,7 +7,7 @@
   const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
     ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin']];
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
-  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner (can post)', announce: 'Announcement (can post)' };
+  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preacher’s Corner (can post)', announce: 'Announcement (can post)' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
   let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
@@ -65,6 +65,8 @@
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
     drawLv(); nameWarn(); openModal('admodal', 'adName');
   }
+  // the schedules and lists get the new name in the background; if this fails, the script does it with the next opening of the app
+  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { people = j.people; team = j.team; draw(); } } catch (e) { /* later */ } }
   async function run(btn, label, data, after) {
     if (busy) return; busy = true; const was = btn.textContent; btn.disabled = true; btn.textContent = label; $('adMsg').textContent = '';
     try {
@@ -87,8 +89,10 @@
     if (!name) { $('adMsg').textContent = 'Type a display name.'; $('adName').focus(); return; }
     if (!user) { $('adMsg').textContent = 'Type a user name.'; $('adUser').focus(); return; }
     const tabs = [...$('adTabs').querySelectorAll('input:checked')].map(i => i.value);
-    run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, () => {
+    const was = cur && cur.name;
+    run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, j => {
       closeModal('admodal'); toast(cur ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
+      if (j.link) { if (was) team = team.map(t => t.toLowerCase() === was.toLowerCase() ? name : t); draw(); link(); }
     });
   };
   $('adDel').onclick = () => {

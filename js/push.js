@@ -48,7 +48,7 @@
   };
   const steps = l => '<ol>' + l.map(s => '<li>' + s + '</li>').join('') + '</ol>';
   const TEXT = {
-    ask: () => ['Turn on notifications', '<p>Know right away when there is a new announcement, Pastor’s Corner post or survey.</p>', 'Turn on'],
+    ask: () => ['Turn on notifications', '<p>Know right away when there is a new announcement, Preacher’s Corner post or survey.</p>', 'Turn on'],
     blocked: () => ['Notifications are blocked', '<p>To turn them on:</p>' + steps(ios ? ['Open the <b>Settings</b> app.', 'Tap <b>Notifications</b>, then <b>BHBC Portal</b>.', 'Turn on <b>Allow Notifications</b>, then come back here.']
       : /Android/.test(navigator.userAgent) ? ['Open your phone’s <b>Settings</b>, then <b>Apps</b>.', 'Tap <b>BHBC Portal</b>. If it is not there, tap <b>Chrome</b>.', 'Tap <b>Notifications</b> and allow them, then come back here.']
       : ['Click the icon at the left of the web address.', 'Allow <b>Notifications</b>.', 'Load the page again.']), ''],

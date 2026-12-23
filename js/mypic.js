@@ -49,11 +49,20 @@
   });
   addEventListener('online', fetchNew); setTimeout(fetchNew, 3000);
 
+  // the Me tab wears the photo too; without one it keeps its icon
+  const person = $('t-me').querySelector('svg');
+  function tabIcon() {
+    const t = $('t-me'), s = small(me()), old = t.querySelector('.tabpic'); if ((old ? old.dataset.s : '') === s) return; if (old) old.remove();
+    person.style.display = s ? 'none' : ''; if (!s) return;
+    const i = document.createElement('img'); i.className = 'tabpic'; i.alt = ''; i.src = s; i.dataset.s = s; i.decoding = 'sync'; i.draggable = false; i.onerror = () => { i.remove(); person.style.display = ''; }; t.prepend(i);
+  }
+
   function draw() {
     const has = !!d.pics[me()], can = canEdit(), b = $('mePic');
     const html = window.BHBC_ME ? circle() : ''; if ($('mePicIn').innerHTML !== html) $('mePicIn').innerHTML = html;
     b.disabled = !can; b.classList.toggle('ro', !can); b.setAttribute('aria-label', has ? 'Change your photo' : 'Add your photo');
     $('mePicAdd').hidden = !can || has;
+    tabIcon();
   }
 
   /* ---------- choose, move, zoom, save ---------- */

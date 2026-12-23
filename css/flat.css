@@ -245,3 +245,7 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
 #ppModal .ppzoom{display:flex;align-items:center;gap:14px;margin:10px 0 6px;min-height:44px;color:var(--mute);font-size:14.5px}#ppModal .ppzoom input{flex:1;width:auto;min-width:0;margin:0;accent-color:var(--acc);padding:0;border:0;background:none;box-shadow:none}
 .ppend{display:flex;justify-content:center;gap:20px;margin-top:6px}.ppend .linkb{min-height:44px}
 #adNameWarn.good{color:var(--mute)!important}
+nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1px light-dark(#171b2622,#ffffff33)}
+@media(min-width:1000px){nav.tabs a .tabpic{margin:-2px}}
+/* a long title gets a second line on narrow phones instead of being cut off */
+@media(max-width:380px){body[data-view=tools] .secbar .sectitle{white-space:normal!important;text-align:left;font-size:17px!important;line-height:1.15!important}body[data-view=tools] .secbar .sectitle *{white-space:normal!important;overflow:visible!important}}

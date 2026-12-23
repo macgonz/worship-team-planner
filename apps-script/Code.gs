@@ -89,6 +89,7 @@ function handle_(req) {
   speakerSetup_();
   pmImport27_();
   linkOnce_();
+  if (/^(load|save)$/.test(req.action)) try { linkDue_(req.action === 'load'); } catch (e) { console.error('link: ' + e); } // when the app was closed before it could ask; never stops the opening
   if (/^(ver|load|notes)$/.test(req.action)) annTick_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_(), cm: cmVer_() };
@@ -249,10 +250,10 @@ function accessRows_(fresh) {
 }
 function accReset_() { delete MEMO_.acc; try { CacheService.getScriptCache().remove('acc_' + ver_()); } catch (e) { /* no cache */ } }
 function accessRead_() {
-  var sh = sheet_(T_ACCESS), last = sh.getLastRow(), c = accessCols_();
+  var sh = sheet_(T_ACCESS), last = lastRow_(sh), c = accessCols_();
   if (last < 2) return [];
   var get = function (r, i) { return i ? r[i - 1] : ''; };
-  return sh.getRange(2, 1, last - 1, c.w).getValues().map(function (r, i) {
+  return vals_(sh, 2, 1, last - 1, c.w).map(function (r, i) {
     var name = String(get(r, c.name)).trim(), user = normUser_(get(r, c.user));
     var access = accessOf_(get(r, c.role), get(r, c.acc));
     return { row: i + 2, user: user, name: name || String(get(r, c.user)).trim(), access: access, hash: String(get(r, c.pw) || ''),
@@ -1654,7 +1655,7 @@ function annFile_(me, req) {
 }
 // the same for a photo in Pastor's Corner
 function pcFile_(me, req) {
-  if (!canPC_(me)) return { ok: false, error: 'You can’t post in Pastor’s Corner.' };
+  if (!canPC_(me)) return { ok: false, error: 'You can’t post in Preacher’s Corner.' };
   return putFile_(req, PASTOR_FOLDER_ID, /^image\//, 'Add a photo.');
 }
 function putFile_(req, folder, kinds, hint) {
@@ -1781,7 +1782,7 @@ function writePC_(me, op) {
   if (op.del) {
     if (!was) return { log: [] };
     was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(key); pccDrop_(key);
-    return { log: [was.draft ? 'Pastor’s Corner: deleted a draft' : 'Pastor’s Corner: deleted ' + was.title] };
+    return { log: [was.draft ? 'Preacher’s Corner: deleted a draft' : 'Preacher’s Corner: deleted ' + was.title] };
   }
   var title = str_(x.title, 120), text = String(x.text == null ? '' : x.text).trim(), draft = !!x.draft && !(was && !was.draft), vlog = x.kind === 'vlog'; // once posted, it stays posted
   var yt = vlog && /^[\w-]{11}$/.test(String(x.yt || '')) ? String(x.yt) : '';
@@ -1797,7 +1798,7 @@ function writePC_(me, op) {
   sh.getRange(row, 2, 1, 9).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   sh.getRange(row, 1, 1, 10).setValues([[live ? rows[i][0] : new Date(), title, vlog ? 'Vlog' : 'Blog', text, yt ? 'https://youtu.be/' + yt : '', was ? was.by : me.name, draft ? 'Draft' : 'Published',
     pics.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n'), id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, tall: !!(yt && x.tall), pics: pics, ed: Date.now() })]]);
-  return draft ? { log: ['Pastor’s Corner: saved a draft'] } : { log: ['Pastor’s Corner: ' + (live ? 'changed ' : 'posted ') + title], push: !live };
+  return draft ? { log: ['Preacher’s Corner: saved a draft'] } : { log: ['Preacher’s Corner: ' + (live ? 'changed ' : 'posted ') + title], push: !live };
 }
 // op: { t:'pcc', put: { id, post, text } } or { t:'pcc', del: id }. Returns the log, or null when not allowed.
 function writePCC_(me, op) {
@@ -1817,7 +1818,7 @@ function writePCC_(me, op) {
   sh.getRange(row, 2, 1, 5).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   var line = [new Date(), p.title, me.name, text, str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify({ byU: me.user, post: p.id })];
   sh.getRange(row, 1, 1, 6).setValues([line]); pccNew_(pccMap_(pccList_(rows.concat([line]))));
-  return [(an ? 'Announcement' : 'Pastor’s Corner') + ': commented on ' + p.title];
+  return [(an ? 'Announcement' : 'Preacher’s Corner') + ': commented on ' + p.title];
 }
 
 /* ===================== Hopefuls: likes ===================== */
@@ -2212,7 +2213,7 @@ function minNew_(u, b, seen) {
 function notes_(u, b) {
   b = b || base_();
   var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = surveysFor_(u, b).todo || [];
-  var items = anns.map(function (a) { return 'New announcement: ' + a.title; }).concat(pcs.map(function (p) { return 'New in Pastor’s Corner: ' + p.title; })).concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
+  var items = anns.map(function (a) { return 'New announcement: ' + a.title; }).concat(pcs.map(function (p) { return 'New in Preacher’s Corner: ' + p.title; })).concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
     .concat(todo.map(function (s) { return 'New survey: ' + s.title + '. Tap to answer.'; }));
   var n = items.length;
   return { n: n, text: n ? items[0] + (n > 1 ? ' (and ' + (n - 1) + ' more)' : '') : '' };
@@ -2727,17 +2728,19 @@ function viewAs_(me, req) {
   adminLog_(me, ['Admin: viewed the app as ' + t.name]);
   return { ok: true, token: token, name: t.name, access: t.access, tabs: t.tabs };
 }
-function adminList_() {
-  var sh = sheet_(T_ACCESS), c = accessCols_(), last = sh.getLastRow(), cache = CacheService.getScriptCache(), out = [];
-  if (last >= 2) sh.getRange(2, 1, last - 1, c.w).getValues().forEach(function (r) {
+function adminList_(noTeam) {
+  var sh = sheet_(T_ACCESS), c = accessCols_(), last = lastRow_(sh), out = [], rows = last >= 2 ? vals_(sh, 2, 1, last - 1, c.w) : [];
+  var fails = CacheService.getScriptCache().getAll(rows.map(function (r) { return 'fail_' + normUser_(r[c.user - 1]); })) || {}; // everyone in one go
+  rows.forEach(function (r) {
     var g = function (i) { return i ? r[i - 1] : ''; }, user = normUser_(g(c.user)); if (!user) return;
     var lvl = accessOf_(g(c.role), g(c.acc)), pw = String(g(c.pw) || ''), lastIn = g(c.last);
     out.push({ user: user, userRaw: String(g(c.user)).trim(), name: String(g(c.name)).trim() || String(g(c.user)).trim(), level: lvl,
       tabs: lvl === 'super' ? EXTRA_TABS.slice() : tabsOf_(g(c.tabs)), last: lastIn instanceof Date ? lastIn.toISOString() : '',
-      pw: isCode_(pw) ? 'code' : pw ? 'yes' : '', locked: +(cache.get('fail_' + user) || 0) >= 5 });
+      pw: isCode_(pw) ? 'code' : pw ? 'yes' : '', locked: +(fails['fail_' + user] || 0) >= 5 });
   });
-  var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = tsh.getLastRow(), team = [];
-  if (tc.name && tl >= 2) tsh.getRange(2, tc.name, tl - 1, 1).getValues().forEach(function (r) { var n = String(r[0]).trim(); if (n) team.push(n); });
+  if (noTeam) return { ok: true, people: out };
+  var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = lastRow_(tsh), team = [];
+  if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
   return { ok: true, people: out, team: team, nm: 1 }; // nm: a new display name goes to the schedules too
 }
 /* ----- a new Display Name goes everywhere ----- */
@@ -2747,8 +2750,8 @@ var TITLE_RE = /^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|
 var nm_ = function (s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' '); };
 var bare_ = function (s) { return nm_(s).replace(TITLE_RE, '').toLowerCase(); };
 function teamNames_() {
-  var tc = teamCols_(), sh = sheet_(T_TEAM), last = sh.getLastRow(), o = {};
-  if (tc.name && last >= 2) sh.getRange(2, tc.name, last - 1, 1).getValues().forEach(function (r) { var n = nm_(r[0]); if (n) o[n.toLowerCase()] = n; });
+  var tc = teamCols_(), sh = sheet_(T_TEAM), last = lastRow_(sh), o = {};
+  if (tc.name && last >= 2) vals_(sh, 2, 1, last - 1, tc.w).forEach(function (r) { var n = nm_(r[tc.name - 1]); if (n) o[n.toLowerCase()] = n; });
   return o;
 }
 // What must change for one person: { map: { old name in small letters: new name } } or { error }. rows: the Access tab, self: this person's row there.
@@ -2781,6 +2784,23 @@ function linkMap_(rows, team) {
   return map;
 }
 function relink_() { return renameAll_(linkMap_(accessRead_(), teamNames_())); }
+// Name changes that still have to go to the schedules and lists: kept in 'linkDue' until linkDue_ has done them
+function linkLater_(map) {
+  var pr = PropertiesService.getScriptProperties(), due = json_(pr.getProperty('linkDue'), {}), out = {};
+  // Ivan to Bro. Ivan to Ptr. Ivan, before the first one was done: Ivan becomes Ptr. Ivan
+  Object.keys(due).forEach(function (k) { var v = due[k]; out[k] = map[v.toLowerCase()] || v; });
+  Object.keys(map).forEach(function (k) { out[k] = map[k]; });
+  pr.setProperty('linkDue', JSON.stringify(out));
+}
+function linkDue_(quick) { // quick: someone else is at it, so don't wait for them
+  var pr = PropertiesService.getScriptProperties(); if (!pr.getProperty('linkDue')) return;
+  var lock = LockService.getScriptLock(); if (quick) { if (!lock.tryLock(500)) return; } else lock.waitLock(25000);
+  try {
+    var due = json_(pr.getProperty('linkDue'), null); if (!due) return;
+    var n = renameAll_(due) + relink_(); pr.deleteProperty('linkDue');
+    if (n) { adminLog_({ name: 'BHBC Portal' }, ['Matched the schedules and lists to the Display Names (' + n + ' places)']); accReset_(); bump_(); }
+  } finally { lock.releaseLock(); }
+}
 // once: the Display Names got their titles (Bro., Sis.) before the script could change the schedules with them
 function linkOnce_() {
   var pr = PropertiesService.getScriptProperties();
@@ -2844,8 +2864,10 @@ function admin_(me, req) {
   if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
   if (req.op === 'list') return adminList_();
   if (req.op === 'viewas') return viewAs_(me, req);
+  if (req.op === 'link') { linkDue_(); try { base_(); } catch (e) { console.error('warm: ' + e); } return adminList_(); } // the app asks for this in the background, right after a save
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
+    MEMO_.grid = []; // the Access tab is read once, whole
     var rows = accessRows_(true), c = accessCols_(), sh = sheet_(T_ACCESS);
     var find = function (u) { return rows.filter(function (x) { return x.user === normUser_(u); })[0]; };
     var supers = rows.filter(function (x) { return x.access === 'super'; }).length, log = [], res = { ok: true };
@@ -2858,15 +2880,16 @@ function admin_(me, req) {
       if (rows.some(function (x) { return x.user === user && x !== was; })) return { ok: false, error: 'Someone already has the user name “' + user + '”.' };
       if (was && was.user === me.user && lvl !== 'super') return { ok: false, error: 'You can’t take away your own Super User.' };
       if (was && was.access === 'super' && lvl !== 'super' && supers <= 1) return { ok: false, error: 'There must always be one Super User.' };
-      var plan = renamePlan_(was ? was.name : '', name, rows, was, teamNames_());
+      var plan = renamePlan_(was ? was.name : '', name, rows, was, was && was.name !== name ? teamNames_() : {});
       if (plan.error) return { ok: false, error: plan.error };
-      if (!c.tabs) { ensureTabsCol_(); c = accessCols_(); }
-      var row = was ? was.row : sh.getLastRow() + 1, vals = sh.getRange(row, 1, 1, c.w).getValues()[0];
+      if (!c.tabs) { MEMO_.grid = null; ensureTabsCol_(); MEMO_.grid = []; c = accessCols_(); }
+      var grid = grid_(sh), row = was ? was.row : grid.length + 1, vals = (grid[row - 1] || []).slice(); while (vals.length < c.w) vals.push('');
       var set = function (i, v) { if (i) vals[i - 1] = v; };
       set(c.user, String(p.user).trim()); set(c.name, name); set(c.role, LEVELS[lvl][0]); set(c.acc, LEVELS[lvl][1]);
       set(c.tabs, lvl === 'super' ? '' : (p.tabs || []).filter(function (t) { return TAB_NAME[t]; }).map(function (t) { return TAB_NAME[t]; }).join(', '));
-      sh.getRange(row, 1, 1, c.w).setValues([vals]);
-      res.renamed = renameAll_(plan.map) + relink_(); res.nm = 1;
+      sh.getRange(row, 1, 1, c.w).setValues([vals]); grid[row - 1] = vals;
+      // changing the schedules and lists takes longer (about 15 tabs), so it is written down here and done right after the answer
+      linkLater_(plan.map); res.link = true;
       if (!was) log.push('Admin: added ' + name + ' (' + LEVEL_NAME[lvl] + ')');
       else {
         var ch = [];
@@ -2874,7 +2897,7 @@ function admin_(me, req) {
         if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
-        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor’s Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preacher’s Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
         if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
       }
     } else if (req.op === 'del') {
@@ -2894,7 +2917,8 @@ function admin_(me, req) {
       res.n = endUserSessions_(o.user); log.push('Admin: signed ' + o.name + ' out on every device');
     } else return { ok: false, error: 'Unknown admin action.' };
     adminLog_(me, log); accReset_(); bump_();
-    var l = adminList_(); res.people = l.people; res.team = l.team;
+    if (req.op !== 'put') MEMO_.grid = null; // rows moved or changed: read again
+    res.people = adminList_(true).people;
     return res;
-  } finally { lock.releaseLock(); }
+  } finally { MEMO_.grid = null; lock.releaseLock(); }
 }

@@ -33,7 +33,7 @@
   function renderMe() {
     const rows = me() ? d.list.filter(isNew) : [];
     BHBC_NOTE.set('pc', rows.length);
-    $('mePc').innerHTML = rows.map(p => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New in Pastor’s Corner</p><b>${esc(p.title)}</b><p class="sub">${esc(p.by)}, ${esc(low(when(p.at)))}</p></div>` +
+    $('mePc').innerHTML = rows.map(p => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">New in Preacher’s Corner</p><b>${esc(p.title)}</b><p class="sub">${esc(p.by)}, ${esc(low(when(p.at)))}</p></div>` +
       `<div class="mnnb"><button class="pri" data-pcopen="${esc(p.id)}">${p.kind === 'vlog' ? 'Watch' : 'Read'}</button><button class="linkb" data-pcx="${esc(p.id)}" aria-label="Dismiss ${esc(p.title)}">Dismiss</button></div></div>`).join('');
   }
   $('mePc').addEventListener('click', e => {
@@ -56,7 +56,7 @@
     $('pcFil').innerHTML = shown.length < 2 ? '' : shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
     if (rows.length) return drawList(rows);
-    playing = ''; $('pcList').innerHTML = d.old ? oldScript('Pastor’s Corner is') :
+    playing = ''; $('pcList').innerHTML = d.old ? oldScript('Preacher’s Corner is') :
       `<div class="card pad mnempty"><p>Nothing here yet.</p><p class="sub">${d.post ? 'Tap Write to post the first one.' : 'New blogs and vlogs show here.'}</p></div>`;
   }
   // Only the cards that changed are drawn again, and the others are never moved: a video that is playing goes on.
@@ -132,7 +132,7 @@
     const p = d.list.find(x => x.id === cur);
     // a post this phone has not heard of yet: the list is on its way
     if (!p && !d.old && !err && gone !== cur) { $('pcBody').innerHTML = '<div class="card pad"><p class="sub">Loading…</p></div>'; return; }
-    if (!p) { $('pcBody').innerHTML = d.old ? oldScript('Pastor’s Corner is') : `<div class="card pad mnempty"><p>${esc(gone === cur ? 'This post is no longer here.' : err)}</p></div>`; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true; return; }
+    if (!p) { $('pcBody').innerHTML = d.old ? oldScript('Preacher’s Corner is') : `<div class="card pad mnempty"><p>${esc(gone === cur ? 'This post is no longer here.' : err)}</p></div>`; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true; return; }
     const pics = full ? full.pics : []; drawn = headOf(p);
     $('pcBody').innerHTML = `<article class="card pcpost">${p.kind === 'vlog' ? (p.yt ? `<div class="svvf pcvid${p.tall ? ' tall' : ''}"><button type="button" id="pcPlay" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="">${PLAY}</button></div>` : '') : p.pic ? `<button type="button" class="pccover" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}"><img src="${drive(p.pic, 1200)}" alt=""></button>` : ''}
       <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>

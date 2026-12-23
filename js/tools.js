@@ -57,7 +57,7 @@
   $('tlTypeL').onclick = () => setType('l'); $('tlTypeC').onclick = () => setType('c');
   function list() {
     const box = $('tlList'), say = (a, b) => { box.innerHTML = `<div class="card pad mnempty"><p>${a}</p>${b ? `<p class="sub">${b}</p>` : ''}</div>`; };
-    if (state === 'old') { box.innerHTML = oldScript(type === 'l' ? 'Lyrics are' : 'Tools are'); return; }
+    if (state === 'old') { box.innerHTML = oldScript(type === 'l' ? 'Lyrics are' : 'Worship Team Tools are'); return; }
     if (!songs) { if (state !== 'fail') return say('Getting the songs…'); say('The songs could not be loaded.'); box.firstChild.insertAdjacentHTML('beforeend', '<button type="button" data-again="1">Try again</button>'); return; }
     const words = plain($('tlSearch').value).split(' ').filter(Boolean);
     const rows = songs.filter(s => (!fil || s.k === fil) && words.every(w => plain(s.n).includes(w)));
