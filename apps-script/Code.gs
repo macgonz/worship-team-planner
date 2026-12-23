@@ -97,7 +97,7 @@ function props_() {
 function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService.getScriptLock(); }
 
 function handle_(req) {
-  if (/^(login|load|save|ssfile|ssget|ssnotify)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
   pmImport27_();
@@ -2153,22 +2153,31 @@ function prnAll_() {
   if (MEMO_.prn) return MEMO_.prn;
   var key = 'prn_' + prnVer_(), l = cacheGet_(key); if (l) return (MEMO_.prn = l);
   l = []; var sh = ss_().getSheetByName(T_PRN), last = sh ? sh.getLastRow() : 0;
-  if (last >= 2) sh.getRange(2, 1, last - 1, 12).getValues().forEach(function (r) {
-    var x = json_(r[11], null); if (!x || !String(r[10])) return; if (x.st === 'done' && x.dat < Date.now() - PRN_DAYS * 864e5) return; // long done: only in the sheet
-    x.id = String(r[10]); x.t = String(r[1]); x.note = String(r[6]); x.by = String(r[7]); x.msg = String(r[9]); l.push(x);
-  });
+  if (last >= 2) sh.getRange(2, 1, last - 1, 12).getValues().forEach(function (r) { var x = prnRow_(r); if (x) l.push(x); });
   cachePut_(key, l, 21600);
   return (MEMO_.prn = l);
 }
 function prnTeam_(b) { var g = groups_(b).filter(function (x) { return !x.ready && /^technical\s+team$/i.test(x.name); })[0]; return g ? g.users : []; }
 function prnAny_(me, b) { return me.access === 'super' || prnTeam_(b).indexOf(me.user) >= 0; } // may see and print everyone's
+// the same for opening a file: the team is kept by itself, so the whole copy of the data isn't needed
+function prnOpen_(me) {
+  if (me.access === 'super') return true;
+  var key = 'prnt_' + ver_(), t = cacheGet_(key); if (!t) { t = prnTeam_(base_()); cachePut_(key, t, 21600); }
+  return t.indexOf(me.user) >= 0;
+}
+function prnRow_(r) {
+  var x = json_(r[11], null); if (!x || !String(r[10])) return null; if (x.st === 'done' && x.dat < Date.now() - PRN_DAYS * 864e5) return null; // long done: only in the sheet
+  x.id = String(r[10]); x.t = String(r[1]); x.note = String(r[6]); x.by = String(r[7]); x.msg = String(r[9]); return x;
+}
+// a change was written: the new list is known already, so nobody has to read the tab again
+function prnKeep_(l) { prnNew_(); cachePut_('prn_' + prnVer_(), l, 21600); MEMO_.prn = l; }
 // gets: this person is told about new requests (the team; the Super Users while there is no team)
 function prnGets_(u, b) { var t = prnTeam_(b); return t.length ? t.indexOf(u.user) >= 0 : u.access === 'super'; }
 function prnFor_(me, b) {
   var any = prnAny_(me, b), seen = annSeen_(me.user);
   return { team: any, get: prnGets_(me, b), none: any && !prnTeam_(b).length, list: prnAll_().filter(function (r) { return any || r.byU === me.user; }).map(function (r) {
     var own = r.byU === me.user, id = own && r.rat ? 'pr.' + r.id + '.' + r.rat : 'pn.' + r.id;
-    return { id: r.id, t: r.t, c: r.c, p: r.p, z: r.z, need: r.need, note: r.note, by: r.by, own: own, st: r.st, at: r.at, rat: r.rat || 0, dat: r.dat || 0, msg: r.msg, seen: seen.indexOf(id) >= 0, files: r.files.map(function (f) { return { name: f.name, mime: f.mime }; }) };
+    return { id: r.id, t: r.t, c: r.c, p: r.p, z: r.z, need: r.need, note: r.note, by: r.by, own: own, st: r.st, at: r.at, rat: r.rat || 0, dat: r.dat || 0, msg: r.msg, seen: seen.indexOf(id) >= 0, files: r.files.map(function (f) { return { name: f.name, mime: f.mime, n: f.n || 0 }; }) };
   }) };
 }
 function prnNotes_(u, b) {
@@ -2197,24 +2206,27 @@ function prnDrop_(me, req) {
 }
 // req: { id, i }. The file itself, for the person who asked and for those who print.
 function prnGet_(me, req) {
-  var r = prnAll_().filter(function (x) { return x.id === String(req.id); })[0], f = r && (r.byU === me.user || prnAny_(me, base_())) && r.files[+req.i];
+  var r = prnAll_().filter(function (x) { return x.id === String(req.id); })[0], f = r && (r.byU === me.user || prnOpen_(me)) && r.files[+req.i];
   if (!f) return { ok: false, gone: true, error: 'This file is no longer here.' };
   try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(f.fid).getBlob().getBytes()), mime: f.mime, name: f.name }; } catch (e) { return { ok: false, error: 'The file could not be opened.' }; }
 }
 // req: { op: 'new', c, p, z, need, note, files } or { op: 'set', id, st, msg }
 function prn_(me, req) {
-  var b = base_(), any = prnAny_(me, b), lock = lock_(), err = '', tell = false; lock.waitLock(25000);
+  var b = base_(), any = prnAny_(me, b), lock = lock_(), err = '', tell = false, now2 = null; lock.waitLock(25000); MEMO_.prn = null;
   try {
     var now = Date.now(), sh = ss_().getSheetByName(T_PRN) || (req.op === 'new' ? survSheet_(T_PRN, PRN_HEAD, [11, 12]) : null), last = sh ? sh.getLastRow() : 0;
     if (req.op === 'new') {
-      var c = Math.round(+req.c), cc = CacheService.getScriptCache(), fs = (req.files || []).slice(0, PRN_FILES).map(function (f) { return { fid: String(f.fid), name: str_(f.name, 100), mime: str_(f.mime, 120) }; });
+      var c = Math.round(+req.c), cc = CacheService.getScriptCache(), fs = (req.files || []).slice(0, PRN_FILES).map(function (f) { return { fid: String(f.fid), name: str_(f.name, 100), mime: str_(f.mime, 120), n: Math.min(Math.max(+f.n || 0, 0), FILE_MAX) }; });
+      var rid = /^[\w-]{8,40}$/.test(req.id || '') ? req.id : Utilities.getUuid().slice(0, 12), had = prnAll_().filter(function (r) { return r.id === rid; })[0];
+      if (had) return had.byU === me.user ? { ok: true, prn: prnFor_(me, b) } : { ok: false, error: 'Please send it again.' }; // it had arrived; only the answer was lost
       if (!fs.length) err = 'Add a file first.';
       else if (!(c >= 1 && c <= 999)) err = 'Copies: type a number from 1 to 999.';
       else if (fs.some(function (f) { return cc.get('prnup_' + f.fid) !== me.user; })) err = 'A file was not found. Remove it, add it again, then send.';
       if (!err) {
         var nd = /^\d{4}-\d{2}-\d{2}$/.test(req.need || '') ? req.need : '', x = { st: 'sent', at: now, byU: me.user, c: c, p: req.p === 'color' ? 'color' : 'bw', z: PRN_PAPER.indexOf(req.z) >= 0 ? req.z : 'A4', need: nd, files: fs };
-        var t = fs[0].name.replace(/\.\w{2,5}$/, '') + (fs.length > 1 ? ' and ' + (fs.length - 1) + ' more' : ''), rg = sh.getRange(Math.max(last, 1) + 1, 1, 1, 12); rg.setNumberFormat('@');
-        rg.setValues([[Utilities.formatDate(new Date(now), tz_(), 'd MMM yyyy, h:mm a'), t, String(c), x.p === 'color' ? 'Color' : 'Black and white', x.z, nd ? Utilities.formatDate(dateOf_(nd), tz_(), 'd MMM yyyy') : '', str_(req.note, 200), me.name, PRN_ST.sent, '', Utilities.getUuid().slice(0, 12), JSON.stringify(x)]]);
+        var t = fs[0].name.replace(/\.\w{2,5}$/, '') + (fs.length > 1 ? ' and ' + (fs.length - 1) + ' more' : ''), rg = sh.getRange(Math.max(last, 1) + 1, 1, 1, 12), row; rg.setNumberFormat('@');
+        row = [Utilities.formatDate(new Date(now), tz_(), 'd MMM yyyy, h:mm a'), t, String(c), x.p === 'color' ? 'Color' : 'Black and white', x.z, nd ? Utilities.formatDate(dateOf_(nd), tz_(), 'd MMM yyyy') : '', str_(req.note, 200), me.name, PRN_ST.sent, '', rid, JSON.stringify(x)];
+        now2 = prnAll_().slice(); rg.setValues([row]); now2.push(prnRow_(row));
         cc.removeAll(fs.map(function (f) { return 'prnup_' + f.fid; })); tell = true;
       }
     } else {
@@ -2224,13 +2236,15 @@ function prn_(me, req) {
       var ok = o && (st === 'cancel' ? own && o.st === 'sent' : st === 'done' ? (own || any) && o.st === 'ready' : any && ((st === 'printing' && o.st === 'sent') || (st === 'sent' && o.st === 'printing') || (st === 'ready' && o.st === 'printing')));
       if (!o || (!own && !any)) err = 'This request is no longer here.';
       else if (!ok) err = 'This request has changed. Please look again.';
-      else if (st === 'cancel') { sh.deleteRow(i + 2); o.files.forEach(function (f) { ssTrash_(f.fid); }); }
+      else if (st === 'cancel') { sh.deleteRow(i + 2); rows.splice(i, 1); o.files.forEach(function (f) { ssTrash_(f.fid); }); }
       else {
         o.st = st; if (st === 'ready') { o.rat = now; tell = true; } if (st === 'done') o.dat = now;
-        sh.getRange(i + 2, 9, 1, 4).setValues([[PRN_ST[st], st === 'ready' ? str_(req.msg, 200) : String(rows[i][9]), String(rows[i][10]), JSON.stringify(o)]]);
+        var part = [PRN_ST[st], st === 'ready' ? str_(req.msg, 200) : String(rows[i][9]), String(rows[i][10]), JSON.stringify(o)];
+        sh.getRange(i + 2, 9, 1, 4).setValues([part]); rows[i] = rows[i].slice(0, 8).concat(part);
       }
+      if (!err) now2 = rows.map(prnRow_).filter(Boolean);
     }
-    if (!err) { SpreadsheetApp.flush(); prnNew_(); if (tell) props_().setProperty('annPush', '1'); } // the app asks for the notices right after ('ssnotify')
+    if (!err) { SpreadsheetApp.flush(); prnKeep_(now2); if (tell) props_().setProperty('annPush', '1'); } // the app asks for the notices right after ('ssnotify')
   } finally { lock.releaseLock(); }
   if (err) { MEMO_.prn = null; return { ok: false, error: err, prn: prnFor_(me, b) }; }
   return { ok: true, prn: prnFor_(me, b), later: tell };
