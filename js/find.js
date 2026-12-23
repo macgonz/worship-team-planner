@@ -52,29 +52,37 @@
   const ORDER = 'swtup';
   function turns(p) {
     const t = today0(), end = new Date(t.getFullYear() + 3, 0, 0), out = [], svc = 'Sunday service, ' + BHBC_SUN.time();
-    BHBC_ME.daysOf(p.days, p.n, t, end).forEach(s => [...new Set(s.roles.map(r => r.g))].forEach(g => out.push({ k: s.k, g, team: s.team(g), what: s.roles.filter(r => r.g === g).map(r => r.one).join(', '), sub: [g === 't' ? 'Sunday school' : svc] })));
-    p.pm.forEach(x => { if (dOf(x.k) >= t) out.push({ k: x.k, g: 'p', team: [], what: x.parts.join(', '), sub: ['Prayer meeting', x.note, x.focus && !/^none$/i.test(x.focus) ? 'Prayer focus: ' + x.focus : ''].filter(Boolean) }); });
+    BHBC_ME.daysOf(p.days, p.n, t, end).forEach(s => [...new Set(s.roles.map(r => r.g))].forEach(g => out.push({ k: s.k, g, i: s.i, team: s.team(g), what: s.roles.filter(r => r.g === g).map(r => r.one).join(', '), sub: [g === 't' ? 'Sunday school' : svc] })));
+    p.pm.forEach(x => { if (dOf(x.k) >= t) out.push({ k: x.k, g: 'p', note: x.note, team: [], what: x.parts.join(', '), sub: ['Prayer meeting', x.note, x.focus && !/^none$/i.test(x.focus) ? 'Prayer focus: ' + x.focus : ''].filter(Boolean) }); });
     return out.sort((a, b) => dOf(a.k) - dOf(b.k) || ORDER.indexOf(a.g) - ORDER.indexOf(b.g));
+  }
+  // the same links as on the Me tab, without the ones that change something
+  function go(o, cls, w1, w2) {
+    if (o.g === 'w') return !BHBC_ME.sees(o.i) ? '' : `<button type="button" class="${cls}" data-go="${o.i}">${w1}</button>`;
+    if (o.g !== 'p') return `<button type="button" class="${cls}" data-duty="${o.g}" data-k="${o.k}">${w2}</button>`;
+    return window.BHBC_PM && BHBC_PM.canEdit() ? `<a class="${cls}" href="#prayer">View schedule</a>` : window.BHBC_CAL ? `<button type="button" class="${cls}" data-pmk="${o.k}">View details</button>` : '';
   }
   const small = l => l.map(x => `<small>${esc(x)}</small>`).join('');
   function hero(o) {
     const d = dOf(o.k), ps = [...new Set(o.team.flatMap(x => x.ps))], more = ps.length > 2, two = ps.slice(0, 2);
     const names = more && team ? ps.length + ' people' : two.join(more ? ', ' : ' and ') + (more ? ' +' + (ps.length - 2) : '');
+    const links = go(o, 'herogo', 'View schedule', 'View schedule');
     const inn = `<span class="hav">${two.map(p => BHBC_AV(p)).join('')}</span><span class="htx"><small>Serving with</small>${esc(names)}</span>`;
     return `<section class="hero" aria-label="Next serving"><p class="herolbl"><span>Next serving</span><b>${esc(BHBC_HOME.soon(o.k))}</b></p><div class="herotop"><span class="herodate"><i>${esc(fmt(d, { month: 'short' }))}</i><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span>` +
       `<div class="herox"><h3>${esc(o.what)}</h3>${o.sub.map(l => `<p>${esc(l)}</p>`).join('')}</div></div>` + (!ps.length ? '' : !more ? `<div class="heroteam">${inn}</div>` : `<button type="button" class="heroteam" id="peTeam" aria-expanded="${team}">${inn}<i class="mechev${team ? ' up' : ''}"></i></button>` +
-      (team ? `<dl class="herolist">${o.team.map(x => `<div><dt>${esc(x.role)}</dt><dd>${esc(x.ps.join(', '))}</dd></div>`).join('')}</dl>` : '')) + '</section>';
+      (team ? `<dl class="herolist">${o.team.map(x => `<div><dt>${esc(x.role)}</dt><dd>${esc(x.ps.join(', '))}</dd></div>`).join('')}</dl>` : '')) + (links ? `<div class="herobt">${links}</div>` : '') + '</section>';
   }
   function list(l) {
     let h = '', hm = '';
     l.forEach(o => { const d = dOf(o.k), m = fmt(d, { month: 'long', year: 'numeric' }); if (m !== hm) { h += `<div class="msmon"><b>${esc(m)}</b></div>`; hm = m; }
-      h += `<div class="msi g-${o.g}"><div class="msrow"><span class="msd cal"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span><span class="msx"><b>${esc(o.what)}</b>${small(o.sub)}</span></div></div>`; });
+      const act = go(o, 'dark', 'See line-up', 'See the month'), tag = act ? 'button' : 'div';
+      h += `<div class="msi g-${o.g}"><${tag} class="msrow"${act ? ' type="button" aria-expanded="false"' : ''}><span class="msd cal"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span><span class="msx"><b>${esc(o.what)}</b>${small(o.sub)}</span>${act ? '<i class="mechev"></i>' : ''}</${tag}>${act ? `<div class="msa">${act}</div>` : ''}</div>`; });
     return h;
   }
   function drawPerson(err) {
     if (view() !== 'person') return;
     const row = (ppl || []).find(p => p[0] === cur); $('peTitle').textContent = cur;
-    const head = `<div class="mewho"><span class="ppic ro"><span class="ppin">${BHBC_AV(cur, 'me')}</span></span><div class="mewb"><h2>${esc(cur)}</h2><p>${esc(row ? roles(row[1]) : '')}</p></div></div>`;
+    const head = `<div class="mewho"><span class="ppic ro"><span class="ppin">${BHBC_AV(cur, 'me')}</span></span><div class="mewb"><h2>${esc(cur)}</h2><p>${esc(row ? roles(row[1]).split(', ').map(r => r.replace(/ /g, '\u00a0')).join(', ') : '')}</p></div></div>`;
     if (!P) { $('peBody').innerHTML = head + (err ? `<div class="card pad"><p>${esc(err)}</p><button type="button" class="linkb" id="peAgain">Try again</button></div>` : '<p class="sub">Loading…</p>'); return; }
     const its = turns(P), rest = its.slice(1), few = all ? rest : rest.slice(0, 5);
     $('peBody').innerHTML = head + (P.verse ? `<div class="verse">${verse(P.verse)}</div>` : '') + (its[0] ? hero(its[0]) : '') + '<h3 class="sech">Coming up</h3><div class="card mslist">' +
@@ -94,6 +102,10 @@
     cur = n; P = got.get(n) || null; all = team = false; drawPerson(); getPerson();
   }
   $('peBody').addEventListener('click', e => {
+    const du = e.target.closest('[data-duty]'), pk = e.target.closest('[data-pmk]'), ms = e.target.closest('button.msrow');
+    if (du) { BHBC_ME.goDuty(du.dataset.duty, du.dataset.k); return; }
+    if (pk) { const o = turns(P).find(x => x.g === 'p' && x.k === pk.dataset.pmk); if (o) BHBC_CAL.open({ kind: 'pm', t: 'Wednesday prayer meeting', k0: o.k, k1: o.k, s: '', e: '', p: '', n: o.note || '', mine: [] }); return; }
+    if (ms) { const v = ms.parentElement.classList.toggle('open'); ms.setAttribute('aria-expanded', v); return; }
     if (e.target.closest('#peAgain')) getPerson(); else if (e.target.closest('#peTeam')) { team = !team; drawPerson(); $('peTeam').focus({ preventScroll: true }); } else if (e.target.closest('#peAll')) { all = !all; drawPerson(); $('peAll').focus({ preventScroll: true }); }
   });
   document.addEventListener('viewchange', show);

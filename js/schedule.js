@@ -939,7 +939,7 @@ window.BHBC_SUN={day:k=>sample?null:sched[k]||null,time:()=>settings.time||'9:00
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule
-window.BHBC_ME={av,roles:()=>rolesOf(myName()).map(r=>r.id),outs:k=>(outs[k]||[]).map(n=>({n,why:outWhy[k+'|'+n]||''})),get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
+window.BHBC_ME={av,sees:i=>{const [lo,hi]=navRange();return i!=null&&i>=lo&&i<=hi},roles:()=>rolesOf(myName()).map(r=>r.id),outs:k=>(outs[k]||[]).map(n=>({n,why:outWhy[k+'|'+n]||''})),get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
  sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
  cant:i=>BHBC_ME.cantK(key(DATES[i])),
  // my Sundays between a and b from every schedule (any year), one entry per Sunday with my roles and their group
