@@ -265,3 +265,4 @@ nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-f
 .sl2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sl2>div,.sl2 input{min-width:0;width:100%}.slf{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.slf>span:not(.slp){flex:1;min-width:0}.slf b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}.slf small{color:var(--mute);font-size:14px}.slp{width:44px;height:44px;flex:none;background:var(--soft)}.slp img{width:100%;height:100%;object-fit:cover}
 #slModal #slVerse{min-height:76px;height:76px}#slModal #slText,#slModal #slAct{min-height:104px;height:104px}#slIn .lbl,#skModal .lbl{font-weight:500}
 #scBody .card>.pcby{margin-top:0}#ssSet{display:none}@media(max-width:999px){body[data-access=student] #ssSet{display:inline-block}body[data-access=student] nav.tabs{display:none!important}}
+#p-sschool #ssOnly{margin:2px 2px 12px}

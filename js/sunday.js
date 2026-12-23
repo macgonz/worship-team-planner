@@ -99,6 +99,7 @@
     const tt = $('secTitle').querySelector('b'); if (tt && W.c) tt.textContent = NAME[W.c];
     $('ssTabs').hidden = !W.c || !!W.l;
     $('ssTabs').innerHTML = !W.c ? '' : [['news', 'News'], ['lessons', 'Lessons']].concat(teaches(W.c) ? [['children', 'Children']] : []).map(x => `<button type="button" data-t="${x[0]}" aria-pressed="${x[0] === W.t}">${x[1]}</button>`).join('');
+    $('ssOnly').hidden = !d.only || !!W.l;
     const many = d.cls.length > 1; $('ssBack').hidden = !(W.l || (W.c && many)); $('ssBack').textContent = W.l ? 'All lessons' : 'All classes';
     const html = d.old ? oldScript('Children’s Sunday School is') : !W.c ? drawHome() : W.l ? drawLesson() : W.t === 'news' ? drawNews() : W.t === 'children' ? drawKids() : drawLessons();
     // new data that changes nothing leaves the page alone, so a video that is playing goes on

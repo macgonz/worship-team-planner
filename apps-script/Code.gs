@@ -28,6 +28,7 @@ var FIN_FILES_FOLDER_ID = '1x-w0e8MSRUUDLcbAChBi5q6FJRGvnZTP';
 // The Drive folder for photos and files attached to announcements (Hopefuls tab).
 var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
 var PASTOR_FOLDER_ID = '1QWtII8pNGBJr1Cq-CKP64Aa8CyBGqfYN'; // photos of Pastor's Corner
+var SS_FOLDER_ID = '1Fs5P166XpgSK-ilrQRc1DxSKifYDS-t7'; // Children's Sunday School: lesson photos and files (never shared by link)
 var PIC_FOLDER_ID = '1KW4IdztoVlnpvA302wh7NWTG6BXhbhjM'; // profile photos
 var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs (with chords)
 var LYRICS_FOLDER_ID = '1QH-NuQNSriXpEcaniJjqRZXtBqfGWBtm'; // Songs Lyrics (lyrics only)
@@ -1989,7 +1990,8 @@ function picUser_(from, to) {
 // "Sunday School Children": one row per child, first name only, with the parents who open the class with their own log-in.
 // "Sunday School Lessons" and "Sunday School News": one row each. Parents get only their children's class and never the list of
 // children; a child of the Juniors with an own log-in (Access level "Junior student") gets only the Juniors class.
-// Files stay in a private Drive folder that this script makes; there are no links, they go out through 'ssget' to people of that class.
+// Files stay in a private Drive folder (SS_FOLDER_ID); there are no links, they go out through 'ssget' to people of that class.
+var SS_OPEN = false; // false: only Super Users see and use it. true: teachers, parents and Junior students too
 var SS_NAME = { kids: 'Kids', juniors: 'Juniors' }, SS_DAYS = 183, SS_FILES = 10;
 var SSC_HEAD = ['First name', 'Class', 'Parents', 'Own log-in', 'ID', 'For the app'];
 var SSL_HEAD = ['Sunday', 'Class', 'Title', 'Bible passage', 'Memory verse', 'Lesson', 'YouTube', 'Activity at home', 'Due', 'By', 'Status', 'Posted on', 'ID', 'For the app'];
@@ -2013,6 +2015,7 @@ function ssRead_() {
 }
 // teach: classes this person teaches; look: classes of their own children (or, for a student, their own class)
 function ssRole_(u, b) {
+  if (!SS_OPEN && u.access !== 'super') return { teach: [], look: [], mine: [] };
   if (u.access === 'student') return { teach: [], look: ['juniors'], mine: (b.ss.kids || []).filter(function (c) { return c.u === u.user && c.c === 'juniors'; }) };
   var team = b.all.team || {}, mine = (b.ss.kids || []).filter(function (c) { return c.par.indexOf(u.user) >= 0; });
   return { teach: TEACH.filter(function (c) { return u.access === 'super' || (team[c] || []).indexOf(u.name) >= 0; }), look: TEACH.filter(function (c) { return mine.some(function (k) { return k.c === c; }); }), mine: mine };
@@ -2033,6 +2036,7 @@ function ssFor_(me, b) {
   var out1 = function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k !== 'byU') o[k] = x[k]; }); if (isNew[x.id]) o.fresh = true; return o; };
   cls.forEach(function (c) { t[c] = (team[c] || []).filter(String); });
   var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return { n: c.n, c: c.c }; }), les: b.ss.les.filter(inCls).map(out1), news: b.ss.news.filter(inCls).map(out1) };
+  if (!SS_OPEN) out.only = true; // the page says so
   if (r.teach.length) { // the children, and the people a teacher can choose as parents: names only
     var name = {}, rows = accessRows_(); rows.forEach(function (a) { name[a.user] = a.name; });
     out.kids = b.ss.kids.filter(function (c) { return r.teach.indexOf(c.c) >= 0; }).map(function (c) { return { id: c.id, n: c.n, c: c.c, p: c.par.map(function (u) { return name[u]; }).filter(Boolean), u: name[c.u] || '' }; });
@@ -2054,9 +2058,7 @@ function studentLoad_(me, b) {
 }
 
 function ssFolder_() {
-  var pr = props_(), id = pr.getProperty('ssFolder');
-  if (id) try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { /* removed: make a new one */ }
-  f = DriveApp.createFolder('BHBC Children’s Sunday School (private)'); pr.setProperty('ssFolder', f.getId()); return f;
+  return DriveApp.getFolderById(SS_FOLDER_ID);
 }
 // req: { name, mime, data (base64) }. A photo or file for a lesson; not shared with anyone.
 function ssFile_(me, req) {
@@ -2080,7 +2082,7 @@ function ssTrash_(fid) { try { DriveApp.getFileById(fid).setTrashed(true); } cat
 // op: { t:'ssl'|'ssn'|'ssc', put: {...} } or { t, del: id }: a lesson, class news, a child. Only a teacher of that class (or a Super User).
 // Returns { log, push }, or null when it is refused.
 function writeSS_(me, op) {
-  var team = base_().all.team || {}, can = function (c) { return !!SS_NAME[c] && (me.access === 'super' || (me.access !== 'student' && (team[c] || []).indexOf(me.name) >= 0)); };
+  var team = base_().all.team || {}, can = function (c) { return !!SS_NAME[c] && (me.access === 'super' || (SS_OPEN && me.access !== 'student' && (team[c] || []).indexOf(me.name) >= 0)); };
   if (!can('kids') && !can('juniors')) return null;
   var T = { ssl: [T_SSL, SSL_HEAD, sslRow_, 12], ssn: [T_SSN, SSN_HEAD, ssnRow_, 4], ssc: [T_SSC, SSC_HEAD, sscRow_, 4] }[op.t], w = T[1].length;
   var sh = survSheet_(T[0], T[1], [w - 1, w]), last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, w).getValues() : [];
@@ -2955,7 +2957,7 @@ function adminList_(noTeam) {
   if (noTeam) return { ok: true, people: out };
   var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = lastRow_(tsh), team = [];
   if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
-  return { ok: true, people: out, team: team, nm: 1, st: 1 }; // nm: a new display name goes to the schedules too
+  return { ok: true, people: out, team: team, nm: 1, st: SS_OPEN ? 1 : 0 }; // nm: a new display name goes to the schedules too
 }
 /* ----- a new Display Name goes everywhere ----- */
 // The app links people to the schedules by their Display Name. So when it changes (Ivan to Bro. Ivan), on the Admin tab or on the Access tab of the
