@@ -68,13 +68,15 @@ input[type=search],#adSearch{border-radius:999px}
 
 /* floating tab bar, raised orange active tab */
 @media(max-width:760px){
- body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
- nav.tabs{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px 6px;border-radius:32px;border:0;background:var(--card);box-shadow:0 14px 36px rgba(23,27,38,.18)}
+ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ nav.tabs{left:0;right:0;bottom:0;border:0;background:var(--card);box-shadow:0 -6px 22px rgba(23,27,38,.1);transition:transform .25s ease-out}
+ /* swiping down the page slides the tabs away (js/common.js); a keyboard user on a tab always sees them */
+ body.tabsoff nav.tabs:not(:has(:focus-visible)){transform:translateY(calc(100% + 24px))}
  nav.tabs a,nav.tabs .tmore{min-height:56px;border-radius:24px;font-size:11.5px;position:relative;overflow:visible}
  nav.tabs a[aria-current=page],nav.tabs .tmore[aria-current=page],:root[data-theme=dark] nav.tabs a[aria-current=page]{background:none;color:var(--ink);font-weight:600}
  nav.tabs a[aria-current=page] svg,nav.tabs .tmore[aria-current=page] svg{width:46px;height:46px;padding:11px;margin-top:-22px;border-radius:50%;background:var(--acc);color:#fff;box-shadow:0 10px 20px rgba(255,122,0,.4),0 0 0 5px var(--card)}
  :root[data-theme=dark] nav.tabs a[aria-current=page]{color:#fff}
- .toast{bottom:calc(112px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 #viewBar{background:var(--acc);color:#fff}
 #viewBar button{background:#fff;color:#C25A00}
@@ -210,7 +212,7 @@ input[type=search],#adSearch{border-radius:999px}
 :is(#p-me,#p-person) .msmon{border-top:1px solid var(--line);padding:12px 16px 2px}:is(#p-me,#p-person) .msmon:first-child,:is(#p-me,#p-person) .msmon+.msi{border-top:0}
 :is(#p-me,#p-person) .msmon b,:is(#p-me,#p-person) .memon{font-size:14px;color:var(--mute)}
 :is(#p-me,#p-person) .meli::after{width:14px;background:none;color:var(--mute);box-shadow:none}
-@media(prefers-reduced-motion:reduce){.mechev{transition:none}}
+@media(prefers-reduced-motion:reduce){.mechev,nav.tabs,.tlbar{transition:none}}
 .pmcant{text-align:left}
 /* Ministries: announcements and groups */
 .anbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 14px;max-width:720px}
@@ -270,7 +272,7 @@ input[type=search],#adSearch{border-radius:999px}
 .tltype{max-width:none;margin:0 0 12px}.tlkeys[hidden],#tlModal [hidden]{display:none!important}
 .tlgo{display:flex;gap:10px;margin-top:20px}.tlgo button{flex:1;min-height:50px}
 #tlDone{margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--soft)}#tlDone[hidden]{display:none}#tlDone p{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}#tlDone p+p{margin-top:6px}#tlDone button{margin-top:10px}
-@media(max-width:760px){#p-tools #tlAdd{display:none!important}#p-tools .tlkeys{margin:0 -16px 12px}.tlbar{bottom:calc(104px + env(safe-area-inset-bottom))}.tlrow{padding-left:14px}}
+@media(max-width:760px){#p-tools #tlAdd{display:none!important}#p-tools .tlkeys{margin:0 -16px 12px}.tlbar{bottom:calc(76px + env(safe-area-inset-bottom));transition:bottom .25s ease-out}body.tabsoff .tlbar{bottom:calc(12px + env(safe-area-inset-bottom))}.tlrow{padding-left:14px}}
 .mnempty .steps{text-align:left;margin:12px auto 0;padding-left:22px;max-width:420px;font-size:15px;line-height:1.5}.mnempty .steps li+li{margin-top:6px}
 #grList .mnempty,#anList .mnempty,#tlList .mnempty{padding:20px 18px}
 

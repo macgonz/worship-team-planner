@@ -449,6 +449,23 @@ const placeStats = () => STATS.forEach(s => phone() ? s.head.querySelector('.hd'
 placeStats(); matchMedia('(max-width:760px)').addEventListener('change', placeStats);
 // a soft shadow under the title bar once it sticks to the top
 addEventListener('scroll', () => $('secBar').classList.toggle('stuck', scrollY > 40), { passive: true });
+// Phones: the main tabs slide away while a finger moves down the page and come back on the way up. Only a real swipe hides them:
+// a refresh, a page change or a jump made by the app never does, and they always show at the top and at the end of a page.
+let tabY = scrollY, swiping = false;
+const showTabs = () => { swiping = false; tabY = scrollY; document.body.classList.remove('tabsoff'); };
+addEventListener('touchstart', () => { swiping = false; }, { passive: true });
+addEventListener('touchmove', () => { swiping = true; }, { passive: true });
+addEventListener('scroll', () => {
+  const end = document.documentElement.scrollHeight - innerHeight, y = Math.max(0, Math.min(scrollY, end)), dy = y - tabY;
+  if (y < 60 || y > end - 40) { tabY = y; document.body.classList.remove('tabsoff'); return; }
+  if (Math.abs(dy) < 12) return; tabY = y;
+  if (dy < 0) document.body.classList.remove('tabsoff');
+  else if (swiping && $('moreMenu').hidden && $('secPop').hidden) document.body.classList.add('tabsoff');
+}, { passive: true });
+['hashchange', 'pageshow'].forEach(n => addEventListener(n, showTabs));
+let tabW = innerWidth; // turning the phone; not the browser's own bar growing or shrinking during a swipe
+addEventListener('resize', () => { if (innerWidth !== tabW || document.documentElement.scrollHeight - innerHeight < 100) { tabW = innerWidth; showTabs(); } });
+document.addEventListener('visibilitychange', showTabs);
 $('secShade').addEventListener('click', closeSecPop);
 $('secPop').addEventListener('click', e => { if (e.target.closest('a')) closeSecPop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSecPop(); });
@@ -504,7 +521,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.05';
+const APP_VERSION = '4.06';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
