@@ -9,7 +9,7 @@
  :root:root body nav.tabs :is(a,.tmore)[aria-current=page]{color:var(--navy)!important;font-weight:600}
  :root:root body nav.tabs :is(a,.tmore)[aria-current=page]::before{display:block;content:"";top:auto;bottom:0;left:50%;width:5px;height:5px;transform:translateX(-50%);border-radius:50%;background:var(--navy)}
  :root:root body nav.tabs .tadd i{display:grid;place-items:center;width:44px;height:44px;margin:0;border-radius:10px;background:var(--navy);color:var(--card)}
- :root:root body nav.tabs .tadd{justify-content:center!important;padding:0!important}
+ :root:root body nav.tabs .tadd{min-width:46px!important;justify-content:center!important;padding:0!important}
  .tadd span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
  .tadd svg{transition:transform .16s}.tadd[aria-expanded=true] svg{transform:rotate(45deg)}
  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
@@ -60,7 +60,7 @@ body[data-view=me]{background:var(--page)}
 :root:root #p-me .mslist.only{background:none;box-shadow:none;border:0}:root:root #p-me .mslist.only .msmore{border:0;background:none}
 @media(max-width:760px){
  body[data-view=me]{--sa:env(safe-area-inset-top)}body.viewas[data-view=me]{--sa:0px}
- :root:root body[data-view=me] header.app{box-sizing:border-box;height:calc(62px + var(--sa));padding-top:calc(9px + var(--sa))!important;background:linear-gradient(var(--veil) 0 0),url(../img/wave-cover.svg) 0 0/100% calc(168px + var(--sa))!important;box-shadow:none}
+ :root:root body[data-view=me] header.app{box-sizing:border-box;height:calc(62px + var(--sa));padding-top:calc(9px + var(--sa))!important;background:linear-gradient(var(--veil) 0 0),url(../img/wave-cover.svg) 0 0/100% calc(168px + var(--sa))!important;box-shadow:none!important;border:0!important}
  body[data-view=me] header.app{--bandsub:light-dark(#2b3350,#cfd8ea)}
  :root:root body[data-view=me] main.band,:root:root body[data-view=me] main>.wrap{padding-top:0}
  body[data-view=me] .beams{display:none}
@@ -73,4 +73,4 @@ body[data-view=me]{background:var(--page)}
 }
 @media(max-width:380px){.mestats{margin-inline:-6px}.mestats small{font-size:12.5px}}
 @media(max-width:350px){.mestats small{white-space:normal}}
-@media(max-width:350px){:root:root body nav.tabs :is(a,.tmore):not([hidden]):not(.inmore){flex:1 1 auto;padding-inline:3px}:root:root body nav.tabs .tadd:not([hidden]){flex:0 0 46px}}
+@media(max-width:350px){:root:root body nav.tabs :is(a,.tmore):not([hidden]):not(.inmore){flex:1 1 auto;padding-inline:3px}}
