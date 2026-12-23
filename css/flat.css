@@ -352,5 +352,6 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 #p-person .vft{margin-right:0}#p-person #peBody>.sech{display:flex;align-items:center;min-height:44px;margin:22px 2px 10px}
 @media(min-width:761px){#p-person .ntbar>.sub{margin-left:0}}
 
-/* Login History */
-.lhr .av{flex:none;width:40px;height:40px;font-size:14px}.lhr{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:56px}.lhsub{margin:2px 2px 14px}#p-logins{max-width:640px}
+/* Login History: small rows, the time on the right */
+#p-logins{max-width:640px}.lhsub{margin:2px 2px 8px;font-size:14px}#p-logins .nthd{margin:8px 2px 5px;font-size:14px}#p-logins .ntlist{margin-bottom:10px}
+.lhr{display:flex;align-items:center;gap:10px;padding:4px 14px;min-height:42px}.lhr .av{flex:none;width:28px;height:28px;font-size:11px}.lhr .ntb b{font-size:14px;line-height:17px}.lhr .ntb small{font-size:12px;line-height:15px}.lht{flex:none;font-size:13px;color:var(--mute)}
