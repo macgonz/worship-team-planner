@@ -86,7 +86,10 @@
 </div>
 
 <section id="p-me" class="view" hidden>
-  <div class="vhead"><div><h2 id="meHi">Hi</h2><p class="sub" id="meSub"></p></div></div>
+  <div class="mewho">
+    <button type="button" class="ppic" id="mePic" aria-label="Your photo"><span class="ppin" id="mePicIn"></span><span class="ppcam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button>
+    <div class="mewb"><p id="meGr"></p><h2 id="meHi">Hi</h2><p id="meRoles"></p><button type="button" class="linkb" id="mePicAdd" hidden>Add your photo</button></div>
+  </div>
   <button type="button" class="menote" id="meNote" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>You have new notifications</span><b id="meNoteN"></b></button>
   <div class="menews"><div id="meAnn"></div>
   <div id="mePc"></div>
@@ -819,6 +822,22 @@
     <button class="linkb" id="ntNo" type="button">Not now</button>
   </div>
 </div>
+<div class="modal bs" id="ppModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ppTitle2">
+    <h2 id="ppTitle2">Your photo</h2>
+    <p class="sub" id="ppSub"></p>
+    <div class="ppnow" id="ppNow"></div>
+    <div id="ppCrop" hidden>
+      <div class="ppstage" id="ppStage" tabindex="0" role="img" aria-label="Your photo. Drag, or use the arrow keys, to move it."><canvas id="ppCan"></canvas><i></i></div>
+      <label class="ppzoom">Zoom<input type="range" id="ppZoom" min="1" max="4" step="0.01" value="1"></label>
+    </div>
+    <p class="msg err" id="ppErr" role="alert"></p>
+    <button type="button" class="pri" id="ppSave">Save photo</button>
+    <button type="button" class="pri" id="ppPick">Choose another photo</button>
+    <div class="ppend"><button type="button" class="linkb ghostwarn" id="ppDel">Remove photo</button><button type="button" class="linkb" id="ppNo">Cancel</button></div>
+  </div>
+</div>
+<input type="file" id="ppFile" accept="image/*" hidden>
 <div class="modal settings" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="shead"><div><h2 id="setTitle">Settings</h2><p class="sub">Saved in this browser only.</p></div></div>
@@ -1023,6 +1042,7 @@
 <script src="js/config.js"></script>
 <script src="js/common.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/mypic.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/meeting.js"></script>
 <script src="js/push.js"></script>

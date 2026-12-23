@@ -60,7 +60,7 @@ var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Sch
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
-  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes';
+  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
 var SESSION_DAYS = 60;
@@ -100,7 +100,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|mepic|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   switch (req.action) {
     case 'load': {
       // the phone says which copy it has; when nothing has changed since, it keeps that copy (a tiny answer)
@@ -120,6 +120,7 @@ function handle_(req) {
     case 'finfile': return finFile_(me, req);
     case 'annfile': return annFile_(me, req);
     case 'pcfile': return pcFile_(me, req);
+    case 'mepic': return mePic_(me, req);
     case 'pcget': return pcGet_(me, req);
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
@@ -435,13 +436,13 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's10'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's11'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function stamp_(me) {
   // without the 30-minute timer (finishSetup not run yet), linked calendars count as changed every hour
   var fv = PropertiesService.getScriptProperties().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = PropertiesService.getScriptProperties().getProperty('ms_' + me.user) || '';
   seen += PropertiesService.getScriptProperties().getProperty('as_' + me.user) || '';
-  fv += '_' + likeVer_() + '_' + cmVer_() + '_';
+  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -453,6 +454,7 @@ function loadFor_(me) {
   d.cal = calFor_(me, b);
   d.ann = annFor_(me, b);
   d.pc = pcFor_(me, b);
+  d.pics = picsByName_(); d.pmr = ['speaker', 'song', 'leaders'].filter(function (l) { return ((b.pmLists || {})[l] || []).indexOf(me.name) >= 0; });
   if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
   try { d.vapid = vapid_().pub; } catch (e) { /* no notices without the key */ }
   if (me.access === 'user') {
@@ -1854,6 +1856,65 @@ function likeDrop_(id) {
   likeNew_();
 }
 
+/* ===================== profile photos ===================== */
+// "Profile Photos": one row per person with a photo. Everyone adds, changes and removes only their own, on the Me tab. The photos are in the
+// folder "Profile photos" inside the Announcement folder. Like the likes, a new photo changes 'picVer' and not the data version.
+var PIC_HEAD = ['Name', 'Changed on', 'User name', 'Photo (for the app)'], PIC_MAX = 1024 * 1024;
+function picVer_() { return PropertiesService.getScriptProperties().getProperty('picVer') || ''; }
+function picNew_() { MEMO_.pics = null; PropertiesService.getScriptProperties().setProperty('picVer', Utilities.getUuid().slice(0, 8)); }
+// { user name: file id }
+function pics_() {
+  if (MEMO_.pics) return MEMO_.pics;
+  var key = 'pics_' + picVer_(), o = cacheGet_(key); if (o) return (MEMO_.pics = o);
+  o = {}; var sh = ss_().getSheetByName(T_PIC), last = sh ? sh.getLastRow() : 0;
+  if (last >= 2) sh.getRange(2, 3, last - 1, 2).getValues().forEach(function (r) { if (r[0] && r[1]) o[String(r[0])] = String(r[1]); });
+  cachePut_(key, o, 21600);
+  return (MEMO_.pics = o);
+}
+// { display name: file id }, for people who are still on the Access tab
+function picsByName_() { var p = pics_(), o = {}; accessRows_().forEach(function (a) { if (p[a.user]) o[a.name] = p[a.user]; }); return o; }
+// req: { data (base64 JPEG) } for a new photo, or { del: true }. The old photo goes to the bin and can't be opened with its link any more.
+function mePic_(me, req) {
+  var fid = '';
+  if (!req.del) {
+    var j = Utilities.base64Decode(req.data || '').length > PIC_MAX ? { ok: false, error: 'That photo is too big.' }
+      : putFile_({ data: req.data, mime: 'image/jpeg', name: me.name + '.jpg' }, picFolder_().getId(), /^image\/jpeg$/, 'Add a photo.');
+    if (!j.ok) return j;
+    fid = j.fid;
+  }
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { picSet_(me.user, me.name, fid); } finally { lock.releaseLock(); }
+  return { ok: true, fid: fid };
+}
+function picFolder_() {
+  var up = DriveApp.getFolderById(ANN_FOLDER_ID), it = up.getFoldersByName('Profile photos');
+  return it.hasNext() ? it.next() : up.createFolder('Profile photos');
+}
+function picSet_(user, name, fid) {
+  var sh = ss_().getSheetByName(T_PIC); if (!sh && !fid) return;
+  sh = sh || survSheet_(T_PIC, PIC_HEAD, [3, 4]);
+  var last = sh.getLastRow(), rows = last >= 2 ? sh.getRange(2, 1, last - 1, 4).getValues() : [], i = -1;
+  rows.forEach(function (r, n) { if (String(r[2]) === user) i = n; });
+  var old = i >= 0 ? String(rows[i][3]) : '';
+  if (fid) {
+    var row = i >= 0 ? i + 2 : Math.max(last, 1) + 1;
+    sh.getRange(row, 1, 1, 4).setNumberFormat('@'); sh.getRange(row, 2).setNumberFormat('d mmm yyyy');
+    sh.getRange(row, 1, 1, 4).setValues([[name, new Date(), user, fid]]);
+  } else if (i >= 0) sh.deleteRow(i + 2);
+  if (old && old !== fid) {
+    try { var f = DriveApp.getFileById(old); try { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW); } catch (e) {} f.setTrashed(true); } catch (e2) { /* already gone */ }
+  }
+  picNew_();
+}
+// a user name changed or was removed on the Admin tab
+function picUser_(from, to) {
+  var fid = pics_()[from]; if (!fid) return;
+  if (!to) { picSet_(from, '', ''); return; }
+  var sh = ss_().getSheetByName(T_PIC);
+  sh.getRange(2, 3, sh.getLastRow() - 1, 1).getValues().forEach(function (r, i) { if (String(r[0]) === from) sh.getRange(i + 2, 3).setValue(to); });
+  picNew_();
+}
+
 /* ===================== Ministries: Tools (songs) ===================== */
 // The songs are the Word files in two folders: with chords (type c) and lyrics only (type l, no keys). A song's key is kept in the file's description in Drive
 // ("Key: D"); songs that were there from the start get theirs from the list below. The app puts the picked files together.
@@ -1995,6 +2056,7 @@ function writeGrp_(me, op) {
 }
 // a user name changed or was removed on the Admin tab: groups and announcements follow
 function annUser_(from, to) {
+  picUser_(from, to);
   var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
   if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
     var l = json_(r[0], []); if (l.indexOf(from) < 0) return;

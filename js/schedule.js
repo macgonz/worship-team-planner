@@ -123,6 +123,7 @@ function haveStamp(){const c=load(CACHE),me=BHBC.me;if(!c||!c.stamp||!me||c.me!=
  // a copy from before the script had announcements is not complete, even when the sheet has not changed since
  const an=load('bhbc-ann');if(!an||an.me!==me.name||!an.d||an.d.old||!Array.isArray(an.d.list))return '';
  const pc=load('bhbc-pc');if(!pc||pc.me!==me.name||!pc.d||pc.d.old||!Array.isArray(pc.d.list))return '';
+ const pi=load('bhbc-pics');if(!pi||pi.me!==me.name||!pi.ok)return ''; // a copy from before the profile photos
  return keys.every(k=>{const x=load(k);return x&&x.me===me.name})?c.stamp:''}
 // changes made on the phone's copy while the load was on its way, put back on top of the newest data
 function replay(ops){ops.forEach(o=>{
@@ -289,7 +290,7 @@ const filled=day=>WR.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
 // ---------- small view helpers ----------
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
 const initials=p=>{const w=String(p).trim().split(/\s+/);return (w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2)).toUpperCase()};
-const av=(p,cls)=>`<i class="av ${cls||''}" style="--h:${hue(p)}" aria-hidden="true">${esc(initials(p))}</i>`;window.BHBC_AV=av;
+const av=(p,cls)=>`<i class="av ${cls||''}" style="--h:${hue(p)}" aria-hidden="true">${esc(initials(p))}${BHBC_PIC.img(p)}</i>`;window.BHBC_AV=av;
 const pill=(cls,t)=>`<span class="pill ${cls}">${t}</span>`;
 const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 
@@ -935,7 +936,7 @@ window.BHBC_SUN={time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],m
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule
-window.BHBC_ME={av,outs:k=>(outs[k]||[]).map(n=>({n,why:outWhy[k+'|'+n]||''})),get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
+window.BHBC_ME={av,redraw:()=>all(),roles:()=>rolesOf(myName()).map(r=>r.id),outs:k=>(outs[k]||[]).map(n=>({n,why:outWhy[k+'|'+n]||''})),get year(){return year},get readOnly(){return readOnly},icon:(id,n)=>svg(id,n),
  sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
  cant:i=>BHBC_ME.cantK(key(DATES[i])),
  // my Sundays between a and b from every schedule (any year), one entry per Sunday with my roles and their group

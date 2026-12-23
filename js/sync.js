@@ -68,7 +68,7 @@
     } finally { L('lgGo').disabled = false; }
   }
 
-  const clearCaches = () => ['bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-songs'].forEach(k => localStorage.removeItem(k));
+  const clearCaches = () => ['bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-songs', 'bhbc-pics'].forEach(k => localStorage.removeItem(k));
 
   /* ---------- Admin: view the app as someone else (view only, 2 hours) ---------- */
   const AKEY = 'bhbc-admin-session';

@@ -15,16 +15,10 @@
   const canPrayer = () => !!(window.BHBC_PM && BHBC_PM.canEdit());
   let weeks = 4, raf = 0, rows = [], msItems = [], msAll = false, mode = '', teamOpen = false;
 
-  // The greeting shows the full display name on one line: the type shrinks (26px down to 19px) until it fits, then wraps if the name is still too long.
-  function fitHi() {
-    const h = $('meHi'); if (!h || h.offsetParent === null) return;
-    h.style.whiteSpace = 'nowrap';
-    let sz = 26; h.style.fontSize = sz + 'px';
-    while (sz > 19 && h.scrollWidth > h.clientWidth) { sz -= 1; h.style.fontSize = sz + 'px'; }
-    if (h.scrollWidth > h.clientWidth) h.style.whiteSpace = 'normal';
-  }
-  window.addEventListener('resize', fitHi);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHi);
+  // what I do in church, from the Team lists and the prayer meeting
+  const ROLE = { lead: 'Worship leader', guitar: 'Guitar', bass: 'Bass', piano: 'Piano', cajon: 'Cajon', singers: 'Singer', rehearsal: 'Rehearsal leader', kids: 'Kids teacher', juniors: 'Juniors teacher', ushers: 'Usher', speaker: 'Speaker' };
+  const PMR = { speaker: 'Prayer meeting speaker', song: 'Song leader', leaders: 'Prayer leader' };
+  const rolesOfMe = () => BHBC_ME.roles().map(id => ROLE[id]).concat(BHBC_PIC.pmr.map(l => PMR[l])).filter(Boolean);
 
   const render = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
   document.addEventListener('bhbcdata', render);
@@ -35,8 +29,8 @@
     const who = me(); if (!who || !window.BHBC_ME) return;
     const t = today0(), ro = BHBC_ME.readOnly;
     const hr = new Date().getHours();
-    $('meHi').textContent = (hr < 12 ? 'Good morning, ' : hr < 18 ? 'Good afternoon, ' : 'Good evening, ') + who.trim();
-    fitHi();
+    $('meGr').textContent = hr < 12 ? 'Good morning,' : hr < 18 ? 'Good afternoon,' : 'Good evening,';
+    $('meHi').textContent = who.trim(); BHBC_PIC.draw();
     // my schedule: everything planned from the start of this month on, every group I serve in. Folded, it shows only the next 2.
     const a = new Date(t.getFullYear(), t.getMonth(), 1), b = new Date(t.getFullYear() + 3, 0, 0);
     const GO = 'swtup', inMs = k => { const d = dOf(k); return d >= a && d <= b; };
@@ -48,9 +42,7 @@
     (window.BHBC_PM ? BHBC_PM.mine(who) : []).filter(x => x.parts.length && inMs(x.k)).forEach(x => { const o = BHBC_ME.outs(x.k).find(z => z.n === who); its.push({ k: x.k, g: 'p', what: x.parts.join(', '), note: x.note, focus: x.focus, team: [], out: !!o, why: o ? o.why : '' }); });
     its.sort((x, y) => dOf(x.k) - dOf(y.k) || GO.indexOf(x.g) - GO.indexOf(y.g));
     const ahead = its.filter(o => dOf(o.k) >= t && !o.out), heroN = its.indexOf(ahead[0]);
-    const lastD = its.length ? dOf(its[its.length - 1].k) : t, thisM = d => d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear();
-    const endM = fmt(lastD, lastD.getFullYear() === t.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
-    $('meSub').textContent = ahead.length ? 'You serve ' + plural(ahead.length, 'more time') + (thisM(lastD) ? ' this month.' : ' through ' + endM + '.') : 'You’re not on an upcoming schedule yet.';
+    $('meRoles').textContent = rolesOfMe().map(r => r.replace(/ /g, '\u00a0')).join(', ');
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
     const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? 'In ' + n + ' days' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
     const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
