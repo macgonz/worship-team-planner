@@ -330,7 +330,7 @@ header.app .gear[hidden]{display:none}
 @media screen{body[data-view=me] .mecover{display:block;position:absolute;left:0;right:0;top:0;z-index:-1;overflow:hidden;height:calc(243px + env(safe-area-inset-top));background:linear-gradient(light-dark(#ffffff00,#2b1000a6),light-dark(#ffffff00,#1a0c0880)),url(../img/wave-top.svg) 0 0/100% 100%;-webkit-mask:linear-gradient(#000 45%,#0000 100%);mask:linear-gradient(#000 45%,#0000 100%);pointer-events:none}
 .mecover::after{content:"";position:absolute;right:-46px;top:calc(56px + env(safe-area-inset-top));width:230px;height:230px;opacity:.46;background:url(../img/logo-soft.webp) 0 0/100% 100%;-webkit-mask:linear-gradient(270deg,#000 35%,#0000 95%);mask:linear-gradient(270deg,#000 35%,#0000 95%)}}
 :root:root #p-me .mewho{flex-direction:column;gap:0;margin:0 0 6px;padding-top:84px;text-align:center}
-:root:root #p-me .ppic{width:136px;height:136px;box-shadow:0 0 0 6px light-dark(#fff,#132038),0 8px 22px rgba(80,40,10,.22)}
+:root:root #p-me .ppic{width:136px;height:136px;box-shadow:0 8px 22px rgba(80,40,10,.22)}
 #p-me .ppin .av{font-size:42px}#p-me .ppcam{width:32px;height:32px;right:3px;bottom:5px}
 #p-me .mewb{flex:none;width:100%}#p-me #meGr,#p-me #mePicAdd{display:none!important}
 :root:root #p-me h2#meHi{margin:16px 0 0;font-size:25px}
