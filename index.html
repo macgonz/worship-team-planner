@@ -1000,10 +1000,39 @@
       <p class="hint" id="slYtTip" aria-live="polite"></p>
       <label for="slAct">Activity at home (optional)</label>
       <textarea id="slAct" rows="3" maxlength="1000"></textarea>
-      <div id="slDueBox" hidden><label for="slDue">Due (optional)</label><input id="slDue" type="date"></div>
+      <div id="slDueBox" hidden><div id="slHandBox"><p class="lbl">Children hand in</p><div class="seg" id="slHand" role="group" aria-label="Children hand in"><button type="button" data-h="p">A photo</button><button type="button" data-h="w">Written answer</button><button type="button" data-h="">Nothing</button></div></div><label for="slDue">Due (optional)</label><input id="slDue" type="date"></div>
     </div>
     <p class="fieldmsg" id="slErr" role="alert"></p>
     <div class="sfoot"><button id="slCancel" type="button">Cancel</button><button id="slDraft" type="button">Save draft</button><button class="dark" id="slSave" type="button">Post</button></div>
+  </div>
+</div>
+<div class="modal bs" id="shModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shHead">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="shHead">Hand in</h2>
+    <p class="sub" id="shAct"></p>
+    <div id="shIn">
+      <div id="shPics"><div id="shFiles"></div><div class="anup"><label class="mnup" id="shUp"><input type="file" id="shPick" accept="image/*" multiple hidden><span id="shUpT">Add a photo</span></label></div></div>
+      <label for="shText" id="shLbl">Message to the teacher (optional)</label>
+      <textarea id="shText" rows="4" maxlength="2000"></textarea>
+    </div>
+    <p class="fieldmsg" id="shErr" role="alert"></p>
+    <div class="sfoot"><button id="shCancel" type="button">Cancel</button><button class="dark" id="shSave" type="button">Hand in</button></div>
+  </div>
+</div>
+<div class="modal bs" id="sgModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sgHead">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="sgHead">Stars</h2>
+    <p class="sub" id="sgSub"></p>
+    <div id="sgWork"></div>
+    <p class="lbl">Stars</p>
+    <div id="sgStars" role="group" aria-label="Stars"><button type="button" data-n="1" aria-label="1 star"></button><button type="button" data-n="2" aria-label="2 stars"></button><button type="button" data-n="3" aria-label="3 stars"></button></div>
+    <label for="sgNote">Note (optional)</label>
+    <textarea id="sgNote" rows="3" maxlength="500"></textarea>
+    <p class="hint">The parents see the stars and the note.</p>
+    <p class="fieldmsg" id="sgErr" role="alert"></p>
+    <div class="sfoot"><button id="sgCancel" type="button">Cancel</button><button class="dark" id="sgSave" type="button">Save</button></div>
   </div>
 </div>
 <div class="modal bs" id="snModal" hidden>
