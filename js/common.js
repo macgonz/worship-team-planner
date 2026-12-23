@@ -3,7 +3,7 @@
 
 const $ = id => document.getElementById(id);
 // Bro. Ivan is still an I: titles don't count for the letters in the circle, its colour or the order of a list
-const bareName = s => String(s == null ? '' : s).trim().replace(/^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|dr|mr|mrs|ms)(?:\.\s*|\s+)(?=\S)/i, '');
+const bareName = s => String(s == null ? '' : s).trim().replace(/^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|dr|mr|mrs|ms|mama|papa)(?:\.\s*|\s+)(?=\S)/i, '');
 const byName = (a, b) => bareName(a).localeCompare(bareName(b)) || String(a).localeCompare(String(b));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -496,7 +496,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.84';
+const APP_VERSION = '3.85';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;

@@ -88,6 +88,7 @@ function handle_(req) {
   if (req.action === 'login') ensureTabsCol_();
   speakerSetup_();
   pmImport27_();
+  linkOnce_();
   if (/^(ver|load|notes)$/.test(req.action)) annTick_();
   switch (req.action) {
     case 'ver': return { ok: true, ver: ver_(), cm: cmVer_() };
@@ -2742,7 +2743,7 @@ function adminList_() {
 /* ----- a new Display Name goes everywhere ----- */
 // The app links people to the schedules by their Display Name. So when it changes (Ivan to Bro. Ivan), on the Admin tab or on the Access tab of the
 // sheet, the same change is made on every tab that holds the name. What was written in the change log, and typed texts, stay as they were.
-var TITLE_RE = /^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|dr|mr|mrs|ms)(?:\.\s*|\s+)(?=\S)/i;
+var TITLE_RE = /^(?:bro|sis|ptr|pas|pstr|pastor|brother|sister|rev|elder|deacon|dr|mr|mrs|ms|mama|papa)(?:\.\s*|\s+)(?=\S)/i;
 var nm_ = function (s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' '); };
 var bare_ = function (s) { return nm_(s).replace(TITLE_RE, '').toLowerCase(); };
 function teamNames_() {
@@ -2752,7 +2753,7 @@ function teamNames_() {
 }
 // What must change for one person: { map: { old name in small letters: new name } } or { error }. rows: the Access tab, self: this person's row there.
 function renamePlan_(was, name, rows, self, team) {
-  var lo = name.toLowerCase(), o = nm_(was).toLowerCase(), b = bare_(name), map = {};
+  var lo = name.toLowerCase(), o = nm_(was).toLowerCase(), map = {};
   var others = rows.filter(function (x) { return x !== self && x.row !== (self || {}).row; });
   if (others.some(function (x) { return x.name.toLowerCase() === lo; })) return { map: {}, error: 'Someone else already has the display name “' + name + '”.' };
   if (o && nm_(was) !== name) {
@@ -2760,9 +2761,36 @@ function renamePlan_(was, name, rows, self, team) {
     if (o !== lo && team[o] && team[lo]) return { map: {}, error: 'Both “' + was + '” and “' + name + '” are on the Team tab. Remove one of them there first.' };
     map[o] = name;
   }
-  // the name was changed earlier and the schedules still have it without the title: link them again
-  if (b !== lo && b !== o && !others.some(function (x) { return bare_(x.name) === b; }) && !team[lo] && team[b]) map[b] = name;
   return { map: map };
+}
+// The same person, spelled in two ways on the lists
+var SPELL = [['emmie', 'emme'], ['yvon', 'yvonne'], ['bheb', 'beb']];
+// { name as a schedule may still have it, in small letters: Display Name now }, for everyone on the Access tab: the name without its title, in its
+// other spelling, or the user name. A name that could be two people is left alone, and so is one that is on the Team tab next to the new name.
+function linkMap_(rows, team) {
+  var map = {}, full = {}, twice = {};
+  rows.forEach(function (x) { full[x.name.toLowerCase()] = 1; });
+  var add = function (keyOf) {
+    var got = {};
+    rows.forEach(function (x) { var k = keyOf(x); if (!k || full[k] || map[k]) return; if (got[k]) twice[k] = 1; got[k] = x.name; });
+    Object.keys(got).forEach(function (k) { if (!twice[k] && !(team[k] && team[got[k].toLowerCase()])) map[k] = got[k]; });
+  };
+  add(function (x) { return bare_(x.name); });
+  add(function (x) { var b = bare_(x.name), s = SPELL.filter(function (p) { return p.indexOf(b) >= 0; })[0]; return s ? s[s[0] === b ? 1 : 0] : ''; });
+  add(function (x) { return x.user; });
+  return map;
+}
+function relink_() { return renameAll_(linkMap_(accessRead_(), teamNames_())); }
+// once: the Display Names got their titles (Bro., Sis.) before the script could change the schedules with them
+function linkOnce_() {
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('link1') === '1' || !ss_().getSheetByName(T_ACCESS) || !ss_().getSheetByName(T_TEAM)) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    if (pr.getProperty('link1') === '1') return;
+    var n = relink_(); pr.setProperty('link1', '1');
+    if (n) { adminLog_({ name: 'BHBC Portal' }, ['Matched the schedules and lists to the Display Names of the Access tab (' + n + ' places)']); accReset_(); bump_(); }
+  } finally { lock.releaseLock(); }
 }
 function renameAll_(map) {
   if (!Object.keys(map).length) return 0;
@@ -2806,7 +2834,8 @@ function accessNames_(e) {
       if (p.error) log.push('Name not changed on the schedules: ' + p.error);
       Object.keys(p.map).forEach(function (k) { map[k] = p.map[k]; });
     });
-    var n = renameAll_(map); Object.keys(map).forEach(function (k) { log.push('Changed the name to ' + map[k] + ' on the schedules and lists'); });
+    var n = renameAll_(map); n += relink_(); Object.keys(map).forEach(function (k) { log.push('Changed the name to ' + map[k] + ' on the schedules and lists'); });
+    if (n && !log.length) log.push('Matched the schedules and lists to the Display Names (' + n + ' places)');
     if (log.length) adminLog_({ name: 'Access tab' }, log);
   } finally { lock.releaseLock(); }
 }
@@ -2837,7 +2866,7 @@ function admin_(me, req) {
       set(c.user, String(p.user).trim()); set(c.name, name); set(c.role, LEVELS[lvl][0]); set(c.acc, LEVELS[lvl][1]);
       set(c.tabs, lvl === 'super' ? '' : (p.tabs || []).filter(function (t) { return TAB_NAME[t]; }).map(function (t) { return TAB_NAME[t]; }).join(', '));
       sh.getRange(row, 1, 1, c.w).setValues([vals]);
-      res.renamed = renameAll_(plan.map); res.nm = 1;
+      res.renamed = renameAll_(plan.map) + relink_(); res.nm = 1;
       if (!was) log.push('Admin: added ' + name + ' (' + LEVEL_NAME[lvl] + ')');
       else {
         var ch = [];
