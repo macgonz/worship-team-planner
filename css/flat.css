@@ -273,7 +273,7 @@ nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-f
 :root{--bandsub:light-dark(#4a4150,#d9c3ae)}
 header.app{background:none!important;box-shadow:none!important;border-bottom:0!important;border-radius:0;padding:calc(5px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 5px calc(16px + env(safe-area-inset-left))!important}
 body.viewas header.app{padding-top:5px!important}
-header.app .mark{width:26px;height:26px;box-shadow:0 0 0 2px #fff}header.app .church{gap:8px}header.app .kicker{font-size:10px;line-height:1.2;letter-spacing:0;color:var(--bandsub)}header.app h1{font-size:14.5px;line-height:1.2}
+header.app .mark{width:28px;height:28px;padding:0;border:0;background:none;box-shadow:none}header.app .church{gap:8px}header.app .kicker{font-size:10px;line-height:1.2;letter-spacing:0;color:var(--bandsub)}header.app h1{font-size:14.5px;line-height:1.2}
 .mewho{margin-top:14px}
 #bell,#findBtn{position:relative;text-decoration:none;color:var(--ink)}
 header.app .gear[hidden]{display:none}
