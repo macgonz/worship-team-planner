@@ -965,11 +965,15 @@ $('pdrive').onclick=e=>busy(e.currentTarget,'Saving to Drive…',async()=>{await
 
 // ---------- what this person sees ----------
 function needOk(n){return n.split(/\s+/).every(w=>w==='super'?(!ON()||access()==='super'):w==='full'?(!ON()||fullish(access())):w==='admin'?isAdmin():w==='online'?ON():w==='local'?!ON():true)}
+// Sunday School and Printing Request load after this file: until then the copy kept on this device tells if they are there,
+// so that a refresh stays on them and doesn't show Me first
+function pageOn(v){if(!ON())return false;const m=v==='print'?window.PRINTS:window.SUNDAY;if(m)return !!m.on;
+ const c=load(v==='print'?'bhbc-prn':'bhbc-ss'),d=c&&BHBC.me&&c.me===BHBC.me.name&&c.d;return !!d&&(v==='print'||(d.cls||[]).length>0||(!!d.old&&BHBC.me.access==='super'))}
 function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.'}
- setViews(v=>isStudent()?v==='sschool':v==='sschool'?!!(ON()&&window.SUNDAY&&SUNDAY.on):v==='print'?!!(ON()&&window.PRINTS&&PRINTS.on):!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
+ setViews(v=>isStudent()?v==='sschool':v==='sschool'||v==='print'?pageOn(v):!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?')){closeModal('settings');BHBC.logout()}};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

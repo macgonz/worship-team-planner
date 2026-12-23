@@ -183,6 +183,7 @@
   // the section comes with the first answer of a script that knows it
   function take(x) { const was = !!d; d = x || null; if (d) { const on = new Set(d.list.map(nid)); seen.forEach(i => { if (!on.has(i)) seen.delete(i); }); } keep(); if (was !== !!d) setViews(viewOk, homeView); notes(); draw(); tidy(); }
   document.addEventListener('bhbcdata', e => { const x = e.detail || {}; if (x.me) take(x.prn); });
-  document.addEventListener('viewchange', e => { if (e.detail === 'print') { const t = new URLSearchParams(location.hash.split('?')[1] || '').get('t'); if (t) tab = t; draw(); } });
+  const show = () => { if (document.body.dataset.view !== 'print') return; const t = new URLSearchParams(location.hash.split('?')[1] || '').get('t'); if (t) tab = t; draw(); };
+  document.addEventListener('viewchange', show); show(); // after a refresh the page is already on screen
   if (window.BHBC && BHBC.online) BHBC.ready().then(() => { notes(); draw(); });
 })();
