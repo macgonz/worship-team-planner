@@ -1,10 +1,10 @@
 /* Search (find a person who has a log-in), that person's page (view only), and one's own life verse on the Me tab.
-   The names and ministries come with the data; the page itself is asked for when it is opened. */
+   The names, ministries and life verses come with the data; the turns are asked for when a page is opened. The pages opened last are kept on the device. */
 'use strict';
 (function () {
   if (!(window.BHBC && BHBC.online)) return;
   const KEY = 'bhbc-find', me = () => (BHBC.me && BHBC.me.name) || '', c0 = load(KEY), old = c0 && c0.me === me() ? c0 : {};
-  let ppl = old.ppl || null, mine = old.verse || null, on = !!old.on, cur = '', P = null, all = false, team = false, ask = 0; const got = new Map();
+  let ppl = old.ppl || null, mine = old.verse || null, on = !!old.on, cur = '', P = null, all = false, team = false, ask = 0; const got = new Map(old.pages || []), PAGES = 30;
   const dOf = k => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d); };
   const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const view = () => document.body.dataset.view, roles = r => BHBC_HOME.roles(r);
@@ -79,18 +79,19 @@
       h += `<div class="msi g-${o.g}"><${tag} class="msrow"${act ? ' type="button" aria-expanded="false"' : ''}><span class="msd cal"><b>${d.getDate()}</b><small>${esc(fmt(d, { weekday: 'short' }))}</small></span><span class="msx"><b>${esc(o.what)}</b>${small(o.sub)}</span>${act ? '<i class="mechev"></i>' : ''}</${tag}>${act ? `<div class="msa">${act}</div>` : ''}</div>`; });
     return h;
   }
+  const rowOf = n => (ppl || []).find(p => p[0] === n);
   function drawPerson(err) {
     if (view() !== 'person') return;
-    const row = (ppl || []).find(p => p[0] === cur); $('peTitle').textContent = cur;
+    const row = rowOf(cur), v = row && row.length > 2 ? row[2] : P && P.verse, vs = v ? `<div class="verse">${verse(v)}</div>` : ''; $('peTitle').textContent = cur;
     const head = `<div class="mewho"><span class="ppic ro"><span class="ppin">${BHBC_AV(cur, 'me')}</span></span><div class="mewb"><h2>${esc(cur)}</h2><p>${esc(row ? roles(row[1]).split(', ').map(r => r.replace(/ /g, '\u00a0')).join(', ') : '')}</p></div></div>`;
-    if (!P) { $('peBody').innerHTML = head + (err ? `<div class="card pad"><p>${esc(err)}</p><button type="button" class="linkb" id="peAgain">Try again</button></div>` : '<p class="sub">Loading…</p>'); return; }
+    if (!P) { $('peBody').innerHTML = head + vs + (err ? `<div class="card pad"><p>${esc(err)}</p><button type="button" class="linkb" id="peAgain">Try again</button></div>` : '<h3 class="sech">Coming up</h3><div class="card mslist"><p class="msnone first">Loading…</p></div>'); return; }
     const its = turns(P), rest = its.slice(1), few = all ? rest : rest.slice(0, 5);
-    $('peBody').innerHTML = head + (P.verse ? `<div class="verse">${verse(P.verse)}</div>` : '') + (its[0] ? hero(its[0]) : '') + '<h3 class="sech">Coming up</h3><div class="card mslist">' +
+    $('peBody').innerHTML = head + vs + (its[0] ? hero(its[0]) : '') + '<h3 class="sech">Coming up</h3><div class="card mslist">' +
       (few.length ? list(few) : `<p class="msnone first">${its[0] ? 'Nothing else planned yet.' : 'Nothing planned yet.'}</p>`) + (rest.length > 5 ? `<button type="button" class="msmore" id="peAll" aria-expanded="${all}">${all ? 'Show less' : 'Show all ' + its.length + ' times'}<i class="mechev${all ? ' up' : ''}"></i></button>` : '') + '</div>';
   }
   async function getPerson() {
     const n = cur, k = ++ask; if (!P) drawPerson();
-    try { const j = await BHBC.call('person', { n }); if (k !== ask) return; if (!j.ok) { P = null; got.delete(n); drawPerson(j.gone ? 'This person no longer has a log-in.' : j.error || 'This page can’t be opened.'); return; } got.set(n, j); P = j; drawPerson(); }
+    try { const j = await BHBC.call('person', { n }); if (k !== ask) return; if (!j.ok) { P = null; got.delete(n); drawPerson(j.gone ? 'This person no longer has a log-in.' : j.error || 'This page can’t be opened.'); return; } got.delete(n); got.set(n, j); P = j; const row = rowOf(n); if (row && row.length > 2) row[2] = j.verse || 0; keep(); drawPerson(); }
     catch (e) { if (k === ask && !P) drawPerson('You need internet to open this page.'); }
   }
   function show(e) {
@@ -111,7 +112,7 @@
   document.addEventListener('viewchange', show);
 
   // a script from before the search sends no names: then there is no search icon and no verse
-  const keep = () => store(KEY, { me: me(), ppl, verse: mine, on });
+  const keep = () => store(KEY, { me: me(), ppl, verse: mine, on, pages: [...got].slice(-PAGES) });
   const drawAll = () => { $('findBtn').hidden = !ppl; if (me()) drawMine(); };
   document.addEventListener('bhbcdata', e => { const d = e.detail || {}; if (!d.me) return; ppl = d.ppl || null; on = !!d.ppl; mine = d.verse || null; keep(); drawAll(); if (view() === 'find') drawList(); });
   BHBC.ready().then(drawAll);

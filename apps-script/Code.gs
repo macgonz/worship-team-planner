@@ -500,7 +500,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's18'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's19'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2113,11 +2113,11 @@ function verseUser_(from, to) {
   for (var i = l.length - 1; i >= 0; i--) if (String(l[i][0]) === from) { if (to) sh.getRange(i + 2, 5).setValue(to); else sh.deleteRow(i + 2); }
   verseNew_();
 }
-// everyone with a log-in, except the children: [[name, 'lead,guitar,pm.song']]
+// everyone with a log-in, except the children: [[name, 'lead,guitar,pm.song', life verse or 0]]. The verse goes along so that a person's page shows it at once
 function people_(b) {
-  var team = b.all.team || {}, pl = b.pmLists || {}, ids = Object.keys(team);
+  var team = b.all.team || {}, pl = b.pmLists || {}, ids = Object.keys(team), lv = verses_();
   return accessRows_().filter(function (a) { return a.name && a.access !== 'student'; }).map(function (a) {
-    return [a.name, ids.filter(function (r) { return (team[r] || []).indexOf(a.name) >= 0; }).concat(['speaker', 'song', 'leaders'].filter(function (l) { return (pl[l] || []).indexOf(a.name) >= 0; }).map(function (l) { return 'pm.' + l; })).join(',')];
+    return [a.name, ids.filter(function (r) { return (team[r] || []).indexOf(a.name) >= 0; }).concat(['speaker', 'song', 'leaders'].filter(function (l) { return (pl[l] || []).indexOf(a.name) >= 0; }).map(function (l) { return 'pm.' + l; })).join(','), lv[a.user] || 0];
   });
 }
 // req: { n: name }. What anyone with a log-in may see of someone: the life verse and the turns still to come. Never: notifications, surveys,
