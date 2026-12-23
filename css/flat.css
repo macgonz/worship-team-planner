@@ -243,7 +243,7 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
 nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1px light-dark(#171b2622,#ffffff33)}
 @media(min-width:1000px){nav.tabs a .tabpic{margin:-2px}}
 /* a long title gets a second line on narrow phones instead of being cut off */
-@media(max-width:380px){body[data-view=tools] .secbar .sectitle{white-space:normal!important;text-align:left;font-size:17px!important;line-height:1.15!important}body[data-view=tools] .secbar .sectitle *{white-space:normal!important;overflow:visible!important}}
+@media(max-width:380px){body:is([data-view=tools],[data-view=print]) .secbar .sectitle{white-space:normal!important;text-align:left;font-size:17px!important;line-height:1.15!important}body:is([data-view=tools],[data-view=print]) .secbar .sectitle *{white-space:normal!important;overflow:visible!important}}
 
 /* Children's Sunday School */
 #p-sschool{max-width:720px}#p-sschool .anbar{margin:0 0 10px}@media(max-width:760px){#p-sschool .pri:is(#ssAddL,#ssAddN,#ssAddC){display:none!important}}#p-sschool #ssTabs[hidden],#p-sschool .anbar:has(#ssTabs[hidden]){display:none!important}
@@ -311,3 +311,12 @@ header.app .gear[hidden]{display:none}
 #fiList .ntgo{align-items:center;min-height:62px;padding:10px 14px}:root:root #fiList .ntb b{font-weight:600!important}.fino{margin:6px 2px}
 .ntbar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ntbar>.sub{margin:0;white-space:nowrap}
 #p-person .mewb h2{margin:0;font-size:24px;font-weight:600}#p-person .mewb p{margin:3px 0 0;font-size:15px}#p-person .msrow{cursor:default}#p-person .msrow:hover{background:none}#p-person .hero{padding-bottom:12px}#p-person .mewho{margin-top:12px}
+/* Printing Request */
+#p-print{max-width:720px}#p-print .anbar{margin:0 0 10px}@media(max-width:760px){#p-print .pri#prAdd,#p-print .anbar:has(#prTabs[hidden]){display:none!important}}#p-print #prTabs[hidden]{display:none!important}#p-print .anbar .pri{margin-left:auto}#prBody .card.pad p{margin:0}#prBody .card.pad .sub{margin-top:4px}#prModal select{border-radius:12px!important}
+.prl{list-style:none;margin:0 0 16px;padding:0!important;overflow:hidden}.prr{display:flex;gap:14px;padding:15px 16px;border-top:1px solid var(--line)}.prr:first-child{border-top:0}
+.prk{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--soft);border-radius:4px;font-size:13px;font-weight:600;color:var(--ink)}
+.prx{flex:1;min-width:0}.prx b{display:block;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.prx small{display:block;font-size:14.5px;line-height:1.4;font-weight:400;color:var(--mute);overflow-wrap:anywhere}.prm{margin:6px 0 0;font-size:15px;overflow-wrap:anywhere}
+.prh{display:flex;align-items:baseline;gap:12px}.prh b{flex:1;min-width:0}.prs{flex:none;font-size:15px;color:var(--mute)}.prs.ready{font-weight:600;color:light-dark(#1c7a3e,#7fd6a0)}
+.prb{display:flex;flex-wrap:wrap;gap:0 18px}.prb:empty{display:none}:root:root body #prBody .linkb{min-height:44px;padding:0;font-size:15px;font-weight:600;text-align:left;color:var(--peachink)}:root:root body #prBody .linkb.prq{color:var(--mute)!important}
+.prf{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.prf .linkb{min-height:44px;padding:0;font-weight:600}
+#prModal .mnup{position:relative}#prModal .vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;clip:auto;cursor:pointer}

@@ -30,6 +30,7 @@ var ANN_FOLDER_ID = '1Ivw7h0gC4iYy65L2yY9idhs4UlLxP7Vq';
 var PASTOR_FOLDER_ID = '1QWtII8pNGBJr1Cq-CKP64Aa8CyBGqfYN'; // photos of Pastor's Corner
 var SS_FOLDER_ID = '1Fs5P166XpgSK-ilrQRc1DxSKifYDS-t7'; // Children's Sunday School: lesson photos and files (never shared by link)
 var PIC_FOLDER_ID = '1KW4IdztoVlnpvA302wh7NWTG6BXhbhjM'; // profile photos
+var PRINT_FOLDER_ID = '1AjSyEgez-Tn12gzn6Z3A_avhB_55XZxe'; // Printing Files (never shared by link)
 var SONG_FOLDER_ID = '19L0L3Sad62bM_jI_G5Idr0RsOJ0H58sk'; // Worship Songs (with chords)
 var LYRICS_FOLDER_ID = '1QH-NuQNSriXpEcaniJjqRZXtBqfGWBtm'; // Songs Lyrics (lyrics only)
 
@@ -62,7 +63,7 @@ var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Sch
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
-  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos', T_VERSE = 'Life Verses',
+  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos', T_VERSE = 'Life Verses', T_PRN = 'Printing Requests',
   T_SSC = 'Sunday School Children', T_SSL = 'Sunday School Lessons', T_SSN = 'Sunday School News', T_SSW = 'Sunday School Work';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
@@ -117,7 +118,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -143,6 +144,10 @@ function handle_(req) {
     case 'mepic': return mePic_(me, req);
     case 'meverse': return meVerse_(me, req);
     case 'person': return person_(me, req);
+    case 'prn': return prn_(me, req);
+    case 'prnfile': return prnFile_(me, req);
+    case 'prnget': return prnGet_(me, req);
+    case 'prndrop': return prnDrop_(me, req);
     case 'picget': return picGet_(me, req);
     case 'pcget': return pcGet_(me, req);
     case 'ssfile': return ssFile_(me, req);
@@ -495,7 +500,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's16'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's17'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -505,7 +510,7 @@ function stamp_(me) {
   var fv = props_().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = props_().getProperty('ms_' + me.user) || '';
   seen += props_().getProperty('as_' + me.user) || '';
-  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_' + verseVer_() + '_' + ssVer_() + '_';
+  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_' + verseVer_() + '_' + prnVer_() + '_' + ssVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -520,6 +525,7 @@ function loadFor_(me) {
   d.pc = pcFor_(me, b);
   d.act = actFor_(me, b);
   d.ss = ssFor_(me, b);
+  d.prn = prnFor_(me, b);
   d.ppl = people_(b); var lv = verses_()[me.user]; if (lv) d.verse = lv;
   d.pics = picsByName_(); d.pmr = ['speaker', 'song', 'leaders'].filter(function (l) { return ((b.pmLists || {})[l] || []).indexOf(me.name) >= 0; });
   if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
@@ -1731,7 +1737,7 @@ function markAnnSeen_(me, ids, b) {
   ssNews_(b).forEach(function (x) { have[x.id] = 1; });
   ssAll_().work.forEach(function (w) { if (w.cat > Date.now() - 14 * 864e5) have['w' + w.cat] = 1; });
   ssAll_().les.forEach(function (l) { var id = l.hand ? ssRemId_(l) : ''; if (id) have[id] = 1; id = ssChkId_(l); if (id) have[id] = 1; });
-  if (me.access !== 'student') { (surveysFor_(me, b).todo || []).forEach(function (s) { have['s.' + s.id] = 1; }); actFor_(me, b).forEach(function (x) { have[x.id] = 1; }); }
+  if (me.access !== 'student') { (surveysFor_(me, b).todo || []).forEach(function (s) { have['s.' + s.id] = 1; }); actFor_(me, b).forEach(function (x) { have[x.id] = 1; }); prnNotes_(me, b).forEach(function (x) { have[x.id] = 1; }); }
   var old = annSeen_(me.user), mineP = {}; myPosts_(me, b).forEach(function (p) { mineP[p.id] = 1; });
   // likes of a post are read up to a moment; that stays when the newest like is taken back
   var top = {}, kOf = function (id) { return /^k(.+)\.(\d+)$/.exec(id); }; old.concat((ids || []).map(String)).forEach(function (id) { var m = kOf(id); if (m && mineP[m[1]]) top[m[1]] = Math.max(top[m[1]] || 0, Math.min(+m[2], Date.now())); });
@@ -1818,7 +1824,7 @@ function pccList_(rows) {
 // makes the script read the whole spreadsheet again, 4 to 5 seconds); 'cmVer' is part of the stamp instead. An edit in the sheet raises
 // the version, and with it the comments are read again.
 function cmVer_() { return MEMO_.cmv || (MEMO_.cmv = props_().getProperty('cmVer') || '0'); }
-function cm_() { return cmVer_() + '.' + ssVer_(); } // what an open app compares, to see new comments and class changes
+function cm_() { return cmVer_() + '.' + ssVer_() + '.' + prnVer_(); } // what an open app compares, to see new comments and class changes
 function pccKey_() { return 'cms_' + ver_() + '_' + cmVer_(); }
 function pccMap_(rows) {
   var m = {}; rows.forEach(function (c) { (m[c.post] = m[c.post] || []).push(c); });
@@ -2134,6 +2140,106 @@ function person_(me, req) {
     if (parts.length) pm.push({ k: k, parts: parts, note: d.note || '', focus: plan ? d.focus || '' : '' });
   });
   return { ok: true, n: n, verse: verses_()[who.user] || null, days: days, pm: pm };
+}
+
+/* ===================== Hopefuls: Printing Request ===================== */
+// "Printing Requests": one row per request. Everyone sees their own; the group named Technical Team (Admin, Groups) and Super Users see all.
+// Files stay in a private Drive folder (PRINT_FOLDER_ID) and go out through 'prnget'. Its own version ('prnVer'), like the photos.
+var PRN_HEAD = ['Sent on', 'File', 'Copies', 'Color', 'Paper', 'Needed by', 'Note', 'From', 'Status', 'Message', 'ID', 'For the app'];
+var PRN_ST = { sent: 'Sent', printing: 'Printing', ready: 'Ready', done: 'Picked up' }, PRN_PAPER = ['A4', 'A5', 'A3', 'Letter'], PRN_FILES = 6, PRN_DAYS = 60;
+function prnVer_() { return props_().getProperty('prnVer') || ''; }
+function prnNew_() { MEMO_.prn = null; props_().setProperty('prnVer', Utilities.getUuid().slice(0, 8)); }
+function prnAll_() {
+  if (MEMO_.prn) return MEMO_.prn;
+  var key = 'prn_' + prnVer_(), l = cacheGet_(key); if (l) return (MEMO_.prn = l);
+  l = []; var sh = ss_().getSheetByName(T_PRN), last = sh ? sh.getLastRow() : 0;
+  if (last >= 2) sh.getRange(2, 1, last - 1, 12).getValues().forEach(function (r) {
+    var x = json_(r[11], null); if (!x || !String(r[10])) return; if (x.st === 'done' && x.dat < Date.now() - PRN_DAYS * 864e5) return; // long done: only in the sheet
+    x.id = String(r[10]); x.t = String(r[1]); x.note = String(r[6]); x.by = String(r[7]); x.msg = String(r[9]); l.push(x);
+  });
+  cachePut_(key, l, 21600);
+  return (MEMO_.prn = l);
+}
+function prnTeam_(b) { var g = groups_(b).filter(function (x) { return !x.ready && /^technical\s+team$/i.test(x.name); })[0]; return g ? g.users : []; }
+function prnAny_(me, b) { return me.access === 'super' || prnTeam_(b).indexOf(me.user) >= 0; } // may see and print everyone's
+// gets: this person is told about new requests (the team; the Super Users while there is no team)
+function prnGets_(u, b) { var t = prnTeam_(b); return t.length ? t.indexOf(u.user) >= 0 : u.access === 'super'; }
+function prnFor_(me, b) {
+  var any = prnAny_(me, b), seen = annSeen_(me.user);
+  return { team: any, get: prnGets_(me, b), none: any && !prnTeam_(b).length, list: prnAll_().filter(function (r) { return any || r.byU === me.user; }).map(function (r) {
+    var own = r.byU === me.user, id = own && r.rat ? 'pr.' + r.id + '.' + r.rat : 'pn.' + r.id;
+    return { id: r.id, t: r.t, c: r.c, p: r.p, z: r.z, need: r.need, note: r.note, by: r.by, own: own, st: r.st, at: r.at, rat: r.rat || 0, dat: r.dat || 0, msg: r.msg, seen: seen.indexOf(id) >= 0, files: r.files.map(function (f) { return { name: f.name, mime: f.mime }; }) };
+  }) };
+}
+function prnNotes_(u, b) {
+  var gets = prnGets_(u, b), cut = Date.now() - 30 * 864e5, out = [];
+  prnAll_().forEach(function (r) {
+    if (r.byU === u.user) { if (r.rat > cut) out.push({ id: 'pr.' + r.id + '.' + r.rat, at: r.rat, live: r.st === 'ready', text: 'Your printing is ready: ' + r.t + (r.msg ? '. ' + r.msg : '') }); }
+    else if (gets && r.at > cut) out.push({ id: 'pn.' + r.id, at: r.at, live: r.st === 'sent', text: 'Printing request from ' + r.by + ': ' + r.t });
+  });
+  return out;
+}
+// req: { name, mime, data (base64) }. Not shared with anyone; only the person who sent it can put it in a request.
+function prnFile_(me, req) {
+  var bytes = Utilities.base64Decode(req.data || ''), mime = str_(req.mime, 120);
+  if (!bytes.length) return { ok: false, error: 'That file is empty.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  if (!ANN_MIME.test(mime)) return { ok: false, error: 'Add a PDF, Word, Excel or PowerPoint file, or a photo.' };
+  var f = DriveApp.getFolderById(PRINT_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-') || 'File'));
+  CacheService.getScriptCache().put('prnup_' + f.getId(), me.user, 21600);
+  return { ok: true, fid: f.getId(), name: f.getName() };
+}
+// files that were sent but not used after all: only one's own
+function prnDrop_(me, req) {
+  var c = CacheService.getScriptCache();
+  (req.fids || []).slice(0, 20).map(String).forEach(function (f) { if (c.get('prnup_' + f) === me.user) { c.remove('prnup_' + f); ssTrash_(f); } });
+  return { ok: true };
+}
+// req: { id, i }. The file itself, for the person who asked and for those who print.
+function prnGet_(me, req) {
+  var r = prnAll_().filter(function (x) { return x.id === String(req.id); })[0], f = r && (r.byU === me.user || prnAny_(me, base_())) && r.files[+req.i];
+  if (!f) return { ok: false, gone: true, error: 'This file is no longer here.' };
+  try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(f.fid).getBlob().getBytes()), mime: f.mime, name: f.name }; } catch (e) { return { ok: false, error: 'The file could not be opened.' }; }
+}
+// req: { op: 'new', c, p, z, need, note, files } or { op: 'set', id, st, msg }
+function prn_(me, req) {
+  var b = base_(), any = prnAny_(me, b), lock = lock_(), err = '', tell = false; lock.waitLock(25000);
+  try {
+    var now = Date.now(), sh = ss_().getSheetByName(T_PRN) || (req.op === 'new' ? survSheet_(T_PRN, PRN_HEAD, [11, 12]) : null), last = sh ? sh.getLastRow() : 0;
+    if (req.op === 'new') {
+      var c = Math.round(+req.c), cc = CacheService.getScriptCache(), fs = (req.files || []).slice(0, PRN_FILES).map(function (f) { return { fid: String(f.fid), name: str_(f.name, 100), mime: str_(f.mime, 120) }; });
+      if (!fs.length) err = 'Add a file first.';
+      else if (!(c >= 1 && c <= 999)) err = 'Copies: type a number from 1 to 999.';
+      else if (fs.some(function (f) { return cc.get('prnup_' + f.fid) !== me.user; })) err = 'A file was not found. Remove it, add it again, then send.';
+      if (!err) {
+        var nd = /^\d{4}-\d{2}-\d{2}$/.test(req.need || '') ? req.need : '', x = { st: 'sent', at: now, byU: me.user, c: c, p: req.p === 'color' ? 'color' : 'bw', z: PRN_PAPER.indexOf(req.z) >= 0 ? req.z : 'A4', need: nd, files: fs };
+        var t = fs[0].name.replace(/\.\w{2,5}$/, '') + (fs.length > 1 ? ' and ' + (fs.length - 1) + ' more' : ''), rg = sh.getRange(Math.max(last, 1) + 1, 1, 1, 12); rg.setNumberFormat('@');
+        rg.setValues([[Utilities.formatDate(new Date(now), tz_(), 'd MMM yyyy, h:mm a'), t, String(c), x.p === 'color' ? 'Color' : 'Black and white', x.z, nd ? Utilities.formatDate(dateOf_(nd), tz_(), 'd MMM yyyy') : '', str_(req.note, 200), me.name, PRN_ST.sent, '', Utilities.getUuid().slice(0, 12), JSON.stringify(x)]]);
+        cc.removeAll(fs.map(function (f) { return 'prnup_' + f.fid; })); tell = true;
+      }
+    } else {
+      var i = -1, rows = last >= 2 ? sh.getRange(2, 1, last - 1, 12).getValues() : []; rows.forEach(function (r, n) { if (String(r[10]) === String(req.id)) i = n; });
+      var o = i >= 0 ? json_(rows[i][11], null) : null, own = o && o.byU === me.user, st = String(req.st);
+      // the person who asked may cancel before the printing starts, and say it was picked up; the rest is for those who print
+      var ok = o && (st === 'cancel' ? own && o.st === 'sent' : st === 'done' ? (own || any) && o.st === 'ready' : any && ((st === 'printing' && o.st === 'sent') || (st === 'sent' && o.st === 'printing') || (st === 'ready' && o.st === 'printing')));
+      if (!o || (!own && !any)) err = 'This request is no longer here.';
+      else if (!ok) err = 'This request has changed. Please look again.';
+      else if (st === 'cancel') { sh.deleteRow(i + 2); o.files.forEach(function (f) { ssTrash_(f.fid); }); }
+      else {
+        o.st = st; if (st === 'ready') { o.rat = now; tell = true; } if (st === 'done') o.dat = now;
+        sh.getRange(i + 2, 9, 1, 4).setValues([[PRN_ST[st], st === 'ready' ? str_(req.msg, 200) : String(rows[i][9]), String(rows[i][10]), JSON.stringify(o)]]);
+      }
+    }
+    if (!err) { SpreadsheetApp.flush(); prnNew_(); if (tell) props_().setProperty('annPush', '1'); } // the app asks for the notices right after ('ssnotify')
+  } finally { lock.releaseLock(); }
+  if (err) { MEMO_.prn = null; return { ok: false, error: err, prn: prnFor_(me, b) }; }
+  return { ok: true, prn: prnFor_(me, b), later: tell };
+}
+// a user name changed (to) or was removed
+function prnUser_(from, to) {
+  var sh = ss_().getSheetByName(T_PRN), last = sh ? sh.getLastRow() : 0, hit = false; if (last < 2) return;
+  sh.getRange(2, 12, last - 1, 1).getValues().forEach(function (r, i) { var x = json_(r[0], null); if (!x || x.byU !== from) return; x.byU = to || ''; sh.getRange(i + 2, 12).setValue(JSON.stringify(x)); hit = true; });
+  if (hit) prnNew_();
 }
 
 /* ===================== Hopefuls: Children's Sunday School ===================== */
@@ -2579,7 +2685,7 @@ function writeGrp_(me, op) {
 }
 // a user name changed or was removed on the Admin tab: groups and announcements follow
 function annUser_(from, to) {
-  picUser_(from, to); verseUser_(from, to);
+  picUser_(from, to); verseUser_(from, to); prnUser_(from, to);
   var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
   if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
     var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
@@ -2734,6 +2840,7 @@ function notes_(u, b) {
   var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
   var items = anns.map(function (a) { return [a.at, 'New announcement: ' + a.title]; }).concat(pcs.map(function (p) { return [p.at, 'New in Preacher’s Corner: ' + p.title]; }))
     .concat(act.filter(function (x) { return x.k === 'cm'; }).map(function (x) { return [x.at, x.by + ' commented on ' + x.title + ': ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text)]; }))
+    .concat(prnNotes_(u, b).filter(function (x) { return x.live && seen.indexOf(x.id) < 0; }).map(function (x) { return [x.at, x.text]; }))
     .sort(function (x, y) { return y[0] - x[0]; }).map(function (x) { return x[1]; })
     .concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
     .concat(cls).concat(todo.map(function (s) { return 'New survey: ' + s.title + '. Tap to answer.'; }));
@@ -3364,13 +3471,13 @@ function renameAll_(map) {
   tab(T_PM, function (sh) { var m = heads_(sh); [['song leader*'], ['prayer leader*'], ['pm speaker*', 'speaker*']].forEach(function (h) { block(sh, 2, col_(m, h), 1, true); }); });
   tab(T_PMS, function (sh) { var c = pmCols_(sh); [c.speaker, c.song].concat(c.leaders).forEach(function (x) { block(sh, 2, x, 1); }); });
   // who wrote it: the name is what shows the photo beside a post or comment
-  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
+  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_PRN, 8], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
   [[T_GRP, 2], [T_SSC, 3]].forEach(function (t) { tab(t[0], function (sh) {
     var rg = sh.getRange(2, t[1], sh.getLastRow() - 1, 1), hit = 0, v = rg.getValues().map(function (r) {
       return [String(r[0]).split(', ').map(function (x) { var k = nm_(x).toLowerCase(); if (map[k] && map[k] !== x) { hit++; return map[k]; } return x; }).join(', ')]; });
     if (hit) rg.setValues(v);
   }); });
-  picNew_(); delete MEMO_.sheets;
+  picNew_(); if (ss.getSheetByName(T_PRN)) prnNew_(); delete MEMO_.sheets;
   return n;
 }
 // Display Names changed on the Access tab itself, one or many at a time

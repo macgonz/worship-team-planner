@@ -72,7 +72,7 @@
     } finally { L('lgGo').disabled = false; }
   }
 
-  const clearCaches = () => { try { if (window.caches) caches.delete('bhbc-ss').catch(() => {}); } catch (e) { /* no cache storage */ } ['bhbc-ss', 'bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-act', 'bhbc-find', 'bhbc-songs', 'bhbc-pics', 'bhbc-picd', 'bhbc-mypic'].forEach(k => localStorage.removeItem(k)); };
+  const clearCaches = () => { try { if (window.caches) caches.delete('bhbc-ss').catch(() => {}); } catch (e) { /* no cache storage */ } ['bhbc-ss', 'bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-act', 'bhbc-find', 'bhbc-prn', 'bhbc-songs', 'bhbc-pics', 'bhbc-picd', 'bhbc-mypic'].forEach(k => localStorage.removeItem(k)); };
 
   /* ---------- Admin: view the app as someone else (view only, 2 hours) ---------- */
   const AKEY = 'bhbc-admin-session';

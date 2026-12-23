@@ -316,7 +316,7 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
-  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preacher’s Corner', [['pastor', 'Preacher’s Corner']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preacher’s Corner', [['pastor', 'Preacher’s Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
@@ -347,6 +347,7 @@ $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-t
 // Phones: Schedules and Officers open a menu of their sections above the tab bar.
 // line icons in the tab bar's style; praying hands from Phosphor Icons (MIT, vendor/licenses)
 const SECICON = {
+  'Printing Request': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4V9.5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5V17h-3"/><path d="M7 14h10v7H7z"/></svg>',
   'Preacher’s Corner': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM12 7v8M9 10h6"/></svg>',
   'Children’s Sunday School': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M2.5 20v-1.500A5.500 5.500 0 0 1 8 13a5.500 5.500 0 0 1 5.500 5.500V20M16 15.200a4.500 4.500 0 0 1 5.500 4.300v.5"/></svg>',
   'Worship Team Tools': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
@@ -371,7 +372,7 @@ function openSecPop(tab, under) {
   $('secPop').setAttribute('aria-label', t0.textContent.trim());
   $('secPop').hidden = false; $('secShade').hidden = false; a.setAttribute('aria-expanded', 'true');
   $('secPop').classList.toggle('under', !!under); document.body.classList.toggle('secunder', !!under);
-  if (under) { $('secPop').style.top = ($('secTitle').getBoundingClientRect().bottom + 6) + 'px'; $('secPop').style.left = '14px'; ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true }); return; }
+  if (under) { $('secPop').style.top = ($('secTitle').getBoundingClientRect().bottom + 6) + 'px'; $('secPop').style.left = '12px'; ($('secPop').querySelector('a.on') || $('secPop').querySelector('a')).focus({ preventScroll: true }); return; }
   $('secPop').style.top = '';
   // the pointer sits over the tab; the card stays on screen
   const r = a.getBoundingClientRect(), w = $('secPop').offsetWidth, cx = r.left + r.width / 2;
@@ -392,6 +393,7 @@ const TOPACT = {
   announce: [['anAdd'], []],
   pastor: [['pcAdd'], []],
   tools: [['tlAdd'], []],
+  print: [['prAdd'], []],
   sschool: [['ssAddL', 'ssAddN', 'ssAddC'], []],
   finance: [['fnAddEx'], ['fnOpen', 'fnCats', 'fnReport']],
   survey: [['svAdd'], []],
@@ -498,7 +500,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.93';
+const APP_VERSION = '3.94';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;

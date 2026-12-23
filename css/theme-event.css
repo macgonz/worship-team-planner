@@ -109,13 +109,15 @@ input[type=search],#adSearch{border-radius:999px}
 @media(max-width:760px){nav.tabs{transition:transform .28s cubic-bezier(.3,.8,.3,1)}body.tabsaway nav.tabs{transform:translateY(calc(100% + 28px + env(safe-area-inset-bottom)))}}
 @media(prefers-reduced-motion:reduce){nav.tabs{transition:none!important}}
 
-/* phones: the section menu as a small two-column grid */
+/* phones: the section menu as a list, as wide as the screen */
 @media(max-width:760px){
- .secpop:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;width:min(280px,calc(100vw - 20px));padding:6px;border-radius:15px}
- .secpop a{flex-direction:column;justify-content:center;text-align:center;gap:2px;min-height:44px!important;padding:5px 4px!important;border:1px solid var(--line);border-radius:10px}
- .secpop .spic,.secpop .spic svg{width:17px;height:17px}
- .secpop .spt{flex:none}
- .secpop .spt b{font-size:12.5px;line-height:1.25}
+ .secpop:not([hidden]){width:calc(100vw - 24px);max-width:480px;padding:4px 0;border-radius:15px;overflow:hidden}
+ .secpop::after{display:none}
+ .secpop a{gap:14px;min-height:46px!important;padding:4px 18px!important;border:0;border-radius:0}
+ .secpop a+a{border-top:1px solid var(--line)}
+ .secpop .spic,.secpop .spic svg{width:23px;height:23px}
+ .secpop .spt b{font-size:16.5px;font-weight:500;line-height:1.25}
+ .secpop a.on .spt b{font-weight:600}
  .secpop .spck{display:none}
 }
 

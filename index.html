@@ -377,6 +377,10 @@
   <div id="scBody"></div>
   <button class="linkb" id="ssSet" type="button">Settings and log out</button>
 </section>
+<section id="p-print" class="view" hidden>
+  <div class="anbar"><div class="seg" id="prTabs" role="group" aria-label="Show" hidden></div><button class="pri" id="prAdd" type="button">+ New request</button></div>
+  <div id="prBody"><div class="card pad"><p class="sub">Loading…</p></div></div>
+</section>
 <section id="p-tools" class="view" hidden>
   <div id="tlPick">
     <div class="seg tltype" role="group" aria-label="Type of songs"><button type="button" id="tlTypeL">Lyrics only</button><button type="button" id="tlTypeC">With chords</button></div>
@@ -976,6 +980,35 @@
     <div class="sfoot"><button id="anCancel" type="button">Cancel</button><button id="anDraft" type="button">Save draft</button><button class="dark" id="anSave" type="button">Post now</button></div>
   </div>
 </div>
+<div class="modal bs" id="prModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="prTitle">New printing request</h2>
+    <p class="sub">The Technical Team gets a notification.</p>
+    <p class="lbl">Files</p>
+    <div id="prFiles"></div>
+    <label class="mnup" id="prUp"><input type="file" id="prPick" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" multiple class="vh"><span id="prUpT">Add files</span></label>
+    <p class="hint">PDF, Word, Excel, PowerPoint or photos, up to 10 MB each</p>
+    <div class="sl2"><div><label for="prCopies">Copies</label><input id="prCopies" type="number" inputmode="numeric" min="1" max="999" value="1"></div>
+      <div><label for="prNeed">Needed by</label><input id="prNeed" type="date"></div></div>
+    <div class="sl2"><div><label for="prColor">Color</label><select id="prColor"><option value="bw">Black and white</option><option value="color">Color</option></select></div>
+      <div><label for="prPaper">Paper</label><select id="prPaper"><option>A4</option><option>A5</option><option>A3</option><option>Letter</option></select></div></div>
+    <label for="prNote">Note (optional)</label><input id="prNote" maxlength="200" placeholder="Print on both sides, then fold" autocomplete="off">
+    <p class="fieldmsg" id="prErr" role="alert"></p>
+    <div class="sfoot"><button id="prNo" type="button">Cancel</button><button class="dark" id="prSend" type="button">Send request</button></div>
+  </div>
+</div>
+<div class="modal bs" id="prdModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="prdT">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="prdT">Ready?</h2>
+    <p class="sub" id="prdS"></p>
+    <label for="prdMsg">Message (optional)</label><input id="prdMsg" maxlength="200" placeholder="On the table beside the sound booth" autocomplete="off">
+    <p class="hint" id="prdN"></p>
+    <p class="fieldmsg" id="prdErr" role="alert"></p>
+    <div class="sfoot"><button id="prdNo" type="button">Cancel</button><button class="dark" id="prdGo" type="button">Ready</button></div>
+  </div>
+</div>
 <div class="modal bs" id="pcModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pcTitle">
     <div class="grab" aria-hidden="true"></div>
@@ -1176,6 +1209,7 @@
 <script src="js/announce.js"></script>
 <script src="js/pastor.js"></script>
 <script src="js/sunday.js"></script>
+<script src="js/print.js"></script>
 <script src="js/tools.js"></script>
 </body>
 </html>
