@@ -312,7 +312,7 @@ select.pin{border-left:5px solid var(--acc)}
 .legend i{display:inline-block;width:5px;height:14px;background:var(--acc);border-radius:2px;vertical-align:-2px;margin-right:6px}
 
 /* ===== Phase 1: phone-first app layout ===== */
-:root{--ok:light-dark(#167a4a,#7fd8a8);--okbg:light-dark(#e6f4ec,#12301f);--warnbg:light-dark(#fdecea,#3a1512);--amber:light-dark(#8a5300,#ffc56b);--amberbg:light-dark(#fff3dc,#33240c);--soft:light-dark(#f6f8fb,#0f1a2e)}
+:root{--ok:light-dark(#126B40,#7fd8a8);--okbg:light-dark(#e6f4ec,#12301f);--warnbg:light-dark(#fdecea,#3a1512);--amber:light-dark(#8a5300,#ffc56b);--amberbg:light-dark(#fff3dc,#33240c);--soft:light-dark(#f6f8fb,#0f1a2e)}
 header.app{padding-top:14px;position:relative;overflow:hidden}
 header.app .top{flex-wrap:nowrap}
 header.app h1{font-size:clamp(20px,2.6vw,28px)}

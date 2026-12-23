@@ -1,13 +1,17 @@
 /* Event-app theme: soft peach-to-cool gradient page, vivid orange, pill chips, big white rounded cards,
    a floating tab bar with a raised orange active tab. Loaded after theme-warm.css; weights stay at 600 or lighter. */
 :root{
---bg:light-dark(#EEEFF4,#0a1222);--ink:light-dark(#171B26,#eef2f8);--mute:light-dark(#6B7280,#a7b3c7);
+--bg:light-dark(#E6E8EB,#0a1222);--ink:light-dark(#171B26,#eef2f8);--mute:light-dark(#6B7280,#a7b3c7);
 --wine:#171B26;--wine2:light-dark(#171B26,#0c1730);--rose:light-dark(#FFEBD9,#2a2f45);--line:light-dark(#E7E9EF,#22314f);
 --acc:#FF7A00;--orange:#FF7A00;--card:light-dark(#ffffff,#132038);--soft:light-dark(#F4F5F9,#0f1a2e);
 --chipbg:light-dark(#F1F2F6,#1b2740);--peachink:light-dark(#C25A00,#ffb066);
 --shadow:0 2px 4px rgba(23,27,38,.04),0 12px 28px rgba(23,27,38,.08);
 --serif:Inter,Figtree,system-ui,sans-serif}
-body{background:linear-gradient(180deg,light-dark(#FFE9D8,#0a1222) 0,light-dark(#EDEAF0,#0a1222) 340px,light-dark(#E3E9F2,#0a1222) 100%) fixed;background-color:var(--bg)}
+/* light silver from top to bottom: a layer of its own that stays in place, so it looks the same on long pages and on iPhones */
+:root{--silver:linear-gradient(180deg,light-dark(#F1F2F4,#0a1222) 0,light-dark(#E2E5E8,#0a1222) 22vh,light-dark(#EFF1F3,#0a1222) 46vh,light-dark(#DDE0E4,#0a1222) 74vh,light-dark(#E9EBEE,#0a1222) 100vh)}
+html{background:var(--bg)}body{background:none}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--silver);pointer-events:none}
+@media print{html{background:none}body::before{display:none}}
 h1,h2,h3,.sech,.hero h3,.herodate b,.msd b,.mld b,.shead .hd h2,.sectitle{font-family:Inter,Figtree,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
 .view h2,h2,.vhead h2#meHi{font-size:32px;line-height:1.1}
 .view h3,h3.sech{font-size:19px}
@@ -88,7 +92,7 @@ input[type=search],#adSearch{border-radius:999px}
 
 /* the sticky section bar hides what scrolls under it: it repeats the page gradient, fixed, so it blends in */
 @media(max-width:760px){
- .secbar{background:linear-gradient(180deg,light-dark(#FFE9D8,#0a1222) 0,light-dark(#EDEAF0,#0a1222) 340px,light-dark(#E3E9F2,#0a1222) 100%) fixed!important;background-color:var(--bg)!important;padding-bottom:6px!important}
+ .secbar{background:var(--silver)!important;background-color:var(--bg)!important;padding-bottom:6px!important}
 }
 /* Finance tiles: the figure shrinks to fit its tile */
 .stats div{container-type:inline-size;padding:12px;min-width:0;overflow:hidden}
@@ -350,8 +354,8 @@ input[type=search],#adSearch{border-radius:999px}
 .thpick button{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;min-height:0;padding:8px 6px 10px;border:2px solid transparent;border-radius:18px;background:none;box-shadow:none;color:var(--ink)}
 .thpick button[aria-pressed=true]{border-color:var(--acc);background:var(--card)}
 .thpick b{font-size:14.5px;font-weight:500;line-height:1.25}.thpick button[aria-pressed=true] b{font-weight:600}
-.thp{--a:#FFE9D8;--b:#fff;--c:#171B26;position:relative;display:block;width:100%;max-width:96px;height:112px;border-radius:12px;overflow:hidden;background:var(--a);box-shadow:0 0 0 1px light-dark(#0f172a24,#ffffff38)}
-.thp.dk{--a:#0a1222;--b:#22314f;--c:#eef2f8}.thp.au{background:linear-gradient(90deg,#FFE9D8 50%,#0a1222 50%)}
+.thp{--a:#E6E8EB;--b:#fff;--c:#171B26;position:relative;display:block;width:100%;max-width:96px;height:112px;border-radius:12px;overflow:hidden;background:var(--a);box-shadow:0 0 0 1px light-dark(#0f172a24,#ffffff38)}
+.thp.dk{--a:#0a1222;--b:#22314f;--c:#eef2f8}.thp.au{background:linear-gradient(90deg,#E6E8EB 50%,#0a1222 50%)}
 .thp i{position:absolute;left:10px;right:10px;border-radius:6px;background:var(--b)}
 .thp i:nth-child(1){top:12px;height:7px;right:45%;background:var(--c)}.thp i:nth-child(2){top:27px;height:46px}.thp i:nth-child(3){bottom:12px;height:16px;border-radius:8px;background:var(--acc)}
 .thp.au i:nth-child(1){background:#171B26}.thp.au i:nth-child(2){background:linear-gradient(90deg,#fff 50%,#22314f 50%)}

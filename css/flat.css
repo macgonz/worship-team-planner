@@ -160,7 +160,7 @@ body:has(#ntModal:not([hidden])) :is(main,nav.tabs,header.app .wrap>:not(nav)){f
 @media(max-width:760px){:root:root body .secbar button.topgo:not([hidden]){background:var(--acc)!important;color:#171B26!important;border-radius:6px;padding:0 16px!important;min-height:44px;text-decoration:none}}
 :root:root body .view button:is(#clAdd,#fnAddEx,#svAdd,#mnAdd,#adAdd,#grAdd,#anAdd,#pcAdd,#tlAdd,#ssAddL,#ssAddN,#ssAddC,#addPeople){background:var(--acc)!important;color:#171B26!important;border-radius:6px!important;padding:0 18px!important;min-height:44px;text-decoration:none}
 /* orange words are for things you can tap */
-:root{--peachink:light-dark(#AD4C00,#ffb066);--mute:light-dark(#5C6371,#a7b3c7)}
+:root{--peachink:light-dark(#A54600,#ffb066);--mute:light-dark(#5A616D,#a7b3c7)}
 header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
 .dbox b{color:var(--ink)}
 /* easier to read and to tap */
@@ -269,9 +269,9 @@ nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-f
 #sgWork{margin:12px 0}#sgWork>button+button{margin-top:4px}:root:root #sgWork .sstext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;margin-top:10px}#sgWork .wait img{visibility:hidden}:root:root #sgStars button{background:none;border:0;box-shadow:none;border-radius:0;min-width:56px;min-height:52px;padding:4px 6px;margin:0}#sgStars{display:flex;gap:4px;margin-left:-6px}#sgStars svg{width:40px;height:40px;fill:none;stroke:var(--mute);stroke-width:1.300}#sgStars .on svg{fill:var(--acc);stroke:var(--acc)}#sgModal .lbl,#slHandBox .lbl{font-weight:500}
 .slp.big{width:72px;height:72px}#shAct{white-space:pre-line;margin:4px 0 14px}#shModal textarea{min-height:104px;height:104px}#sgModal textarea{min-height:84px;height:84px}
 :root:root body #scBody button.sshand{background:var(--acc);color:#171b26!important;text-decoration:none}
-/* header: a soft peach band (on computers only behind the logo and name) with a small logo and names; the bell and Settings beside them */
-:root{--band:light-dark(#FFD2A8,#3a2610);--bandline:light-dark(#F3B27C,#5a3a16);--bandsub:light-dark(#4a4150,#d9c3ae)}
-header.app{background:var(--band)!important;box-shadow:inset 0 -1px var(--bandline);border-radius:0;padding:calc(5px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 5px calc(16px + env(safe-area-inset-left))!important}
+/* header: no background of its own, a small logo and names; the bell and Settings beside them */
+:root{--bandsub:light-dark(#4a4150,#d9c3ae)}
+header.app{background:none!important;box-shadow:none!important;border-bottom:0!important;border-radius:0;padding:calc(5px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 5px calc(16px + env(safe-area-inset-left))!important}
 body.viewas header.app{padding-top:5px!important}
 header.app .mark{width:26px;height:26px;box-shadow:0 0 0 2px #fff}header.app .church{gap:8px}header.app .kicker{font-size:10px;line-height:1.2;letter-spacing:0;color:var(--bandsub)}header.app h1{font-size:14.5px;line-height:1.2}
 .mewho{margin-top:14px}
