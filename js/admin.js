@@ -5,11 +5,11 @@
 (function () {
   if (!(window.BHBC && BHBC.online)) return;
   const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
-    ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin']];
+    ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin'], ['student', 'Junior student', 'Sees only the Juniors class']];
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
   const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preacher’s Corner (can post)', announce: 'Announcement (can post)' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
-  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false;
+  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const initials = n => bareName(n).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
@@ -20,11 +20,11 @@
     const d0 = new Date(d); d0.setHours(0, 0, 0, 0); const days = Math.round((t - d0) / 864e5);
     return days === 0 ? 'today' : days === 1 ? 'yesterday' : fmt(d, d.getFullYear() === t.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
   };
-  const match = (p, f) => f === 'admins' ? p.level !== 'user' : f === 'never' ? !p.last : f === 'locked' ? p.locked : true;
+  const match = (p, f) => f === 'admins' ? !['user', 'student'].includes(p.level) : f === 'never' ? !p.last : f === 'locked' ? p.locked : true;
 
   async function load() {
     if (!isSuper() || busy) return;
-    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; nm = !!j.nm; loaded = true; draw(); }
+    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; loaded = true; draw(); }
     catch (e) { if (!loaded) $('adList').innerHTML = `<div class="card pad"><p class="sub">${esc(e.message || 'Could not load the Access tab.')}</p></div>`; }
   }
   function draw() {
@@ -38,19 +38,19 @@
       const tabs = p.level === 'super' ? [] : p.tabs;
       return `<button class="adp" type="button" data-u="${esc(p.user)}"><span class="adav">${esc(initials(p.name))}</span><span class="adx2"><b>${esc(p.name)}</b>${note}` +
         (tabs.length ? `<span class="adtg">${tabs.map(t => `<i>${esc(TABN[t])}</i>`).join('')}</span>` : '') +
-        (!inTeam(p.name) && team.length ? '<small class="w">Not on the Team tab</small>' : '') +
+        (!inTeam(p.name) && team.length && p.level !== 'student' ? '<small class="w">Not on the Team tab</small>' : '') +
         `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
     }).join('') + '</div>';
   }
 
   function drawLv() {
-    $('adLv').innerHTML = LV.map(([k, n, d]) => `<button type="button" role="radio" aria-checked="${k === lvl}" data-lv="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
-    $('adTabsBox').hidden = lvl === 'super';
+    $('adLv').innerHTML = LV.filter(x => x[0] !== 'student' || st).map(([k, n, d]) => `<button type="button" role="radio" aria-checked="${k === lvl}" data-lv="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
+    $('adTabsBox').hidden = lvl === 'super' || lvl === 'student';
   }
   function nameWarn() {
     const n = $('adName').value.trim(), w = $('adNameWarn');
     const moved = nm && cur && n && n !== cur.name, back = nm && cur && team.find(t => t !== n && bareName(n) !== n && t.toLowerCase() === bareName(n).toLowerCase());
-    w.classList.toggle('good', !!(moved || back)); w.hidden = !n || !team.length || (inTeam(n) && !moved);
+    w.classList.toggle('good', !!(moved || back)); w.hidden = lvl === 'student' || !n || !team.length || (inTeam(n) && !moved);
     w.textContent = moved ? 'Saving changes ' + cur.name + ' to ' + n + ' on every schedule and list too.' : back ? 'The schedules still say ' + back + '. Tap Save to change them to ' + n + '.' : 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
   }
   function open(p) {
@@ -81,7 +81,7 @@
   $('adSearch').oninput = draw;
   $('adFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; draw(); } };
   $('adList').onclick = e => { const b = e.target.closest('[data-u]'); if (b) open(people.find(p => p.user === b.dataset.u)); };
-  $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); } };
+  $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); nameWarn(); } };
   $('adName').oninput = nameWarn;
   $('adCancel').onclick = () => closeModal('admodal');
   $('adSave').onclick = () => {

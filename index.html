@@ -93,6 +93,7 @@
   <button type="button" class="menote" id="meNote" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>You have new notifications</span><b id="meNoteN"></b></button>
   <div class="menews"><div id="meAnn"></div>
   <div id="mePc"></div>
+  <div id="meSs"></div>
   <div id="meMin"></div>
   <div id="meSurvey"></div>
   </div>
@@ -359,6 +360,12 @@
     <div class="pccbox" id="pcCBox" hidden><textarea id="pcCText" rows="1" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"></textarea><button class="dark" id="pcCSend" type="button" disabled>Send</button></div>
     <p class="fieldmsg" id="pcCErr" role="alert"></p>
   </div>
+</section>
+<section id="p-sschool" class="view" hidden>
+  <button class="tlback" id="ssBack" type="button" hidden>All classes</button>
+  <div class="anbar"><div class="seg" id="ssTabs" role="group" aria-label="Page"></div><button class="pri" id="ssAddL" type="button" hidden>+ Add lesson</button><button class="pri" id="ssAddN" type="button" hidden>+ Write news</button><button class="pri" id="ssAddC" type="button" hidden>+ Add child</button></div>
+  <div id="scBody"></div>
+  <button class="linkb" id="ssSet" type="button">Settings and log out</button>
 </section>
 <section id="p-tools" class="view" hidden>
   <div id="tlPick">
@@ -971,6 +978,61 @@
     <div class="sfoot"><button id="pcCancel" type="button">Cancel</button><button id="pcDraft" type="button">Save draft</button><button class="dark" id="pcSave" type="button">Post now</button></div>
   </div>
 </div>
+<div class="modal bs" id="slModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slHead">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="slHead">Add lesson</h2>
+    <div id="slIn">
+      <label for="slTitle">Lesson title</label>
+      <input id="slTitle" maxlength="120" autocomplete="off">
+      <div class="sl2"><div><label for="slDay">Sunday</label><input id="slDay" type="date"></div>
+      <div><label for="slPas">Bible passage</label><input id="slPas" maxlength="120" autocomplete="off" placeholder="Genesis 9:8-17"></div></div>
+      <label for="slVerse">Memory verse (optional)</label>
+      <textarea id="slVerse" rows="2" maxlength="400"></textarea>
+      <label for="slText">About the lesson (optional)</label>
+      <textarea id="slText" rows="4" maxlength="3000"></textarea>
+      <p class="lbl">Photos and files (optional)</p>
+      <div id="slFiles"></div>
+      <div class="anup"><label class="mnup" id="slUpP"><input type="file" id="slPickP" accept="image/*" multiple hidden><span>Add photos</span></label><label class="mnup" id="slUpF"><input type="file" id="slPickF" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" multiple hidden><span>Add files</span></label></div>
+      <label for="slYt">YouTube link (optional)</label>
+      <input id="slYt" type="url" inputmode="url" maxlength="300" autocomplete="off" placeholder="https://youtu.be/…">
+      <p class="hint" id="slYtTip" aria-live="polite"></p>
+      <label for="slAct">Activity at home (optional)</label>
+      <textarea id="slAct" rows="3" maxlength="1000"></textarea>
+      <div id="slDueBox" hidden><label for="slDue">Due (optional)</label><input id="slDue" type="date"></div>
+    </div>
+    <p class="fieldmsg" id="slErr" role="alert"></p>
+    <div class="sfoot"><button id="slCancel" type="button">Cancel</button><button id="slDraft" type="button">Save draft</button><button class="dark" id="slSave" type="button">Post</button></div>
+  </div>
+</div>
+<div class="modal bs" id="snModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="snHead">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="snHead">Write news</h2>
+    <label for="snText">News for the parents and children of this class</label>
+    <textarea id="snText" rows="6" maxlength="2000"></textarea>
+    <p class="fieldmsg" id="snErr" role="alert"></p>
+    <div class="sfoot"><button id="snCancel" type="button">Cancel</button><button class="dark" id="snSave" type="button">Post</button></div>
+  </div>
+</div>
+<div class="modal bs" id="skModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="skHead">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="skHead">Add a child</h2>
+    <label for="skName">First name</label>
+    <input id="skName" maxlength="40" autocomplete="off">
+    <p class="hint">Only the first name is kept.</p>
+    <p class="lbl">Class</p>
+    <div class="seg" role="group" aria-label="Class"><button type="button" id="skKids" aria-pressed="true">Kids</button><button type="button" id="skJuniors" aria-pressed="false">Juniors</button></div>
+    <p class="hint" id="skAge" aria-live="polite"></p>
+    <p class="lbl" id="skCount">Parents</p>
+    <input id="skSearch" type="search" placeholder="Search by name" autocomplete="off" aria-label="Search by name">
+    <div class="grpeople" id="skPeople"></div>
+    <div id="skUserBox" hidden><label for="skUser">Own log-in</label><select id="skUser"></select><p class="hint" id="skUserTip"></p></div>
+    <p class="fieldmsg" id="skErr" role="alert"></p>
+    <div class="sfoot"><button class="ghostwarn" id="skDel" type="button">Remove</button><button id="skCancel" type="button">Cancel</button><button class="dark" id="skSave" type="button">Save</button></div>
+  </div>
+</div>
 <div class="modal tlpv" id="tlView" hidden>
   <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tlPvT">
     <header><button id="tlPvX" type="button">Close</button><h2 id="tlPvT">Preview</h2><button id="tlPvZ" type="button" aria-pressed="false">Zoom in</button></header>
@@ -1059,6 +1121,7 @@
 <script src="js/comments.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/pastor.js"></script>
+<script src="js/sunday.js"></script>
 <script src="js/tools.js"></script>
 </body>
 </html>

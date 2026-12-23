@@ -2,7 +2,7 @@
    PHOTOS.grid(photos, from) gives the tiles (from: how many are shown above them), PHOTOS.whole(fid) one photo in its own shape, PHOTOS.open(photos, i, title) opens the viewer. photos: [{ fid, name }] */
 'use strict';
 (function () {
-  const src = (f, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w' + w;
+  const src = (f, w) => f.url || 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w' + w;
   const page = f => 'https://drive.google.com/file/d/' + encodeURIComponent(f.fid) + '/view';
   const grid = (l, from = 0) => !l.length ? '' : `<div class="phgrid n${Math.min(l.length, 5)}">` + l.slice(0, 5).map((f, i) =>
     `<button type="button" data-ph="${i + from}" aria-label="Open photo ${i + from + 1} of ${l.length + from}"><img src="${src(f, l.length === 1 ? 1200 : 800)}" alt="" loading="lazy">${i === 4 && l.length > 5 ? `<em aria-hidden="true">+${l.length - 5}</em>` : ''}</button>`).join('') + '</div>';
@@ -25,7 +25,7 @@
   let list = [], at = 0, back = null;
 
   function mark() {
-    q('header span').textContent = list.length > 1 ? (at + 1) + ' of ' + list.length : ''; q('header a').href = page(list[at]);
+    q('header span').textContent = list.length > 1 ? (at + 1) + ' of ' + list.length : ''; q('header a').hidden = !!list[at].url; q('header a').href = page(list[at]); // a photo with its own address is private
     q('.prev').hidden = at === 0; q('.next').hidden = at === list.length - 1;
     q('.phdots').innerHTML = list.length > 1 && list.length < 13 ? list.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('') : '';
     // this photo and the ones beside it are loaded, so a swipe shows the next one at once

@@ -34,7 +34,7 @@
  :root:root body main .secbar{max-width:820px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;margin-bottom:14px;position:relative;z-index:12}
  :root:root body main .secbar[hidden]{display:none!important}
  :root:root body[data-view=month] main .secbar{max-width:1040px}
- :root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=prayer]) main .secbar{max-width:720px}
+ :root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=sschool],[data-view=prayer]) main .secbar{max-width:720px}
  #secPills{display:none}
  .sectitle:not([hidden]){display:block;padding:0;border:0;min-height:44px;text-align:left;font-size:26px!important;color:var(--ink)!important;pointer-events:none}
  .sectitle b{font-weight:600}
@@ -46,7 +46,7 @@
  .toppick{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:15px;font-weight:500}.toppick select{width:auto}
  /* what the title line already says or does is not repeated on the page */
  body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,#p-finance>.fnacts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team>.vhead,#p-prayer>.vhead,#p-survey>.vhead,#p-admin>.vhead,#p-groups>.vhead,#p-finance>.vhead>div:first-child,#p-calendar>.vhead>div:first-child,#lineup>.grph:first-child{display:none!important}
- :root:root body .view button:is(#anAdd,#pcAdd,#tlAdd,#svAdd,#mnAdd,#adAdd,#grAdd){display:none!important}
+ :root:root body .view button:is(#anAdd,#pcAdd,#tlAdd,#svAdd,#mnAdd,#adAdd,#grAdd,#ssAddL,#ssAddN,#ssAddC){display:none!important}
  #p-finance>.vhead,#p-calendar>.vhead{justify-content:flex-start}
  #p-finance .mnav,#p-calendar .mnav{margin-left:-12px}
 }

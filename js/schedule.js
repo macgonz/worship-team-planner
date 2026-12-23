@@ -64,7 +64,7 @@ const isOut=(k,p)=>(outs[k]||[]).includes(p);
 // With a spreadsheet connected, people log in. Full Access changes everything; the other admins change only their own rows;
 // Users see their own Sundays, and the whole line-up for the month of the coming Sunday.
 const EDITS={wt:[...WT,'rehearsal','speaker'],ss:['kids','juniors'],us:['ushers'],user:[]};
-const ACCESS_LABEL={super:'Super User',full:'Full Access',wt:'Worship Team admin',ss:'Sunday School Teachers admin',us:'Usher admin',user:'Member'};
+const ACCESS_LABEL={super:'Super User',full:'Full Access',wt:'Worship Team admin',ss:'Sunday School Teachers admin',us:'Usher admin',user:'Member',student:'Junior student'};
 let readOnly=false,outWhy={};
 const ON=()=>!!(window.BHBC&&BHBC.online);
 const access=()=>ON()?((BHBC.me&&BHBC.me.access)||'user'):'full';
@@ -72,7 +72,8 @@ const fullish=a=>a==='full'||a==='super';
 // extra tabs from the Access tab (Schedules, Survey, Finance); a Super User has them all
 const hasTab=t=>ON()&&(access()==='super'||((BHBC.me&&BHBC.me.tabs)||[]).includes(t));window.hasTab=hasTab;
 const isFull=()=>!readOnly&&fullish(access());
-const isAdmin=()=>access()!=='user';
+const isStudent=()=>ON()&&access()==='student'; // a child of the Juniors class: only that class
+const isAdmin=()=>access()!=='user'&&!isStudent();
 // the Teaching and Usher admins keep their own lists (the server takes only their roles from a team change)
 const listAdmin=()=>!readOnly&&ON()&&(access()==='ss'||access()==='us');
 // Worship Team admins add people to the worship team; changing and removing stays with Full Access (a script from before v3.77 can't do it)
@@ -80,7 +81,7 @@ let wtAdd=false;const teamAdd=()=>!readOnly&&ON()&&access()==='wt'&&wtAdd;
 const canEdit=rid=>!readOnly&&(fullish(access())||(EDITS[access()]||[]).includes(rid));
 const canEditAny=()=>ROLES.some(r=>canEdit(r.id));
 const myName=()=>ON()&&BHBC.me?BHBC.me.name:'';
-const limitedView=()=>ON()&&access()==='user';
+const limitedView=()=>ON()&&(access()==='user'||isStudent());
 const userIdx=()=>{const n=DATES[nextIdx()];return DATES.map((d,i)=>[d,i]).filter(([d])=>d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()).map(([,i])=>i)};
 const navRange=()=>{if(limitedView()){const u=userIdx();return u.length?[u[0],u[u.length-1]]:[cur,cur]}return [0,DATES.length-1]};
 
@@ -966,7 +967,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.'}
- setViews(v=>!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>ON()?'me':'sunday')}
+ setViews(v=>isStudent()?v==='sschool':v==='sschool'?!!(ON()&&window.SUNDAY&&SUNDAY.on):!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools':v==='me'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?')){closeModal('settings');BHBC.logout()}};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

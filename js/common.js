@@ -316,7 +316,7 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
-  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preacher’s Corner', [['pastor', 'Preacher’s Corner']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preacher’s Corner', [['pastor', 'Preacher’s Corner']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
@@ -348,6 +348,7 @@ $('secBar').addEventListener('click', e => { const b = e.target.closest('[data-t
 // line icons in the tab bar's style; praying hands from Phosphor Icons (MIT, vendor/licenses)
 const SECICON = {
   'Preacher’s Corner': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM12 7v8M9 10h6"/></svg>',
+  'Children’s Sunday School': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M2.5 20v-1.500A5.500 5.500 0 0 1 8 13a5.500 5.500 0 0 1 5.500 5.500V20M16 15.200a4.500 4.500 0 0 1 5.500 4.300v.5"/></svg>',
   'Worship Team Tools': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   Announcement: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l8 4V6l-8 4zM18.5 9a4 4 0 0 1 0 6"/></svg>',
   'Worship Speaker': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>',
@@ -391,6 +392,7 @@ const TOPACT = {
   announce: [['anAdd'], []],
   pastor: [['pcAdd'], []],
   tools: [['tlAdd'], []],
+  sschool: [['ssAddL', 'ssAddN', 'ssAddC'], []],
   finance: [['fnAddEx'], ['fnOpen', 'fnCats', 'fnReport']],
   survey: [['svAdd'], []],
   meetings: [['mnAdd'], []],
@@ -496,7 +498,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.87';
+const APP_VERSION = '3.88';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
@@ -553,7 +555,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    home-screen icon where the phone shows one (iPhone Home Screen app, installed app on a computer). */
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#meNote'); if (!b) return;
-  (document.querySelector('#meAnn .card, #mePc .card, #meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  (document.querySelector('#meAnn .card, #mePc .card, #meSs .card, #meMin .card, #meSurvey .card') || b).scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 window.BHBC_NOTE = (function () {
   const n = {};
