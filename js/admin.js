@@ -142,7 +142,7 @@
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); let h = '', dy = '';
     const day = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); const n = Math.round((t0 - x) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : fmt(d, Object.assign({ weekday: 'long', month: 'long', day: 'numeric' }, d.getFullYear() === t0.getFullYear() ? {} : { year: 'numeric' })); };
     hist.forEach(x => { const d = new Date(x.t), k = day(d); if (k !== dy) { h += (dy ? '</ul>' : '') + `<h3 class="nthd">${esc(k)}</h3><ul class="card ntlist">`; dy = k; }
-      h += `<li class="ntrow new"><div class="lhr">${BHBC_AV(x.n)}<span class="ntb"><b>${esc(x.n)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><span class="lht">${esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</span></div></li>`; });
+      h += `<li class="ntrow new"><div class="lhr">${BHBC_AV(x.n)}<span class="ntb"><b>${esc(x.n)}</b></span><span class="lht">${esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</span></div></li>`; });
     $('lhList').innerHTML = h ? h + '</ul>' : '<div class="card pad"><p>No log-ins yet.</p></div>';
   }
 

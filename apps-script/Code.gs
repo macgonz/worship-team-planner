@@ -383,29 +383,29 @@ function login_(req) {
   if (lc && !out.data) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
   var put = {}; put['s_' + token] = JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 });
-  try { put.loginHist = histAdd_(a, req.dev); } catch (e) { console.error('login history: ' + e); } // never stops a log-in
+  try { put.loginHist = histAdd_(a); } catch (e) { console.error('login history: ' + e); } // never stops a log-in
   MEMO_.quick = null; PropertiesService.getScriptProperties().setProperties(put); // both in one go
   out.token = token; return out;
 }
-// Login History (Admin, Super Users only): the last 50 log-ins, newest first: [[user name, time, device, display name]].
+// Login History (Admin, Super Users only): the last 50 log-ins, newest first: [[user name, time, display name]].
 // A log-in is typing the password. Opening the app again while still logged in is not one, and neither is "View as".
-var HIST_MAX = 50, HIST_DEV = /^(iPhone|iPad|Android phone|Android tablet|Windows computer|Mac computer|Computer)$/;
+var HIST_MAX = 50;
 function hist_() { var l = json_(PropertiesService.getScriptProperties().getProperty('loginHist'), []); return Array.isArray(l) ? l : []; }
-function histAdd_(a, dev) {
-  var l = [[a.user, Date.now(), HIST_DEV.test(String(dev || '')) ? String(dev) : '', a.name.slice(0, 40)]].concat(hist_()).slice(0, HIST_MAX), s;
+function histAdd_(a) {
+  var l = [[a.user, Date.now(), a.name.slice(0, 40)]].concat(hist_()).slice(0, HIST_MAX), s;
   while ((s = JSON.stringify(l)).length > 6000 && l.length > 1) l.pop(); // one property holds 9 KB
   return s;
 }
 // People who logged in before the history started show with their time from the "Last log-in" column.
 function histList_() {
   var l = hist_(), name = {}, had = {}, sh = sheet_(T_ACCESS), c = accessCols_(), last = lastRow_(sh);
-  l.forEach(function (h) { had[h[0]] = had[' ' + h[3]] = 1; });
+  l.forEach(function (h) { had[h[0]] = had[' ' + h[2]] = 1; });
   if (last >= 2) vals_(sh, 2, 1, last - 1, c.w).forEach(function (r) {
     var u = normUser_(r[c.user - 1]), n = String(r[c.name - 1] || '').trim() || u, t = c.last ? r[c.last - 1] : ''; if (!u) return; name[u] = n;
-    if (!had[u] && !had[' ' + n] && t instanceof Date) l.push([u, t.getTime(), '', n]);
+    if (!had[u] && !had[' ' + n] && t instanceof Date) l.push([u, t.getTime(), n]);
   });
   l.sort(function (a, b) { return b[1] - a[1]; });
-  return { ok: true, max: HIST_MAX, log: l.slice(0, HIST_MAX).map(function (h) { return { n: name[h[0]] || h[3], t: h[1], d: h[2] }; }) };
+  return { ok: true, max: HIST_MAX, log: l.slice(0, HIST_MAX).map(function (h) { return { n: name[h[0]] || h[2], t: h[1] }; }) };
 }
 
 function session_(token) {
