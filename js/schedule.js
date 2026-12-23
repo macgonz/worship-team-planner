@@ -148,7 +148,8 @@ function diffOps(a,b){const ops=[],keys=new Set([...Object.keys(a.sched),...Obje
 function pushSoon(){clearTimeout(pushT);pushT=setTimeout(push,300)}
 async function push(){if(!ON()||!base||pushing||readOnly||loading)return;const now=clone(stateObj()),ops=diffOps(base,now);if(!ops.length)return;
  pushing=true;syncStat('Saving to the spreadsheet…');
- try{const j=await BHBC.call('save',{ops});if(!j.ok)throw new Error(j.error||'Not saved.');
+ try{const j=await BHBC.call('save',{ops,bg:1});if(!j.ok)throw new Error(j.error||'Not saved.');
+  if(j.warm)BHBC.call('ver',{warm:1}).catch(()=>{}); // the script makes its new copy of the data after it has answered
   // the stamp stays good only if this save was the only change since (version one up)
   myStamp=myStamp&&myStamp.split('|')[0]===String(myVer)&&j.ver===myVer+1?[j.ver].concat(myStamp.split('|').slice(1)).join('|'):'';
   base=now;myVer=j.ver;pushing=false;syncStat('');keep();

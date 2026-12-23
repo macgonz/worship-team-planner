@@ -131,7 +131,7 @@ function handle_(req) {
       return loadAll_(me, st);
     }
     case 'seen': { var lc = accessCols_().last; if (lc && !me.ro) sheet_(T_ACCESS).getRange(me.row, lc).setValue(new Date()); return { ok: true }; }
-    case 'save': return save_(me, req.ops || []);
+    case 'save': return save_(me, req.ops || [], !!req.bg);
     case 'password': return changePassword_(me, req);
     case 'file': return saveFile_(me, req);
     case 'svfile': return survFile_(me, req);
@@ -546,11 +546,42 @@ function loadFor_(me) {
 
 /* ===================== saving ===================== */
 
-function save_(me, ops) {
+// A changed turn or "can't make it" touches one Sunday. The ready copies of the data are then carried over to the new version with
+// just that change in them, so nobody waits while every tab is read again. Only when the version went up by this save alone.
+function carryGet_(ops) {
+  if (!ops.length || !ops.every(function (o) { return o && (o.t === 'cell' || o.t === 'out'); })) return null;
+  delete MEMO_.ver; MEMO_.ss = null; MEMO_.cms = null; delete MEMO_.ssv; delete MEMO_.cmv; // someone else may have saved while this waited for its turn
+  var v = ver_(), b = cacheGet_('base3_' + STAMP_V + '_' + v), px = b && cacheGet_('pcx_' + v);
+  if (!px || cells_(ops).some(function (o) { return !b.all.sched[o.k]; })) return null; // a new Sunday row: read the sheet
+  return { v: v, b: b, px: px, acc: cacheGet_('acc_' + v), ss: ssAll_(), cms: pccAll_() };
+}
+function cells_(ops) { return ops.filter(function (o) { return o.t === 'cell'; }); }
+function carryPut_(c, v, cells, outOps) {
+  if (v !== c.v + 1) return false;
+  var a = c.b.all, slots = slotIds_();
+  cells.forEach(function (o) {
+    if (!slots.some(function (s) { return s.r === o.r && s.j === o.j; }) && !(o.r === 'singers' && o.j >= 3 && o.j < 3 + XS)) return;
+    var pk = o.k + '|' + o.r + '|' + o.j; a.sched[o.k][o.r][o.j] = String(o.p || '').trim(); if (o.hand) a.pins[pk] = true; else delete a.pins[pk];
+  });
+  outOps.forEach(function (o) {
+    var l = (a.outs[o.k] || []).filter(function (n) { return n !== o.name; }), w = o.k + '|' + o.name; delete a.outWhy[w];
+    if (o.on) { l.push(o.name); if (String(o.why || '').trim()) a.outWhy[w] = String(o.why).trim(); }
+    if (l.length) a.outs[o.k] = l; else delete a.outs[o.k];
+  });
+  c.b.ver = v; MEMO_.ss = c.ss; MEMO_.cms = c.cms;
+  cachePut_('pcx_' + v, c.px, BASE_SECS); cachePut_(pccKey_(), c.cms, 21600); cachePut_(ssKey_(), c.ss, 21600);
+  if (c.acc) cachePut_('acc_' + v, c.acc, 600);
+  cachePut_('base3_' + STAMP_V + '_' + v, c.b, BASE_SECS); return true;
+}
+// team, rules and line-ups as the sheet has them now, each tab read once
+function allNow_() { var g = MEMO_.grid; MEMO_.grid = []; try { return readAll_(); } finally { MEMO_.grid = g || null; } }
+
+// bg: the app doesn't need the new copy of the data in the answer's time; it asks for it right after ('ver' with warm)
+function save_(me, ops, bg) {
   var lock = lock_(), res, pushAll = false, pushMine = false, later = false;
   lock.waitLock(25000);
   try {
-    var log = [], soft = [], rejected = 0, cells = [], outOps = [], info = {};
+    var log = [], soft = [], rejected = 0, cells = [], outOps = [], info = {}, carry = carryGet_(ops), carried = false;
     ops.forEach(function (op) {
       if (op.t === 'minseen') {
         if (!canMinView_(me)) { rejected++; return; }
@@ -584,7 +615,7 @@ function save_(me, ops) {
       } else if ((op.t === 'team' || op.t === 'rules') && !isFull_(me.access) && OWN[me.access]) {
         // the Teaching and Usher admins change only their own roles; everything else stays as the sheet has it
         if (op.t === 'team') { writeTeam_(ownTeam_(me.access, op)); log.push('Updated the ' + (me.access === 'ss' ? 'teachers' : 'ushers') + ' list'); }
-        else { var cr = readAll_().rules, rl = {}; Object.keys(cr.roleLim || {}).forEach(function (r) { if (OWN[me.access].indexOf(r) < 0) rl[r] = cr.roleLim[r]; });
+        else { var cr = allNow_().rules, rl = {}; Object.keys(cr.roleLim || {}).forEach(function (r) { if (OWN[me.access].indexOf(r) < 0) rl[r] = cr.roleLim[r]; });
           OWN[me.access].forEach(function (r) { if ((op.roleLim || {})[r]) rl[r] = op.roleLim[r]; });
           writeRules_({ defM: cr.defM, rl: cr.rl, rulesTxt: cr.rulesTxt, roleLim: rl }); log.push('Updated the ' + (me.access === 'ss' ? 'teaching' : 'usher') + ' limits'); }
       } else if (op.t === 'teamadd') {
@@ -637,14 +668,17 @@ function save_(me, ops) {
       ls.insertRowsAfter(1, lines.length);
       ls.getRange(2, 1, lines.length, 3).setValues(lines.map(function (t) { return [now, me.name, t]; }));
     }
+    if (log.length) SpreadsheetApp.flush(); // everything is in the sheet before the next save may start
     var v = log.length ? bump_() : ver_();
+    if (carry && log.length) try { carried = carryPut_(carry, v, cells, outOps); } catch (e) { console.error('carry: ' + e); }
     res = { ok: true, ver: v, rejected: rejected, info: info };
     if (later) { props_().setProperty('annPush', '1'); res.later = true; } // the app asks for the notices right after ('ssnotify'); if it was closed, the timer sends them
   } finally { lock.releaseLock(); }
   // phone notices, after the lock so other saves don't wait; a failure here never undoes the save
   try { if (pushAll) res.pushed = pushNew_(me); else if (pushMine) noteMine_(me); } catch (e) { console.error('push: ' + e); }
   // build the new copy of the data now, so the next time anyone opens the app it doesn't wait for the sheet
-  if (log && log.length) try { MEMO_.acc = null; base_(); } catch (e) { console.error('warm: ' + e); }
+  if (log && log.length && !carried && bg && !pushAll) { res.warm = true; return res; }
+  if (log && log.length && !carried) try { MEMO_.acc = null; base_(); } catch (e) { console.error('warm: ' + e); }
   return res;
 }
 
@@ -652,7 +686,7 @@ function writeCells_(cells) {
   var sh = sheet_(T_SCHED), slots = slotIds_(), width = slots.length + 3, full = width + XS, last = sh.getLastRow();
   ensureX_(sh);
   var data = last > 1 ? sh.getRange(2, 1, last - 1, full).getValues() : [];
-  var rowOf = {}, log = [], added = false;
+  var rowOf = {}, log = [], added = false, hit = {};
   data.forEach(function (r, i) { if (r[0] instanceof Date) rowOf[key_(r[0])] = i; });
   cells.forEach(function (op) {
     var i = rowOf[op.k];
@@ -660,7 +694,7 @@ function writeCells_(cells) {
     var col = 0, tag = ''; slots.forEach(function (s, n) { if (s.r === op.r && s.j === op.j) { col = n + 1; tag = s.tag; } });
     if (!col && op.r === 'singers' && op.j >= 3 && op.j < 3 + XS) { col = width + (op.j - 3); tag = xTag_(op.j); }
     if (!col) return;
-    var was = String(data[i][col] || ''), now = String(op.p || '');
+    hit[i] = 1; var was = String(data[i][col] || ''), now = String(op.p || '');
     data[i][col] = now;
     var tags = String(data[i][width - 1] || '').split(',').map(function (t) { return t.trim(); }).filter(String);
     tags = tags.filter(function (t) { return t !== tag; }); if (op.hand) tags.push(tag);
@@ -669,7 +703,9 @@ function writeCells_(cells) {
   });
   if (added) data.sort(function (a, b) { return a[0] - b[0]; });
   data.forEach(function (r, i) { r[width - 2] = statusF_(i + 2); });
-  if (data.length) sh.getRange(2, 1, data.length, full).setValues(data);
+  var only = Object.keys(hit).map(Number);
+  if (!added && only.length < 5) only.forEach(function (i) { sh.getRange(i + 2, 1, 1, full).setValues([data[i]]); }); // a few Sundays: only their rows
+  else if (data.length) sh.getRange(2, 1, data.length, full).setValues(data);
   if (added) styleSchedule_(sh);
   return log;
 }
@@ -740,7 +776,7 @@ function writeOut_(me, op) {
 
 // a Teaching or Usher admin's team change, laid over the team as the sheet has it now
 function ownTeam_(access, op) {
-  var cur = readAll_(), own = OWN[access], team = {}, limits = {}, away = {};
+  var cur = allNow_(), own = OWN[access], team = {}, limits = {}, away = {};
   ROLES.forEach(function (r) { team[r.id] = (own.indexOf(r.id) >= 0 ? (op.team || {})[r.id] : cur.team[r.id]) || []; });
   // limits and away dates change only for people who serve nowhere else
   var onlyOwn = function (n) { return ROLES.every(function (r) { return own.indexOf(r.id) >= 0 || team[r.id].indexOf(n) < 0; }); };
@@ -756,7 +792,7 @@ function ownTeam_(access, op) {
 
 // op: { t:'teamadd', add: { role: [names] } }. Worship Team admins add people to the worship team roles; they can't change or remove anyone.
 function addTeam_(op) {
-  var cur = readAll_(), known = {}, added = [];
+  var cur = allNow_(), known = {}, added = [];
   ROLES.forEach(function (r) { cur.team[r.id].forEach(function (n) { known[n.toLowerCase()] = n; }); });
   WT.forEach(function (r) {
     var l = (op.add || {})[r]; if (!Array.isArray(l)) return;
