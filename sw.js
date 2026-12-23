@@ -1,7 +1,7 @@
 /* BHBCapp offline support and fast opening: the app's own files are kept on the phone.
    Each open uses the kept copy straight away and fetches the newest in the background for next time.
    A new release changes CACHE below, so phones install it and reload once (see common.js). */
-const CACHE = 'bhbcapp-v119';
+const CACHE = 'bhbcapp-v120';
 const FILES = ['./', 'index.html', 'css/style.css', 'css/theme-warm.css', 'css/theme-event.css', 'css/flat.css', 'css/side.css', 'js/config.js', 'js/common.js', 'js/sync.js', 'js/mypic.js', 'js/schedule.js', 'js/meeting.js', 'js/push.js', 'js/prayer.js', 'js/finance.js', 'js/survey.js', 'js/occasion.js', 'js/calendar.js', 'js/home.js', 'js/find.js', 'js/admin.js', 'js/photos.js', 'js/notes.js', 'js/likes.js', 'js/post.js', 'js/comments.js', 'js/announce.js', 'js/pastor.js', 'js/sunday.js', 'js/print.js', 'js/tools.js', 'js/songfile.js',
   'manifest.webmanifest', 'img/logo-mark.png', 'img/wave-top.svg', 'img/logo-soft.webp', 'img/logo-full.png', 'img/icon-192.png', 'img/favicon-64.png',
   'vendor/jspdf.umd.min.js', 'vendor/jszip.min.js', 'vendor/fonts/roboto-mono-regular.ttf', 'vendor/fonts/roboto-mono-bold.ttf', 'vendor/xlsx.full.min.js', 'vendor/fonts/figtree-latin.woff2', 'vendor/fonts/figtree-latin-ext.woff2', 'vendor/fonts/fraunces-latin.woff2', 'vendor/fonts/inter-latin.woff2', 'vendor/fonts/lora-italic.woff2', 'vendor/fonts/playfair-italic.woff2', 'vendor/fonts/caveat.woff2', 'vendor/fonts/dancing-script.woff2'];
