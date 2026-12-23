@@ -21,7 +21,7 @@
   const kind = f => isPic(f) ? 'Photo' : /pdf/.test(f.mime) ? 'PDF' : /word/.test(f.mime) ? 'Word file' : /excel|sheet/.test(f.mime) ? 'Excel file' : /powerpoint|presentation/.test(f.mime) ? 'PowerPoint file' : 'File';
   const svg = p => `<svg class="ssi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const CHEV = svg('<path d="M9 6l6 6-6 6"/>'), DOC = svg('<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>'), PLAY = svg('<rect x="3" y="5" width="18" height="14" rx="1.500"/><path d="M10 9l5 3-5 3z"/>'), PEN = svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>');
-  const EMPTY = { cls: [], teach: [], t: {}, mine: [], les: [], news: [], work: [], rem: [] };
+  const EMPTY = { cls: [], teach: [], t: {}, mine: [], les: [], news: [], work: [], rem: [], sc: {} };
 
   let d = EMPTY, seen = new Set(), Q = [], sending = false, tries = 0, again = 0, missed = false; // Q: changes on their way to the spreadsheet, [{ op, was }]
   const c0 = load(SKEY);
@@ -41,6 +41,24 @@
     d = x.ss ? Object.assign({}, EMPTY, x.ss) : Object.assign({ old: x.ss === undefined }, EMPTY);
     d.les = d.les.filter(l => !gone.has(l.id)); d.news = d.news.filter(n => !gone.has(n.id)); keep(); show(); renderMe();
   });
+
+  /* ---------- the teachers: from the Kids and Juniors lists; who teaches when comes from Schedules, Teaching ---------- */
+  // "Teacher Melcah"; a title in front (Sis., Bro.) makes way. Someone who is not a teacher keeps the plain name.
+  const tn = n => ['kids', 'juniors'].some(c => (d.t[c] || []).includes(n) || Object.values((d.sc || {})[c] || {}).some(l => l.includes(n))) ? 'Teacher ' + bareName(n).replace(/^teacher\s+/i, '') : n;
+  const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  // the schedule on this phone is the newest, for those who have all of it
+  function turn(c, k) {
+    const all = BHBC.me && !/^(user|student)$/.test(BHBC.me.access) && window.BHBC_SUN && BHBC_SUN.day(k);
+    return (all ? all[c] || [] : ((d.sc || {})[c] || {})[k] || []).filter(Boolean);
+  }
+  const who = l => { const t = turn(l.c, l.k); return t.length ? list(t.map(tn)) : tn(l.by); };
+  const whoYou = (c, k) => { const t = turn(c, k); return list(t.map(tn)) + (t.includes(me()) ? ' (you)' : ''); };
+  // coming Sundays with a teacher but no lesson yet, five weeks ahead
+  function open5(c) {
+    const out = [], t = today(); t.setDate(t.getDate() + (7 - t.getDay()) % 7);
+    for (let i = 0; i < 5; i++, t.setDate(t.getDate() + 7)) { const k = t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); if (turn(c, k).length && !d.les.some(l => l.c === c && l.k === k)) out.push({ c, k, none: true }); }
+    return out;
+  }
 
   /* ---------- files: private, so they are fetched through the script and kept on this phone ---------- */
   const mem = new Map(); // fid -> promise of a blob address
@@ -70,18 +88,17 @@
   const news = () => d.les.concat(d.news).filter(x => x.fresh && !seen.has(x.id)).sort((a, b) => !!a.k - !!b.k || (a.k ? day(a.k) - day(b.k) : b.at - a.at)); // news, then the lessons by date
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600L2.500 9.500l6.600-.900z"/></svg>';
   const starsOf = n => n ? `<span class="ssst" role="img" aria-label="${plural(n, 'star')}">${STAR.repeat(n)}</span>` : '';
-  const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const work = (l, k) => d.work.find(w => w.l === l.id && w.k === k.id), mineIn = l => d.mine.filter(k => k.c === l.c && k.id), kidsIn = c => (d.kids || []).filter(k => k.c === c).sort((a, b) => a.n.localeCompare(b.n));
   const toCheck = l => d.work.filter(w => w.l === l.id && !w.cat), short = k => fmt(day(k), { weekday: 'short', month: 'short', day: 'numeric' });
   // stars and notes for one's own child, reminders, and (for the teachers of a class) work to check
   function extra() {
     const L = id => d.les.find(l => l.id === id), my = d.work.filter(w => w.fresh && w.cat && !seen.has('w' + w.cat) && L(w.l));
-    return my.map(w => ({ id: 'w' + w.cat, l: L(w.l), eye: 'Checked by ' + w.by, title: w.n + (w.stars ? ' got ' + plural(w.stars, 'star') : ' got a note'), sub: L(w.l).title }))
+    return my.map(w => ({ id: 'w' + w.cat, l: L(w.l), eye: 'Checked by ' + tn(w.by), title: w.n + (w.stars ? ' got ' + plural(w.stars, 'star') : ' got a note'), sub: L(w.l).title }))
       .concat(d.rem.filter(x => L(x.l) && !seen.has(x.id) && mineIn(L(x.l)).some(k => !work(L(x.l), k))).map(x => ({ id: x.id, l: L(x.l), eye: 'Reminder', title: 'Activity for ' + L(x.l).title, sub: list(mineIn(L(x.l)).filter(k => !work(L(x.l), k)).map(k => k.n)) + (L(x.l).due ? ', due ' + short(L(x.l).due) : '') })))
       .concat(d.les.filter(l => (d.t[l.c] || []).includes(me()) && toCheck(l).length).map(l => ({ id: '', l, w: 1, eye: 'Work to check, ' + NAME[l.c], title: l.title, sub: plural(toCheck(l).length, 'child', 'children') + ' to check' })));
   }
   function renderMe() {
-    const rows = me() ? extra().concat(news().map(x => ({ id: x.id, x, eye: (x.k ? 'New lesson in ' : 'News from ') + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : x.by + ', ' + low(when(x.at)) }))) : []; BHBC_NOTE.set('ss', rows.length);
+    const rows = me() ? extra().concat(news().map(x => ({ id: x.id, x, eye: (x.k ? 'New lesson in ' : 'News from ') + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : tn(x.by) + ', ' + low(when(x.at)) }))) : []; BHBC_NOTE.set('ss', rows.length);
     $('meSs').innerHTML = rows.slice(0, 4).map(o => `<div class="card svnote mnnew"><div class="svnb"><p class="eyebrow">${esc(o.eye)}</p><b>${esc(o.title)}</b><p class="sub">${esc(o.sub)}</p></div>` +
       `<div class="mnnb"><button class="pri" data-ssopen="${esc(o.x ? o.x.id : o.l.id)}"${o.w ? ' data-w="1"' : ''}>${o.w ? 'Check' : 'Open'}</button>${o.id ? `<button class="linkb" data-ssx="${esc(o.id)}" aria-label="Dismiss ${esc(o.x && !o.x.k ? 'class news' : o.title)}">Dismiss</button>` : ''}</div></div>`).join('');
   }
@@ -142,43 +159,43 @@
   const waits = id => Q.some(q => q.op.put && q.op.put.id === id);
   const row = (l, sub) => (sub = waits(l.id) ? 'Saving…' : sub, `<a class="ssrow" href="${href(l.c, 'lessons', l.id)}"><span class="ssdt">${fmt(day(l.k), { month: 'short' })}<b>${day(l.k).getDate()}</b></span><span class="sst"><b>${esc(l.title)}</b><small>${esc(sub)}</small></span>${dot(l)}${sign(l) || CHEV}</a>`);
   const coming = c => d.les.filter(l => l.c === c && days(l.k) >= 0), past = c => d.les.filter(l => l.c === c && days(l.k) < 0 && !l.draft).reverse();
-  const tnames = c => (d.t[c] || []).join(', ');
+  const free1 = x => `<button type="button" class="ssrow" data-newl="${x.k}"><span class="ssdt">${fmt(day(x.k), { month: 'short' })}<b>${day(x.k).getDate()}</b></span><span class="sst"><b>No lesson yet</b><small>${esc(whoYou(x.c, x.k))}</small></span><em>Add</em></button>`;
 
   function drawHome() {
     if (!d.cls.length) return card('<p>Your class is not ready yet.</p><p class="sub">Please ask your teacher.</p>');
     return todoCard(todo()) + d.cls.map(c => {
       const next = coming(c).find(l => !l.draft), kids = d.mine.filter(k => k.c === c).map(k => k.n);
-      return `<div class="card sscl"><a class="ssin" href="${href(c)}"><span class="ssch"><b>${NAME[c]}</b><small>${AGES[c]}</small></span><small>${esc(teaches(c) ? 'You teach this class' + (kids.length ? '. ' + kids.join(' and ') + ' is in it' : '') : kids.join(' and '))}</small></a>${next ? row(next, soon(next.k) || long(next.k)) : `<a class="ssrow" href="${href(c)}"><span class="sst"><small>No coming lesson yet</small></span>${CHEV}</a>`}</div>`;
+      return `<div class="card sscl"><a class="ssin" href="${href(c)}"><span class="ssch"><b>${NAME[c]}</b><small>${AGES[c]}</small></span><small>${esc(teaches(c) ? 'You teach this class' + (kids.length ? '. ' + kids.join(' and ') + ' is in it' : '') : kids.join(' and '))}</small></a>${next ? row(next, (soon(next.k) || long(next.k)) + '. ' + who(next)) : `<a class="ssrow" href="${href(c)}"><span class="sst"><small>No coming lesson yet</small></span>${CHEV}</a>`}</div>`;
     }).join('');
   }
   function drawLessons() {
-    const up = coming(W.c), old = past(W.c), t = teaches(W.c); let out = '';
-    if (!up.length && !old.length && !(t && d.les.some(l => l.c === W.c))) return card(`<p>No lessons yet.</p><p class="sub">${t ? 'Tap Add lesson to post the first one.' : 'New lessons show here.'}</p>`);
+    const up = coming(W.c), old = past(W.c), t = teaches(W.c), none = t ? open5(W.c) : []; let out = '';
+    if (!none.length && !up.length && !old.length && !(t && d.les.some(l => l.c === W.c))) return card(`<p>No lessons yet.</p><p class="sub">${t ? 'Tap Add lesson to post the first one.' : 'New lessons show here.'}</p>`);
     const late = t ? d.les.filter(l => l.c === W.c && l.draft && days(l.k) < 0) : []; // a draft whose Sunday is over
     if (t) {
       const ck = d.les.filter(l => l.c === W.c && toCheck(l).length);
       if (ck.length) out += head('To check') + `<div class="card">${ck.map(l => `<a class="ssrow" href="${href(l.c, 'lessons', l.id, 1)}">${PEN}<span class="sst"><b>${esc(l.title)}</b><small>${count(l)}. ${toCheck(l).length} to check</small></span><em>Check</em></a>`).join('')}</div>`;
       if (late.length) out += head('Drafts') + `<div class="card">${late.map(l => row(l, 'Draft. Only teachers see it')).join('')}</div>`;
-      if (up.length) out += head('Coming lessons') + `<div class="card">${up.map(l => row(l, l.draft ? 'Draft. Only teachers see it' : l.by)).join('')}</div>`;
+      if (up.length || none.length) out += head('Coming lessons') + `<div class="card">${byDay(up.concat(none)).map(l => l.none ? free1(l) : row(l, (whoYou(l.c, l.k) || tn(l.by)) + (l.draft ? '. Draft' : ''))).join('')}</div>`;
     } else if (up.length) {
       const l = up[0], pic = l.files.find(isPic);
-      out += head(soon(l.k) || 'Next lesson') + `<div class="card"><a class="ssnext" href="${href(l.c, 'lessons', l.id)}">${pic ? `<span class="sscover wait">${photo(l, pic)}</span>` : ''}<span class="ssin"><b class="ssttl">${esc(l.title)}${dot(l)}</b><small>${esc([long(l.k), l.pas].filter(Boolean).join('. '))}</small></span>${l.act ? `<span class="ssrow">${PEN}<span class="sst"><b>Activity at home</b><small>${l.due ? 'Due ' + esc(long(l.due)) : esc(cut(l.act, 60))}</small></span>${sign(l) || '<em>Open</em>'}</span>` : ''}</a></div>`;
-      if (up.length > 1) out += head('Coming lessons') + `<div class="card">${up.slice(1).map(x => row(x, x.pas || x.by)).join('')}</div>`;
+      out += head(soon(l.k) || 'Next lesson') + `<div class="card"><a class="ssnext" href="${href(l.c, 'lessons', l.id)}">${pic ? `<span class="sscover wait">${photo(l, pic)}</span>` : ''}<span class="ssin"><b class="ssttl">${esc(l.title)}${dot(l)}</b><small>${esc([long(l.k), l.pas].filter(Boolean).join('. '))}</small><small>${esc(who(l))}</small></span>${l.act ? `<span class="ssrow">${PEN}<span class="sst"><b>Activity at home</b><small>${l.due ? 'Due ' + esc(long(l.due)) : esc(cut(l.act, 60))}</small></span>${sign(l) || '<em>Open</em>'}</span>` : ''}</a></div>`;
+      if (up.length > 1) out += head('Coming lessons') + `<div class="card">${up.slice(1).map(x => row(x, [x.pas, who(x)].filter(Boolean).join('. '))).join('')}</div>`;
     }
     if (!t) out += todoCard(todo(W.c).filter(x => x.l !== up[0]));
-    if (old.length) out += head('Past lessons') + `<div class="card">${old.map(l => row(l, t && l.hand ? count(l) : l.pas || l.by)).join('')}</div>`;
+    if (old.length) out += head('Past lessons') + `<div class="card">${old.map(l => row(l, t && l.hand ? count(l) : [l.pas, who(l)].filter(Boolean).join('. '))).join('')}</div>`;
     return out;
   }
   function drawLesson() {
     const l = d.les.find(x => x.id === W.l); if (!l) return card('<p>This lesson is no longer here.</p>');
     const pics = l.files.filter(isPic), docs = l.files.filter(f => !isPic(f)), t = teaches(l.c);
     return `<article class="card">${pics[0] ? `<button type="button" class="sscover wait" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}">${photo(l, pics[0])}</button>` : ''}
-      <div class="ssin"><h2>${esc(l.title)}</h2><small>${l.draft ? 'Draft. ' : ''}${esc([long(l.k), l.pas].filter(Boolean).join('. '))}</small>
+      <div class="ssin"><h2>${esc(l.title)}</h2><small>${l.draft ? 'Draft. ' : ''}${esc([long(l.k), l.pas].filter(Boolean).join('. '))}</small><small>${esc(who(l))}</small>
       ${l.verse ? `<blockquote>${esc(l.verse)}<small>Memory verse</small></blockquote>` : ''}${l.text ? `<div class="sstext">${links(l.text)}</div>` : ''}</div>
       ${pics.length > 1 ? `<div class="sspics">${pics.slice(1).map((f, i) => `<button type="button" class="wait" data-ph="${i + 1}" aria-label="Open photo ${i + 2} of ${pics.length}">${photo(l, f)}</button>`).join('')}</div>` : ''}
       ${l.yt ? `<div class="svvf pcvid ssvid"><button type="button" data-play aria-label="Play the video"><img src="https://i.ytimg.com/vi/${encodeURIComponent(l.yt)}/hqdefault.jpg" alt=""><span class="pcplay" aria-hidden="true"></span></button></div>` : ''}
       ${docs.map((f, i) => `<button type="button" class="ssrow" data-doc="${i}">${DOC}<span class="sst"><b>${esc(f.name.replace(/\.\w{2,5}$/, ''))}</b><small>${kind(f)}</small></span><em>Download</em></button>`).join('')}
-      <div class="ssby">Posted by ${esc(l.by)}</div></article>
+      <div class="ssby">Posted by ${esc(tn(l.by))}</div></article>
       ${l.act ? `<div class="card"><div class="ssin"><h3>Activity at home</h3>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}<div class="sstext">${links(l.act)}</div>${l.hand && !l.draft ? mineIn(l).filter(k => !work(l, k)).map(k => `<button type="button" class="dark sshand" data-hand="${esc(k.id)}">${l.hand === 'w' ? 'Write the answer' : 'Hand in a photo'}${mineIn(l).length > 1 ? ', ' + esc(k.n) : ''}</button>`).join('') : ''}</div>
         ${t && !l.draft && (l.hand || d.work.some(w => w.l === l.id)) ? `<a class="ssrow" href="${href(l.c, 'lessons', l.id, 1)}">${PEN}<span class="sst"><b>Handed in</b><small>${count(l)}${toCheck(l).length ? '. ' + toCheck(l).length + ' to check' : ''}</small></span><em>${toCheck(l).length ? 'Check' : 'Open'}</em></a>` : ''}</div>` : ''}
       ${mineIn(l).map(k => work(l, k)).filter(Boolean).map(w => drawWork(l, w)).join('')}
@@ -189,7 +206,7 @@
   function drawWork(l, w) {
     return `<div class="card ssmy"><div class="ssin"><div class="ssch"><b>${esc(w.n)}</b>${waits(w.id) ? '<small>Saving…</small>' : `<span class="ssdone">${OK}Handed in</span>`}</div><small>${w.paper ? 'Given in class' : esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}</div>
       ${w.files.length ? `<div class="sswp${w.files.length > 1 ? ' many' : ''}">${pics(w)}</div>` : ''}
-      ${w.cat ? `<div class="ssin sswt"><div class="pcby">${window.BHBC_AV ? BHBC_AV(w.by) : ''}<span><b>${esc(w.by)}</b>${starsOf(w.stars)}</span></div>${w.note ? `<div class="sstext">${links(w.note)}</div>` : ''}</div>` : `<div class="ssrow"><span class="sst"><small>You can change it until the teacher has checked it.</small></span><button type="button" class="linkb" data-hand="${esc(w.k)}">Change</button></div>`}</div>`;
+      ${w.cat ? `<div class="ssin sswt"><div class="pcby">${window.BHBC_AV ? BHBC_AV(w.by) : ''}<span><b>${esc(tn(w.by))}</b>${starsOf(w.stars)}</span></div>${w.note ? `<div class="sstext">${links(w.note)}</div>` : ''}</div>` : `<div class="ssrow"><span class="sst"><small>You can change it until the teacher has checked it.</small></span><button type="button" class="linkb" data-hand="${esc(w.k)}">Change</button></div>`}</div>`;
   }
   // teachers: everyone's work for one lesson
   function drawCheck() {
@@ -206,7 +223,7 @@
   function drawNews() {
     const l = d.news.filter(n => n.c === W.c), t = teaches(W.c);
     if (!l.length) return card(`<p>No class news yet.</p><p class="sub">${t ? 'Tap Write news to tell the parents something.' : 'News from the teachers shows here.'}</p>`);
-    return l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(n.by)}</b><small>${waits(n.id) ? 'Saving…' : esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('');
+    return l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(tn(n.by))}</b><small>${waits(n.id) ? 'Saving…' : esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('');
   }
   const TONE = ['#8a2f3d', '#2f6f8a', '#3b7d3a', '#7a3b8a', '#8a6a1f', '#2f8a72'];
   const face = n => `<span class="ssav" style="background:${TONE[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % TONE.length]}" aria-hidden="true">${esc(n.slice(0, 2).toUpperCase())}</span>`;
@@ -218,6 +235,7 @@
 
   $('scBody').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const l = d.les.find(x => x.id === W.l), s = b.dataset;
+    if (s.newl) { openLesson(null); $('slDay').value = iso(day(s.newl)); whoTip(); return; }
     if (s.wp) { const w = d.work.find(x => x.id === s.wk); if (!w) return; try { const u = await Promise.all(w.files.map(f => fileUrl(w.id, f, true))); PHOTOS.open(w.files.map((f, i) => ({ fid: f.fid, name: w.n + '.jpg', url: u[i] })), +s.wp, w.n); } catch (x) { toast('This photo could not be shown. Check your internet connection.'); } }
     else if (s.hand && l) { const k = d.mine.find(x => x.id === s.hand); if (k) openHand(l, k, work(l, k)); }
     else if (s.stars && l) openStars(l, s.stars);
@@ -287,11 +305,13 @@
     const c = l ? l.c : W.c; F = { id: l ? l.id : newId(), c, was: l || null, live: !!l && !l.draft, files: l ? l.files.map(f => Object.assign({}, f)) : [] };
     $('slHead').textContent = (l ? 'Change lesson, ' : 'Add lesson, ') + NAME[c]; $('slTitle').value = l ? l.title : ''; $('slDay').value = iso(l ? day(l.k) : nextSunday(c)); $('slPas').value = l ? l.pas : ''; $('slVerse').value = l ? l.verse : ''; $('slText').value = l ? l.text : '';
     $('slYt').value = l && l.yt ? 'https://youtu.be/' + l.yt : ''; $('slAct').value = l ? l.act : ''; $('slDue').value = l && l.due ? iso(day(l.due)) : ''; $('slErr').textContent = '';
-    F.hand = l ? l.hand || '' : 'p'; handBox(); $('slDraft').hidden = F.live; $('slSave').textContent = F.live ? 'Save' : 'Post to ' + NAME[c]; lock(false); dueBox(); ytTip(); drawFiles(); openModal('slModal', 'slCancel');
+    F.hand = l ? l.hand || '' : 'p'; handBox(); $('slDraft').hidden = F.live; $('slSave').textContent = F.live ? 'Save' : 'Post to ' + NAME[c]; lock(false); dueBox(); whoTip(); ytTip(); drawFiles(); openModal('slModal', 'slCancel');
   }
   const lock = on => { $('slSave').disabled = $('slDraft').disabled = on; $('slIn').inert = on; };
   const handBox = () => { $('slHandBox').hidden = !d.hand; $('slHand').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.h === F.hand))); };
   $('slHand').onclick = e => { const b = e.target.closest('button'); if (b) { F.hand = b.dataset.h; handBox(); } };
+  const whoTip = () => { const v = $('slDay').value, n = v && F ? whoYou(F.c, v.split('-').map(Number).join('-')) : ''; $('slWho').textContent = !v ? '' : n ? 'On the schedule: ' + n : 'No teacher on the schedule for this day.'; };
+  $('slDay').addEventListener('change', whoTip);
   const dueBox = () => { $('slDueBox').hidden = !$('slAct').value.trim(); };
   const ytTip = () => { const v = $('slYt').value.trim(); $('slYtTip').textContent = !v ? '' : ytId(v) ? 'Video found.' : 'This is not a YouTube video link.'; };
   $('slAct').oninput = dueBox; $('slYt').oninput = ytTip; $('slIn').addEventListener('input', () => { $('slErr').textContent = ''; });

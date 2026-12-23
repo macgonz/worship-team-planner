@@ -934,7 +934,7 @@ function all(){renderSunday();renderMonth();renderTeam();renderTeaching();render
 
 // ---------- Me: my Sundays (this week, this month) ----------
 window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
-window.BHBC_SUN={time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
+window.BHBC_SUN={day:k=>sample?null:sched[k]||null,time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule

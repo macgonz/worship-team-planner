@@ -2112,6 +2112,10 @@ function ssFor_(me, b) {
   var own = {}, star = {}, more = ssMore_(me, b); r.mine.forEach(function (c) { own[c.id] = 1; }); more.forEach(function (x) { if (x.kind === 'star') star[x.w.id] = 1; });
   out.work = ssAll_().work.filter(function (w) { return own[w.k] || r.teach.indexOf(w.c) >= 0; }).map(function (w) { var o = JSON.parse(JSON.stringify(w)); if (star[w.id]) o.fresh = true; return o; });
   out.rem = more.filter(function (x) { return x.kind === 'rem'; }).map(function (x) { return { id: x.id, l: x.l.id, kids: x.kids }; }); out.hand = true; // this script can take work
+  // who teaches on which Sunday, from the Teaching part of the Schedule tab. Parents and students get it for their lessons only.
+  var from = Date.now() - SS_DAYS * 864e5, till = Date.now() + 70 * 864e5, sc = b.all.sched || {}, shown = {}; out.les.forEach(function (l) { shown[l.c + l.k] = 1; }); out.sc = {};
+  Object.keys(sc).forEach(function (k) { var t0 = dateOf_(k).getTime(); if (t0 < from || t0 > till) return;
+    cls.forEach(function (c) { var n = (sc[k][c] || []).filter(String); if (n.length && (shown[c + k] || r.teach.indexOf(c) >= 0)) (out.sc[c] = out.sc[c] || {})[k] = n; }); });
   if (r.teach.length) { // the children, and the people a teacher can choose as parents: names only
     var name = {}, rows = accessRows_(); rows.forEach(function (a) { name[a.user] = a.name; });
     out.kids = ssAll_().kids.filter(function (c) { return r.teach.indexOf(c.c) >= 0; }).map(function (c) { return { id: c.id, n: c.n, c: c.c, p: c.par.map(function (u) { return name[u]; }).filter(Boolean), u: name[c.u] || '' }; });
