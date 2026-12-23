@@ -128,6 +128,24 @@
     catch (e) { if (e && e.name !== 'AbortError') { try { await navigator.clipboard.writeText(m); toast('Message copied.'); } catch (e2) { prompt('Copy this message:', m); } } }
   };
 
-  document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); });
-  if (document.body.dataset.view === 'admin') load();
+  /* ---------- Login History: the last 50 log-ins, newest first, by day ---------- */
+  let hist = null;
+  async function loadHist() {
+    if (!isSuper()) return; if (!hist) $('lhList').innerHTML = '<div class="card pad"><p class="sub">Loading…</p></div>';
+    try {
+      const j = await BHBC.call('admin', { op: 'logins' });
+      if (!j.ok) throw new Error(j.error === 'Unknown admin action.' ? 'The Login History needs the newest script. Update the script first, then open this page again.' : j.error);
+      hist = j.log; drawHist();
+    } catch (e) { if (!hist) $('lhList').innerHTML = `<div class="card pad"><p>${esc(/fetch/i.test(e.message) ? 'You need internet to open this page.' : e.message || 'Could not load the Login History.')}</p></div>`; }
+  }
+  function drawHist() {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); let h = '', dy = '';
+    const day = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); const n = Math.round((t0 - x) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : fmt(d, Object.assign({ weekday: 'long', month: 'long', day: 'numeric' }, d.getFullYear() === t0.getFullYear() ? {} : { year: 'numeric' })); };
+    hist.forEach(x => { const d = new Date(x.t), k = day(d); if (k !== dy) { h += (dy ? '</ul>' : '') + `<h3 class="nthd">${esc(k)}</h3><ul class="card ntlist">`; dy = k; }
+      h += `<li class="ntrow new"><div class="lhr">${BHBC_AV(x.n)}<span class="ntb"><b>${esc(x.n)}</b><small>${esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</small>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span></div></li>`; });
+    $('lhList').innerHTML = h ? h + '</ul>' : '<div class="card pad"><p>No log-ins yet.</p></div>';
+  }
+
+  document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); if (e.detail === 'logins') loadHist(); });
+  if (document.body.dataset.view === 'admin') load(); if (document.body.dataset.view === 'logins') loadHist();
 })();

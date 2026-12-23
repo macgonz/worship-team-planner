@@ -328,7 +328,7 @@ const TABS = [
   ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
   ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preacher’s Corner', [['pastor', 'Preacher’s Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
-  ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups']]]]]];
+  ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups'], ['logins', 'Login History']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
 // the Team pages of Worship Speaker, Worship Team, Teaching and Ushers share one page on screen
 const PAGE = { tteam: 'team', uteam: 'team', steam: 'team' };
@@ -510,7 +510,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.03';
+const APP_VERSION = '4.04';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;

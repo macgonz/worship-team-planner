@@ -41,6 +41,12 @@
   }
   function hideLogin() { L('login').hidden = true; document.body.classList.remove('locked'); }
 
+  // for the Login History in Admin: only the kind of device
+  function device() {
+    const u = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
+    return /iPhone|iPod/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && touch) ? 'iPad' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android phone' : 'Android tablet') : /Windows/.test(u) ? 'Windows computer' : /Macintosh/.test(u) ? 'Mac computer' : 'Computer';
+  }
+
   async function submit(e) {
     e.preventDefault();
     const user = L('lgName').value.trim(), pw = L('lgPw').value, creating = !L('lgNew').hidden;
@@ -50,7 +56,7 @@
     if (creating && pw.length < 4) { L('lgMsg').textContent = 'Use at least 4 characters.'; L('lgPw').focus(); return; }
     L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Logging in…';
     try {
-      const j = await call('login', Object.assign({ user, password: pw, create: creating, load: 1 }, creating && resetCode ? { code: resetCode } : {}));
+      const j = await call('login', Object.assign({ user, password: pw, create: creating, load: 1, dev: device() }, creating && resetCode ? { code: resetCode } : {}));
       if (j.needNew) {
         if (j.code && !creating) resetCode = pw;
         L('lgNew').hidden = false; L('lgGo').textContent = 'Save password and log in';

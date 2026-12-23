@@ -382,8 +382,30 @@ function login_(req) {
   } catch (e) { console.error('login data: ' + e); } // then the app asks for it by itself
   if (lc && !out.data) sheet_(T_ACCESS).getRange(a.row, lc).setValue(new Date());
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  props_().setProperty('s_' + token, JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  var put = {}; put['s_' + token] = JSON.stringify({ user: a.user, exp: Date.now() + SESSION_DAYS * 864e5 });
+  try { put.loginHist = histAdd_(a, req.dev); } catch (e) { console.error('login history: ' + e); } // never stops a log-in
+  MEMO_.quick = null; PropertiesService.getScriptProperties().setProperties(put); // both in one go
   out.token = token; return out;
+}
+// Login History (Admin, Super Users only): the last 50 log-ins, newest first: [[user name, time, device, display name]].
+// A log-in is typing the password. Opening the app again while still logged in is not one, and neither is "View as".
+var HIST_MAX = 50, HIST_DEV = /^(iPhone|iPad|Android phone|Android tablet|Windows computer|Mac computer|Computer)$/;
+function hist_() { var l = json_(PropertiesService.getScriptProperties().getProperty('loginHist'), []); return Array.isArray(l) ? l : []; }
+function histAdd_(a, dev) {
+  var l = [[a.user, Date.now(), HIST_DEV.test(String(dev || '')) ? String(dev) : '', a.name.slice(0, 40)]].concat(hist_()).slice(0, HIST_MAX), s;
+  while ((s = JSON.stringify(l)).length > 6000 && l.length > 1) l.pop(); // one property holds 9 KB
+  return s;
+}
+// People who logged in before the history started show with their time from the "Last log-in" column.
+function histList_() {
+  var l = hist_(), name = {}, had = {}, sh = sheet_(T_ACCESS), c = accessCols_(), last = lastRow_(sh);
+  l.forEach(function (h) { had[h[0]] = had[' ' + h[3]] = 1; });
+  if (last >= 2) vals_(sh, 2, 1, last - 1, c.w).forEach(function (r) {
+    var u = normUser_(r[c.user - 1]), n = String(r[c.name - 1] || '').trim() || u, t = c.last ? r[c.last - 1] : ''; if (!u) return; name[u] = n;
+    if (!had[u] && !had[' ' + n] && t instanceof Date) l.push([u, t.getTime(), '', n]);
+  });
+  l.sort(function (a, b) { return b[1] - a[1]; });
+  return { ok: true, max: HIST_MAX, log: l.slice(0, HIST_MAX).map(function (h) { return { n: name[h[0]] || h[3], t: h[1], d: h[2] }; }) };
 }
 
 function session_(token) {
@@ -3516,6 +3538,7 @@ function admin_(me, req) {
   if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
   if (req.op === 'list') return adminList_();
   if (req.op === 'viewas') return viewAs_(me, req);
+  if (req.op === 'logins') return histList_();
   if (req.op === 'link') { linkDue_(); try { base_(); } catch (e) { console.error('warm: ' + e); } return adminList_(); } // the app asks for this in the background, right after a save
   var lock = lock_(); lock.waitLock(25000);
   try {

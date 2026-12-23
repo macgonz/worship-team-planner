@@ -173,7 +173,7 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
  #p-calendar>.vhead,#p-finance>.vhead{margin-bottom:6px}
  #p-calendar .mnav,#p-finance .mnav{position:relative;justify-content:space-between}#p-calendar .mnav b,#p-finance .mnav b{flex:1;text-align:center}
  #p-calendar #clToday{order:9}
- #p-admin>.vhead,#p-groups>.vhead{display:none}
+ #p-admin>.vhead,#p-groups>.vhead,#p-logins>.vhead{display:none}
 }
 :root:root body .view button:is(#adAdd,#grAdd){margin:4px 0 12px}
 
@@ -351,3 +351,6 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 @media(max-width:760px){:root:root #p-person .mewho{padding-top:134px}}
 #p-person .vft{margin-right:0}#p-person #peBody>.sech{display:flex;align-items:center;min-height:44px;margin:22px 2px 10px}
 @media(min-width:761px){#p-person .ntbar>.sub{margin-left:0}}
+
+/* Login History */
+.lhr .av{flex:none;width:40px;height:40px;font-size:14px}.lhr{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:56px}.lhsub{margin:2px 2px 14px}#p-logins{max-width:640px}
