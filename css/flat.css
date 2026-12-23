@@ -325,9 +325,9 @@ header.app .gear[hidden]{display:none}
 .prf{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.prf .linkb{min-height:44px;padding:0;font-weight:600}
 #prModal .mnup{position:relative}#prModal .vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;clip:auto;cursor:pointer}
 
-/* Me: orange waves at the top, the photo in the middle over their edge, then the name, roles and life verse */
+/* Me: orange waves with the faded church logo at the top, fading into the page; the photo in the middle, two thirds on them; then the name, roles and life verse */
 .mecover{display:none}
-@media screen{body[data-view=me] .mecover{display:block;position:absolute;left:0;right:0;top:0;z-index:-1;overflow:hidden;height:calc(243px + env(safe-area-inset-top));background:linear-gradient(light-dark(#ffffff00,#2b1000a6),light-dark(#ffffff00,#1a0c0880)),url(../img/wave-top.svg) 0 0/100% 100%;pointer-events:none}
+@media screen{body[data-view=me] .mecover{display:block;position:absolute;left:0;right:0;top:0;z-index:-1;overflow:hidden;height:calc(243px + env(safe-area-inset-top));background:linear-gradient(light-dark(#ffffff00,#2b1000a6),light-dark(#ffffff00,#1a0c0880)),url(../img/wave-top.svg) 0 0/100% 100%;-webkit-mask:linear-gradient(#000 45%,#0000 100%);mask:linear-gradient(#000 45%,#0000 100%);pointer-events:none}
 .mecover::after{content:"";position:absolute;right:-46px;top:calc(56px + env(safe-area-inset-top));width:230px;height:230px;opacity:.46;background:url(../img/logo-soft.webp) 0 0/100% 100%;-webkit-mask:linear-gradient(270deg,#000 35%,#0000 95%);mask:linear-gradient(270deg,#000 35%,#0000 95%)}}
 :root:root #p-me .mewho{flex-direction:column;gap:0;margin:0 0 6px;padding-top:84px;text-align:center}
 :root:root #p-me .ppic{width:136px;height:136px;box-shadow:0 0 0 6px light-dark(#fff,#132038),0 8px 22px rgba(80,40,10,.22)}
@@ -343,5 +343,5 @@ header.app .gear[hidden]{display:none}
  :root:root body[data-view=me] header.app .hbtns .gear{background:radial-gradient(circle,light-dark(#fff,#132038) 18.5px,#0000 19px)!important}}
 /* View as: its bar comes first, the waves start under it */
 body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mecover{height:243px!important}}body.viewas .mecover::after{top:56px}
-@media(min-width:761px) and (max-width:999px){body[data-view=me] .mecover{height:313px}:root:root body[data-view=me] nav.tabs a{color:var(--ink)!important}}
+@media(min-width:761px) and (max-width:999px){body[data-view=me] .mecover{height:313px}body[data-view=me] .mecover::after{top:112px;width:210px;height:210px}:root:root body[data-view=me] nav.tabs a{color:var(--ink)!important}}
 @media(min-width:1000px){body[data-view=me] .mecover{left:240px;height:221px}:root:root #p-me .mewho{padding-top:104px}}
