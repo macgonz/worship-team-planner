@@ -55,6 +55,7 @@
         <div><p class="kicker">Beacon of Hope Baptist Church</p><h1 id="appTitle">BHBC Portal</h1></div>
       </div>
       <div class="hbtns">
+      <a class="gear" id="findBtn" href="#find" aria-label="Search for a person" data-need="online" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Search</span></a>
       <a class="gear" id="bell" href="#notes" aria-label="Notifications" data-need="online"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>Notifications</span><b class="bn" id="bellN" hidden></b></a>
       <button class="gear" id="openSettings" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
       </div>
@@ -90,11 +91,21 @@
   <div class="ntbar"><button type="button" class="ntback" id="ntBack" aria-label="Back to Me"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2>Notifications</h2><button type="button" class="linkb" id="ntAll" hidden>Mark all as read</button></div>
   <div id="noBody"></div>
 </section>
+<section id="p-find" class="view" hidden>
+  <div class="ntbar"><button type="button" class="ntback" id="fiBack" aria-label="Back to Me"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2>Search</h2></div>
+  <form id="fiForm" role="search" class="fiq"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" id="fiQ" placeholder="Name or ministry" aria-label="Search by name or ministry" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></form>
+  <div id="fiList" aria-live="polite"></div>
+</section>
+<section id="p-person" class="view" hidden>
+  <div class="ntbar"><button type="button" class="ntback" id="peBack" aria-label="Back to Search"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="peTitle"></h2><span class="sub">View only</span></div>
+  <div id="peBody"></div>
+</section>
 <section id="p-me" class="view" hidden>
   <div class="mewho">
     <button type="button" class="ppic" id="mePic" aria-label="Your photo"><span class="ppin" id="mePicIn"></span><span class="ppcam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button>
     <div class="mewb"><p id="meGr"></p><h2 id="meHi">Hi</h2><p id="meRoles"></p><button type="button" class="linkb" id="mePicAdd" hidden>Add your photo</button></div>
   </div>
+  <div class="verse" id="meVerse" hidden></div>
   <div id="meNext"></div>
   <div class="mehdr"><h3 class="sech mehd" id="msHead">Coming up</h3>
     <div class="seg meseg" role="group" aria-label="Show"><button type="button" id="meMine" aria-pressed="true">Mine</button><button type="button" id="meAll" aria-pressed="false">Everything</button></div></div>
@@ -844,6 +855,18 @@
   </div>
 </div>
 <input type="file" id="ppFile" accept="image/*" hidden>
+<div class="modal bs" id="lvModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lvTitle">
+    <h2 id="lvTitle">Your life verse</h2>
+    <p class="sub">Everyone who logs in to the app can see it.</p>
+    <label for="lvText">Verse</label><textarea id="lvText" maxlength="400" rows="3"></textarea>
+    <label for="lvRef">Where it is in the Bible</label><input id="lvRef" maxlength="60" placeholder="Proverbs 3:5" autocomplete="off">
+    <p class="lbl" id="lvFl">Font style</p><div id="lvFonts" role="radiogroup" aria-labelledby="lvFl"></div>
+    <p class="msg err" id="lvErr" role="alert"></p>
+    <button type="button" class="pri" id="lvSave">Save</button>
+    <div class="ppend"><button type="button" class="linkb ghostwarn" id="lvDel" hidden>Remove verse</button><button type="button" class="linkb" id="lvNo">Cancel</button></div>
+  </div>
+</div>
 <div class="modal settings" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="shead"><div><h2 id="setTitle">Settings</h2><p class="sub">Saved in this browser only.</p></div></div>
@@ -1145,6 +1168,7 @@
 <script src="js/occasion.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/home.js"></script>
+<script src="js/find.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/likes.js"></script>

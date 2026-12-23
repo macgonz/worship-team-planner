@@ -62,7 +62,7 @@ var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Sch
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
-  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos',
+  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos', T_VERSE = 'Life Verses',
   T_SSC = 'Sunday School Children', T_SSL = 'Sunday School Lessons', T_SSN = 'Sunday School News', T_SSW = 'Sunday School Work';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
@@ -117,7 +117,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -141,6 +141,8 @@ function handle_(req) {
     case 'annfile': return annFile_(me, req);
     case 'pcfile': return pcFile_(me, req);
     case 'mepic': return mePic_(me, req);
+    case 'meverse': return meVerse_(me, req);
+    case 'person': return person_(me, req);
     case 'picget': return picGet_(me, req);
     case 'pcget': return pcGet_(me, req);
     case 'ssfile': return ssFile_(me, req);
@@ -493,7 +495,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's15'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's16'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -503,7 +505,7 @@ function stamp_(me) {
   var fv = props_().getProperty('feedVer') || 'h' + Math.floor(Date.now() / 3600000);
   var seen = props_().getProperty('ms_' + me.user) || '';
   seen += props_().getProperty('as_' + me.user) || '';
-  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_' + ssVer_() + '_';
+  fv += '_' + likeVer_() + '_' + cmVer_() + '_' + picVer_() + '_' + verseVer_() + '_' + ssVer_() + '_';
   return [ver_(), fv + STAMP_V, Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), me.name, me.access, (me.tabs || []).join(','), seen ? sha_(seen).slice(0, 4).join('.') : ''].join('|');
 }
 function loadFor_(me) {
@@ -518,6 +520,7 @@ function loadFor_(me) {
   d.pc = pcFor_(me, b);
   d.act = actFor_(me, b);
   d.ss = ssFor_(me, b);
+  d.ppl = people_(b); var lv = verses_()[me.user]; if (lv) d.verse = lv;
   d.pics = picsByName_(); d.pmr = ['speaker', 'song', 'leaders'].filter(function (l) { return ((b.pmLists || {})[l] || []).indexOf(me.name) >= 0; });
   if (canMinView_(me)) { d.minutes = b.mins; d.minSeen = minSeen_(me.user); }
   try { d.vapid = vapid_().pub; } catch (e) { /* no notices without the key */ }
@@ -2070,6 +2073,69 @@ function picUser_(from, to) {
   picNew_();
 }
 
+/* ===================== life verses and the search ===================== */
+// "Life Verses": one row per person who added one on the Me tab. Like the photos, a change raises 'verseVer' and not the data version.
+var VERSE_HEAD = ['Name', 'Verse', 'Where', 'Font style', 'User name'], VERSE_FONT = ['classic', 'simple', 'elegant', 'hand', 'script'];
+function verseVer_() { return props_().getProperty('verseVer') || ''; }
+function verseNew_() { MEMO_.verses = null; props_().setProperty('verseVer', Utilities.getUuid().slice(0, 8)); }
+// { user name: { x: verse, r: where, f: font } }
+function verses_() {
+  if (MEMO_.verses) return MEMO_.verses;
+  var key = 'verses_' + verseVer_(), o = cacheGet_(key); if (o) return (MEMO_.verses = o);
+  o = {}; var sh = ss_().getSheetByName(T_VERSE), last = sh ? sh.getLastRow() : 0;
+  if (last >= 2) sh.getRange(2, 2, last - 1, 4).getValues().forEach(function (r) { if (r[3] && String(r[0]).trim()) o[String(r[3])] = { x: String(r[0]), r: String(r[1]), f: String(r[2]) }; });
+  cachePut_(key, o, 21600);
+  return (MEMO_.verses = o);
+}
+// one's own only. req: { x, r, f } or { del: true }
+function meVerse_(me, req) {
+  var x = String(req.x == null ? '' : req.x).trim().slice(0, 400), v = { x: x, r: String(req.r == null ? '' : req.r).trim().slice(0, 60), f: VERSE_FONT.indexOf(req.f) >= 0 ? req.f : 'classic' };
+  if (!req.del && !x) return { ok: false, error: 'Type the verse first.' };
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var sh = ss_().getSheetByName(T_VERSE); if (!sh && req.del) return { ok: true, verse: null };
+    sh = sh || survSheet_(T_VERSE, VERSE_HEAD, [5]);
+    var last = sh.getLastRow(), i = -1; if (last >= 2) sh.getRange(2, 5, last - 1, 1).getValues().forEach(function (r, n) { if (String(r[0]) === me.user) i = n; });
+    if (req.del) { if (i >= 0) sh.deleteRow(i + 2); }
+    else { var rg = sh.getRange(i >= 0 ? i + 2 : Math.max(last, 1) + 1, 1, 1, 5); rg.setNumberFormat('@'); rg.setValues([[me.name, v.x, v.r, v.f, me.user]]); }
+    SpreadsheetApp.flush(); verseNew_();
+  } finally { lock.releaseLock(); }
+  return { ok: true, verse: req.del ? null : v };
+}
+function verseUser_(from, to) {
+  if (!verses_()[from]) return; var sh = ss_().getSheetByName(T_VERSE), l = sh.getRange(2, 5, sh.getLastRow() - 1, 1).getValues();
+  for (var i = l.length - 1; i >= 0; i--) if (String(l[i][0]) === from) { if (to) sh.getRange(i + 2, 5).setValue(to); else sh.deleteRow(i + 2); }
+  verseNew_();
+}
+// everyone with a log-in, except the children: [[name, 'lead,guitar,pm.song']]
+function people_(b) {
+  var team = b.all.team || {}, pl = b.pmLists || {}, ids = Object.keys(team);
+  return accessRows_().filter(function (a) { return a.name && a.access !== 'student'; }).map(function (a) {
+    return [a.name, ids.filter(function (r) { return (team[r] || []).indexOf(a.name) >= 0; }).concat(['speaker', 'song', 'leaders'].filter(function (l) { return (pl[l] || []).indexOf(a.name) >= 0; }).map(function (l) { return 'pm.' + l; })).join(',')];
+  });
+}
+// req: { n: name }. What anyone with a log-in may see of someone: the life verse and the turns still to come. Never: notifications, surveys,
+// minutes, and the days they can't make it (those turns are left out, without a word). Users get other people's names only for the month
+// they see on the schedule too, and prayer focus goes only to people who plan the meetings.
+function person_(me, req) {
+  var b = base_(), n = String(req.n || ''), who = accessRows_().filter(function (a) { return a.name === n && a.access !== 'student'; })[0]; if (!who) return { ok: false, gone: true };
+  var sc = b.all.sched, outs = b.all.outs || {}, now = new Date(), days = {}, pm = []; now.setHours(0, 0, 0, 0);
+  var off = function (k) { return (outs[k] || []).indexOf(n) >= 0; }, keys = Object.keys(sc).filter(function (k) { return dateOf_(k) >= now; });
+  var next = keys.map(dateOf_).sort(function (x, y) { return x - y; })[0] || now;
+  keys.forEach(function (k) {
+    var day = sc[k], dt = dateOf_(k); if (off(k) || !Object.keys(day).some(function (r) { return (day[r] || []).indexOf(n) >= 0; })) return;
+    if (me.access !== 'user' || (dt.getFullYear() === next.getFullYear() && dt.getMonth() === next.getMonth())) { days[k] = day; return; }
+    days[k] = {}; Object.keys(day).forEach(function (r) { var l = r === 'speaker' ? day[r] : (day[r] || []).filter(function (p) { return p === n; }); if (l.length) days[k][r] = l; });
+  });
+  var pd = (b.pm || {}).days || {}, plan = canPM_(me);
+  Object.keys(pd).forEach(function (k) {
+    var d = pd[k], parts = []; if (dateOf_(k) < now || off(k)) return;
+    if (d.speaker === n) parts.push('Speaker'); if (d.song === n) parts.push('Song leader'); if ((d.leaders || []).indexOf(n) >= 0) parts.push('Prayer leader');
+    if (parts.length) pm.push({ k: k, parts: parts, note: d.note || '', focus: plan ? d.focus || '' : '' });
+  });
+  return { ok: true, n: n, verse: verses_()[who.user] || null, days: days, pm: pm };
+}
+
 /* ===================== Hopefuls: Children's Sunday School ===================== */
 // Two classes: Kids (4 to 7) and Juniors (8 to 12). The teachers are the people on the Kids and Juniors lists of the Team tab.
 // "Sunday School Children": one row per child, first name only, with the parents who open the class with their own log-in.
@@ -2513,7 +2579,7 @@ function writeGrp_(me, op) {
 }
 // a user name changed or was removed on the Admin tab: groups and announcements follow
 function annUser_(from, to) {
-  picUser_(from, to);
+  picUser_(from, to); verseUser_(from, to);
   var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
   if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
     var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
@@ -3298,7 +3364,7 @@ function renameAll_(map) {
   tab(T_PM, function (sh) { var m = heads_(sh); [['song leader*'], ['prayer leader*'], ['pm speaker*', 'speaker*']].forEach(function (h) { block(sh, 2, col_(m, h), 1, true); }); });
   tab(T_PMS, function (sh) { var c = pmCols_(sh); [c.speaker, c.song].concat(c.leaders).forEach(function (x) { block(sh, 2, x, 1); }); });
   // who wrote it: the name is what shows the photo beside a post or comment
-  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
+  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
   [[T_GRP, 2], [T_SSC, 3]].forEach(function (t) { tab(t[0], function (sh) {
     var rg = sh.getRange(2, t[1], sh.getLastRow() - 1, 1), hit = 0, v = rg.getValues().map(function (r) {
       return [String(r[0]).split(', ').map(function (x) { var k = nm_(x).toLowerCase(); if (map[k] && map[k] !== x) { hit++; return map[k]; } return x; }).join(', ')]; });

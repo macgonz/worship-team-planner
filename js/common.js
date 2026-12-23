@@ -308,7 +308,7 @@ function showSheetLink(el, url, lead) {
 /* ---------- tabs ---------- */
 // Schedules, Hopefuls (id: ministries) and Officers hold sections (the row of pills); a section with more than one page has its own sub-tabs.
 const TABS = [
-  ['me', [['', [['me', 'Me']]], ['', [['notes', 'Notifications']]]]],
+  ['me', [['', [['me', 'Me']]], ['', [['notes', 'Notifications']]], ['', [['find', 'Search']]], ['', [['person', 'Person']]]]],
   ['schedules', [['Worship Speaker', [['smonth', 'Month'], ['steam', 'Team']]],
     ['Worship Team', [['sunday', 'Sunday'], ['month', 'Month'], ['team', 'Team']]],
     ['Teaching', [['tmonth', 'Month'], ['tyear', 'Year'], ['tteam', 'Team']]],
@@ -498,7 +498,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '3.92';
+const APP_VERSION = '3.93';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;

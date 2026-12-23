@@ -12,9 +12,10 @@
  header.app .kicker{white-space:normal}
  header.app .hbtns{order:3;margin:auto 0 0;padding-top:14px;flex-direction:column;gap:2px}
  header.app #bell .bn{position:static;margin-left:auto}
- header.app #bell[aria-current=page]{background:linear-gradient(var(--acc),var(--acc)) 0 50%/3px 26px no-repeat;color:var(--ink)}
- body[data-view=notes] #t-me[aria-current=page]{background:none;color:inherit}
+ header.app :is(#bell,#findBtn)[aria-current=page]{background:linear-gradient(var(--acc),var(--acc)) 0 50%/3px 26px no-repeat;color:var(--ink)}
+ body:is([data-view=notes],[data-view=find],[data-view=person]) #t-me[aria-current=page]{background:none;color:inherit}
  header.app .gear{width:100%;height:44px;justify-content:flex-start;gap:12px;padding:0 20px;border-radius:0;font-size:15px;font-weight:600;color:var(--mute)}
+ header.app :is(#bell,#findBtn){color:var(--mute)}
  header.app .gear:hover{background:var(--soft);color:var(--ink)}
  header.app .gear svg{width:22px;height:22px;padding:1px}
  nav.tabs{flex-direction:column;align-items:stretch;gap:2px;margin:0}

@@ -943,7 +943,8 @@ window.BHBC_ME={av,roles:()=>rolesOf(myName()).map(r=>r.id),outs:k=>(outs[k]||[]
  sundays:()=>{const me=myName();return DATES.map((d,i)=>{const k=key(d);return {i,k,roles:mineOn(i).map(r=>({id:r.id,one:r.one})),out:isOut(k,me),why:outWhy[k+'|'+me]||''}})},
  cant:i=>BHBC_ME.cantK(key(DATES[i])),
  // my Sundays between a and b from every schedule (any year), one entry per Sunday with my roles and their group
- days:(a,b)=>{const me=myName();if(!me)return [];return Object.keys(sched).map(k=>[k,dOfK(k)]).filter(([,d])=>d>=a&&d<=b).sort((x,y)=>x[1]-y[1]).map(([k])=>{
+ days:(a,b)=>BHBC_ME.daysOf(sched,myName(),a,b),
+ daysOf:(sched,me,a,b)=>{if(!me)return [];return Object.keys(sched).map(k=>[k,dOfK(k)]).filter(([,d])=>d>=a&&d<=b).sort((x,y)=>x[1]-y[1]).map(([k])=>{
   const day=sched[k],rs=ROLES.filter(r=>(day[r.id]||[]).includes(me));const i=DATES.findIndex(d=>key(d)===k);
   return {k,i:i<0?null:i,out:isOut(k,me),why:outWhy[k+'|'+me]||'',mates:(day.ushers||[]).filter(p=>p&&p!==me),
    // who else is on, role by role: ushers with ushers, teachers with teachers, speakers and the worship team with the worship team
@@ -968,7 +969,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').textContent='Logged in as '+BHBC.me.name+' · '+ACCESS_LABEL[a]+'.'}
- setViews(v=>isStudent()?v==='sschool':v==='sschool'?!!(ON()&&window.SUNDAY&&SUNDAY.on):!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes':v==='me'||v==='notes'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
+ setViews(v=>isStudent()?v==='sschool':v==='sschool'?!!(ON()&&window.SUNDAY&&SUNDAY.on):!ON()?v!=='me'&&v!=='admin'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?')){closeModal('settings');BHBC.logout()}};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'Password changed.':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value=''}},$('setPwMsg'));

@@ -19,6 +19,9 @@
   const ROLE = { lead: 'Worship leader', guitar: 'Guitar', bass: 'Bass', piano: 'Piano', cajon: 'Cajon', singers: 'Singer', rehearsal: 'Rehearsal leader', kids: 'Kids teacher', juniors: 'Juniors teacher', ushers: 'Usher', speaker: 'Speaker' };
   const PMR = { speaker: 'Prayer meeting speaker', song: 'Song leader', leaders: 'Prayer leader' };
   const rolesOfMe = () => BHBC_ME.roles().map(id => ROLE[id]).concat(BHBC_PIC.pmr.map(l => PMR[l])).filter(Boolean);
+  // "lead,guitar,pm.song" as words, for the search
+  const roles = s => String(s || '').split(',').map(r => r.startsWith('pm.') ? PMR[r.slice(3)] : ROLE[r]).filter(Boolean).join(', ');
+  const soon = k => { const n = Math.round((dOf(k) - today0()) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? 'In ' + n + ' days' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
 
   const render = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
   document.addEventListener('bhbcdata', render);
@@ -44,7 +47,6 @@
     const ahead = its.filter(o => dOf(o.k) >= t && !o.out), heroN = its.indexOf(ahead[0]);
     $('meRoles').textContent = rolesOfMe().map(r => r.replace(/ /g, '\u00a0')).join(', ');
     const svc = window.BHBC_SUN ? BHBC_SUN.time() : '9:00 AM';
-    const soon = k => { const n = Math.round((dOf(k) - t) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? 'In ' + n + ' days' : n <= 112 ? 'In ' + Math.round(n / 7) + ' weeks' : 'In ' + Math.round(n / 30.4) + ' months'; };
     const subOf = o => o.g === 'w' || o.g === 's' ? 'Sunday service, ' + svc : o.g === 't' ? 'Sunday school' : o.g === 'u' ? (o.mates.length ? 'With ' + o.mates.join(' and ') : 'Sunday service, ' + svc)
       : linesOf(o).join(' · ');
     // every detail on its own line, e.g. "Prayer meeting" then "Prayer focus: Lacsi Family"
@@ -160,6 +162,6 @@
   $('meAll').onclick = () => { mode = 'all'; draw(); };
   $('meMore').onclick = () => { weeks = Math.min(26, weeks + 4); draw(); };
 
-  window.BHBC_HOME = { render };
+  window.BHBC_HOME = { render, roles, soon };
   render();
 })();

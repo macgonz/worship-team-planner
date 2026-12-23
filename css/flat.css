@@ -230,7 +230,7 @@ header.app .kicker,.antag,.herodate i,.dbox,.herolbl b{color:var(--mute)}
 .ppic,.ppic:hover{position:relative;flex:none;width:76px;height:76px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:0 0 0 3px var(--card),0 4px 14px #171b2626;opacity:1}
 .ppin,.ppin .av{display:grid;width:100%;height:100%;border-radius:50%}.ppin .av{font-size:25px;font-weight:600}
 .ppcam{position:absolute;right:-3px;bottom:-3px;width:28px;height:28px;border-radius:50%;background:var(--card);color:var(--peachink);display:grid;place-items:center;box-shadow:0 1px 5px #171b2640}.ppcam svg{width:16px;height:16px}.ppic.ro .ppcam{display:none}
-#meGr,#meRoles{margin:0;color:var(--mute);font-size:15px;line-height:1.35}#p-me h2#meHi{margin:0;font-size:26px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+#meGr,#meRoles{margin:0;color:var(--mute);font-size:15px;line-height:1.35}:is(#p-me,#p-person) h2#meHi{margin:0;font-size:26px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
 #meRoles{margin-top:3px;color:var(--ink);font-size:14.5px}#meRoles:empty{display:none}
 #mePicAdd{min-height:44px;margin:-4px 0 -10px;padding:0;text-align:left}#mePicAdd[hidden]{display:none!important}
 #ppModal .sub{margin:4px 0 16px}#ppModal .pri{width:100%;min-height:48px}#ppModal [hidden]{display:none!important}
@@ -271,11 +271,12 @@ nav.tabs a .tabpic{width:26px;height:26px;margin:-1px;border-radius:50%;object-f
 :root:root body #scBody button.sshand{background:var(--acc);color:#171b26!important;text-decoration:none}
 /* header: smaller logo and names; the bell and Settings beside them */
 header.app .mark{width:34px;height:34px}header.app .church{gap:9px}header.app .kicker{font-size:11px;line-height:1.25;letter-spacing:0}header.app h1{font-size:17px;line-height:1.2}
-#bell{position:relative;text-decoration:none;color:var(--ink)}
+#bell,#findBtn{position:relative;text-decoration:none;color:var(--ink)}
+header.app .gear[hidden]{display:none}
 .bn{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#C8321F;color:#fff;font-size:11.5px;font-weight:600;line-height:18px;text-align:center}.bn[hidden]{display:none}
 @media(max-width:760px){header.app .hbtns{gap:2px;margin-right:-10px}header.app .gear svg{width:22px;height:22px}}
 /* Notifications */
-#p-notes{max-width:720px}
+#p-notes,#p-find,#p-person{max-width:720px}
 .ntbar{display:flex;align-items:center;gap:4px;min-height:52px;margin:0 0 4px}.ntbar h2{flex:1;margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
 :root:root body .ntback{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink)}
 #p-notes .linkb{font-size:15px;font-weight:600;min-height:44px;padding:0;white-space:nowrap}
@@ -288,9 +289,25 @@ header.app .mark{width:34px;height:34px}header.app .church{gap:9px}header.app .k
 .ntact{align-self:center;color:var(--peachink);font-size:15px;font-weight:600}.ntgo .andot{margin-top:7px}
 .ntbtns{display:flex;flex-wrap:wrap;gap:0 20px;margin:-10px 14px 4px 66px}
 @media(max-width:760px){
- body[data-view=notes] header.app .top{display:none}body[data-view=notes] header.app{padding-top:0!important;padding-bottom:0!important;min-height:0}
- body[data-view=notes] main.band,body[data-view=notes] main>.wrap{padding-top:0}body[data-view=notes]:not(.viewas) main.band{padding-top:env(safe-area-inset-top)}
+ body:is([data-view=notes],[data-view=find],[data-view=person]) header.app .top{display:none}body:is([data-view=notes],[data-view=find],[data-view=person]) header.app{padding-top:0!important;padding-bottom:0!important;min-height:0}
+ body:is([data-view=notes],[data-view=find],[data-view=person]) main.band,body:is([data-view=notes],[data-view=find],[data-view=person]) main>.wrap{padding-top:0}body:is([data-view=notes],[data-view=find],[data-view=person]):not(.viewas) main.band{padding-top:env(safe-area-inset-top)}
  .ntbar{padding-top:10px}
 }
-@media(max-width:350px){header.app .kicker{white-space:normal}.ntbar h2{font-size:19px}#p-notes .ntbar .linkb{font-size:14px}}
-@media(min-width:761px){#bell{font-weight:600}#bell .bn{position:static}.ntback{display:none!important}.ntbar h2{font-size:26px}}
+@media(max-width:385px){header.app .kicker{white-space:normal}}
+@media(max-width:350px){.ntbar h2{font-size:19px}#p-notes .ntbar .linkb{font-size:14px}}
+@media(min-width:761px){#bell,#findBtn{font-weight:600}#bell .bn{position:static}.ntback{display:none!important}.ntbar h2{font-size:26px}}
+/* Search, a person's page, life verse */
+@font-face{font-family:Lora;font-style:italic;font-weight:400;font-display:swap;src:url(../vendor/fonts/lora-italic.woff2) format('woff2')}
+@font-face{font-family:Playfair;font-style:italic;font-weight:400;font-display:swap;src:url(../vendor/fonts/playfair-italic.woff2) format('woff2')}
+@font-face{font-family:Caveat;font-weight:400;font-display:swap;src:url(../vendor/fonts/caveat.woff2) format('woff2')}
+@font-face{font-family:Dancing;font-weight:400;font-display:swap;src:url(../vendor/fonts/dancing-script.woff2) format('woff2')}
+.verse{margin:0 0 14px;padding:0 2px}.verse[hidden]{display:none}.vtx{margin:0;line-height:1.4;overflow-wrap:anywhere}
+.vft{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:28px;font-size:14px;color:var(--mute)}.vft span{margin-left:auto;text-align:right}
+:root:root body .verse .linkb{min-height:44px;padding:0;font-size:14px}
+.vf-classic{font-family:Lora,Georgia,serif;font-style:italic;font-size:15px}.vf-simple{font-size:14.5px}.vf-elegant{font-family:Playfair,Georgia,serif;font-style:italic;font-size:15px}.vf-hand{font-family:Caveat,cursive;font-size:19px}.vf-script{font-family:Dancing,cursive;font-size:18px}
+#lvModal label:not(.lvf),#lvModal .lbl{display:block;margin:12px 0 6px;font-size:15px;font-weight:600}#lvModal textarea{min-height:92px}#lvModal .pri{width:100%;margin-top:12px}
+#lvModal .lvf{display:flex;align-items:center;gap:12px;min-height:46px;margin:0;border-bottom:1px solid var(--line);font-weight:400}.lvf input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--acc)}.lvf span{flex:1;min-width:0;line-height:1.25}.lvf small{flex:none;font-size:14px;color:var(--mute)}
+.fiq{position:relative;margin:4px 0 14px}.fiq svg{position:absolute;left:14px;top:14px;color:var(--mute);pointer-events:none}:root:root body #fiQ{width:100%;height:48px;margin:0;padding:0 12px 0 44px;font-size:16px;border-radius:8px;-webkit-appearance:none;appearance:none}
+#fiList .ntgo{align-items:center;min-height:62px;padding:10px 14px}:root:root #fiList .ntb b{font-weight:600!important}.fino{margin:6px 2px}
+.ntbar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ntbar>.sub{margin:0;white-space:nowrap}
+#p-person .mewb h2{margin:0;font-size:24px;font-weight:600}#p-person .mewb p{margin:3px 0 0;font-size:15px}#p-person .msrow{cursor:default}#p-person .msrow:hover{background:none}#p-person .hero{padding-bottom:12px}#p-person .mewho{margin-top:12px}
