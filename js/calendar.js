@@ -104,21 +104,45 @@
     const v = b.dataset.src; if (hidden.has(v)) hidden.delete(v); else hidden.add(v);
     store(FKEY, [...hidden]); render();
   });
+  // a small picture for each kind: the initials for a birthday, an icon for the rest
+  const ICO = { sun: '<path d="M12 3v18M7 8h10"/>', pm: '<path d="M12 21c-5-3-8-6-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4-3 7-8 10z"/>', church: '<path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/>', anniv: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/>' };
+  const inits = n => { const w = n.split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : n.slice(0, 2)).toUpperCase(); };
+  const faceOf = o => `<span class="clface k-${o.kind}"${colorOf(o) ? ` style="--tc:${colorOf(o)}"` : ''} aria-hidden="true">${o.kind === 'bday' ? esc(inits(nameOf(o.ev))) : `<svg viewBox="0 0 24 24">${ICO[o.kind] || ICO.church}</svg>`}</span>`;
+  const away = d => { const n = days(today0(), d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n > 0 ? 'In ' + n + ' days' : -n + ' days ago'; };
+  const rolesOf = o => o.mine && o.mine.length ? `<span class="meroles">${o.mine.map(r => `<span class="merole">You: ${esc(r)}</span>`).join('')}</span>` : '';
+  const joinOf = (o, k) => o.kind === 'pm' && dOf(k) >= today0() ? BHBC_JOIN.btn(o.n, dOf(k) - today0() === 0 ? 'now' : '') : '';
+  // the open day: a band across the month, right under its week
+  function dayBand(k, l, anim) {
+    const d = dOf(k);
+    return `<div class="clband${anim ? ' anim' : ''}" id="clBand"><div><div class="clin"><h4>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}<small>${away(d)}</small></h4>` +
+      (l.length ? `<div class="clevs">${l.map((o, i) => `<div class="clev"><button type="button" class="clrow2" data-ok="${k}" data-i="${i}">${faceOf(o)}<span class="clwhat"><b>${esc(o.t)}</b><small>${esc(whenOf(o))}</small>` +
+        [o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('') + rolesOf(o) + `</span></button>${joinOf(o, k)}</div>`).join('')}</div>` : '<p>Nothing on this day.</p>') +
+      (cal.can ? '<button type="button" class="linkb" id="clAddDay">Add something on this day</button>' : '') + '</div></div></div>';
+  }
+  const shortOf = o => o.kind === 'anniv' ? o.t.replace(/\s*wedding anniversary$/i, ' anniversary') : o.short || o.t;
+  let first = true; // today opens by itself when there is something on it
   let early = false; // the days before today are open in the list
-  function render() {
+  function render(anim) {
     $('clAdd').hidden = $('setCal').hidden = !cal.can;
-    $('clMon').textContent = fmt(mon, { month: 'long', year: 'numeric' });
+    $('clMon').innerHTML = `${esc(fmt(mon, { month: 'long' }))} <small>${mon.getFullYear()}</small>`;
     drawFilters();
     const a = new Date(mon), b = new Date(mon.getFullYear(), mon.getMonth() + 1, 0), map = byDay(a, b), t = kOf(today0());
+    if (first && (map[t] || []).length) { sel = t; first = false; }
+    const cnt = {}; eventsIn(a, b).forEach(o => { cnt[o.kind] = (cnt[o.kind] || 0) + 1; });
+    $('clCnt').textContent = [['bday', 'birthday', 'birthdays'], ['anniv', 'anniversary', 'anniversaries'], ['church', 'church event', 'church events']].filter(x => cnt[x[0]]).map(x => cnt[x[0]] + ' ' + x[cnt[x[0]] > 1 ? 2 : 1]).join(', ');
     // grid
     let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="clwd" aria-hidden="true">${d}</div>`).join('');
+    let band = '';
     for (let i = 0; i < a.getDay(); i++) h += '<div class="clday blank"></div>';
     for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
       const k = kOf(d), l = map[k] || [];
-      const label = fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }) + (l.length ? ', ' + l.length + (l.length === 1 ? ' event' : ' events') : '');
-      h += `<button class="clday${k === t ? ' today' : ''}${k === sel ? ' sel' : ''}${d < today0() ? ' past' : ''}" data-k="${k}" aria-label="${esc(label)}"><b>${d.getDate()}</b>` +
+      const label = fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }) + (l.length ? ': ' + l.map(o => o.t).join(', ') : '');
+      h += `<button class="clday${k === t ? ' today' : ''}${k === sel ? ' sel' : ''}${d < today0() ? ' past' : ''}" data-k="${k}" aria-expanded="${k === sel}" aria-label="${esc(label)}"><b>${d.getDate()}</b>` +
         `<span class="cldots">${l.slice(0, 4).map(o => `<i class="cldot k-${o.kind}"${colorOf(o) ? ` style="background:${colorOf(o)}"` : ''}></i>`).join('')}</span>` +
-        `<span class="clmini">${l.slice(0, 2).map(o => `<span class="k-${o.kind}"${colorOf(o) ? ` style="--c:${colorOf(o)}"` : ''}>${esc(o.short || o.t)}</span>`).join('')}${l.length > 2 ? `<small>+${l.length - 2} more</small>` : ''}</span></button>`;
+        `<span class="clmini">${l.slice(0, 3).map(o => `<span class="k-${o.kind}"${colorOf(o) ? ` style="--tc:${colorOf(o)}"` : ''}>${esc(shortOf(o))}</span>`).join('')}${l.length > 3 ? `<small>+${l.length - 3} more</small>` : ''}</span></button>`;
+      if (k === sel) band = dayBand(k, l, anim);
+      // the end of a week (or of the month): its open day goes here
+      if (d.getDay() === 6 || +d === +b) { for (let i = d.getDay(); i < 6; i++) h += '<div class="clday blank"></div>'; h += band; band = ''; }
     }
     $('clGrid').innerHTML = h;
     // list
@@ -129,17 +153,17 @@
       ks.map(k => {
         const d = dOf(k);
         return `<h3 class="sech clh${k === t ? ' today' : ''}${d < today0() ? ' past' : ''}" id="cl-${k}">${esc(fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }))}${k === t ? ' · Today' : ''}</h3><div class="card clrows">` +
-          map[k].map((o, i) => { const join = o.kind === 'pm' && d >= today0() ? BHBC_JOIN.btn(o.n, k === t ? 'now' : '') : '';
+          map[k].map((o, i) => { const join = joinOf(o, k);
             return (join ? '<div class="clpm">' : '') + `<button class="clrow" data-k="${k}" data-i="${i}"><i class="clbar k-${o.kind}"${colorOf(o) ? ` style="background:${colorOf(o)}"` : ''}></i>` +
             `<span class="clwhen">${esc(whenOf(o))}</span><span class="clwhat"><b>${esc(o.t)}</b>` +
             `<small>${esc([o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).join(' · '))}</small>` +
-            (o.mine && o.mine.length ? `<span class="meroles">${o.mine.map(r => `<span class="merole">You: ${esc(r)}</span>`).join('')}</span>` : '') + '</span></button>' + (join ? join + '</div>' : ''); }).join('') + '</div>';
+            rolesOf(o) + '</span></button>' + (join ? join + '</div>' : ''); }).join('') + '</div>';
       }).join(''));
     render.map = map;
   }
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const move = n => {
-    mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; early = false; render();
+    mon = new Date(mon.getFullYear(), mon.getMonth() + n, 1); sel = ''; first = false; early = false; render();
     const g = $('clGrid'); g.style.transform = '';
     if (!calm() && g.animate) g.animate([{ transform: `translateX(${n * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
   };
@@ -161,15 +185,30 @@
     g.addEventListener('touchend', end); g.addEventListener('touchcancel', end);
   })();
   $('clPrev').onclick = () => move(-1); $('clNext').onclick = () => move(1);
-  $('clToday').onclick = () => { const t = today0(); mon = new Date(t.getFullYear(), t.getMonth(), 1); sel = kOf(t); render(); const h = $('cl-' + sel); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  $('clToday').onclick = () => { const t = today0(); mon = new Date(t.getFullYear(), t.getMonth(), 1); sel = kOf(t); render(true); showBand(); };
   $('clGrid').addEventListener('click', e => {
     if ($('clGrid').dataset.swiped) return;
+    if (e.target.closest('#clAddDay')) { openEdit(null, sel); return; }
+    const r = e.target.closest('.clrow2'); if (r) { openView(render.map[r.dataset.ok][+r.dataset.i]); return; }
     const b = e.target.closest('[data-k]'); if (!b) return;
-    sel = b.dataset.k; if (dOf(sel) < today0()) early = true; render();
-    const h = $('cl-' + sel);
-    if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    else if (cal.can) openEdit(null, sel);
-    else toast('Nothing on ' + fmt(dOf(sel), { weekday: 'long', month: 'short', day: 'numeric' }) + '.');
+    const k = b.dataset.k, y = b.getBoundingClientRect().top;
+    first = false; sel = sel === k ? '' : k; render(true);
+    const n = $('clGrid').querySelector(`[data-k="${k}"]`); n.focus({ preventScroll: true });
+    const dy = n.getBoundingClientRect().top - y; if (Math.abs(dy) > 1) scrollBy(0, dy); // the day stays under the finger when a band above it closes
+    showBand();
+  });
+  // bring the open day into view, without pushing its week off the top
+  function showBand() {
+    if (!sel) return;
+    setTimeout(() => {
+      const b = $('clBand'), d = $('clGrid').querySelector('.clday.sel'); if (!b || !d) return;
+      const top = d.getBoundingClientRect().top - 70, low = b.getBoundingClientRect().bottom - (innerHeight - (innerWidth < 1000 ? 96 : 20));
+      const by = top < 0 ? top : Math.min(low, top); if (by > 0 || top < 0) scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' });
+    }, calm() ? 0 : 270);
+  }
+  $('clGrid').addEventListener('keydown', e => {
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = e.target.closest('.clday'); if (!n || !b) return;
+    const x = $('clGrid').querySelector(`[data-k="${kOf(addDays(dOf(b.dataset.k), n))}"]`); e.preventDefault(); if (x) x.focus();
   });
   $('clList').addEventListener('click', e => { if (e.target.closest('#clEarly')) { early = true; render(); return; } const b = e.target.closest('.clrow'); if (b) openView(render.map[b.dataset.k][+b.dataset.i]); });
 
