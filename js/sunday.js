@@ -1,5 +1,5 @@
 /* Hopefuls tab: Children's Sunday School. Two classes, Kids and Juniors, each with news, lessons and (teachers only) the children.
-   Teachers come from the Kids and Juniors lists; parents and Junior students see only their own class. The script decides what each
+   Teachers come from the Kids and Juniors lists; parents and the children of the Juniors with an own log-in see only their own class. The script decides what each
    person gets and checks every change. Files are private: they come through the script ('ssget') and are kept on this phone.
    Work: a parent or Junior hands in a photo, a video clip or an answer ('ssw'), a teacher gives stars and a note ('ssg') or reminds the others ('ssr').
    Address: #sschool?c=kids&t=news|lessons|children&l=<lesson id>&w=1 (w: check the work of that lesson) */
@@ -416,7 +416,7 @@
   let H = null; const PICS = 5;
   function openHand(l, k, w) {
     const wr = l.hand === 'w', vd = l.hand === 'v'; H = { vd, l, k, was: work(l, k) || null, files: w ? w.files.map(f => Object.assign({}, f)) : [], wr };
-    $('shHead').textContent = (H.was ? 'Change the work' : 'Hand in') + (BHBC.me.access === 'student' ? '' : ', ' + k.n); $('shAct').textContent = l.act; $('shPics').hidden = wr && !H.files.length;
+    $('shHead').textContent = (H.was ? 'Change the work' : 'Hand in') + (BHBC.me.access === 'student' || k.own ? '' : ', ' + k.n); $('shAct').textContent = l.act; $('shPics').hidden = wr && !H.files.length;
     $('shVTip').hidden = !vd; $('shLbl').textContent = wr ? 'Answer' : 'Message to the teacher (optional)'; $('shText').value = w ? w.text : ''; $('shErr').textContent = ''; $('shSave').textContent = H.was ? 'Save' : 'Hand in'; $('shSave').disabled = false; $('shIn').inert = false;
     drawPics(); openModal('shModal', wr ? 'shText' : 'shCancel');
   }
@@ -488,12 +488,12 @@
     $('skHead').textContent = k ? 'Change ' + k.n : 'Add a child'; $('skName').value = k ? k.n : ''; $('skSearch').value = ''; $('skErr').textContent = ''; $('skDel').hidden = !k;
     const people = (d.people || []).slice().sort((a, b) => (K.p.has(b) - K.p.has(a)) || byName(a, b));
     $('skPeople').innerHTML = people.map(n => `<label><input type="checkbox" value="${esc(n)}"${K.p.has(n) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('');
-    const st = (d.studs || []).concat(k && k.u ? [k.u] : []); $('skUser').innerHTML = '<option value="">No own log-in</option>' + st.map(n => `<option${k && k.u === n ? ' selected' : ''}>${esc(n)}</option>`).join(''); K.st = st.length;
+    const st = [...new Set((k && k.u ? [k.u] : []).concat((d.studs || []).slice().sort(byName), (d.mems || []).slice().sort(byName)))]; $('skUser').innerHTML = '<option value="">No own log-in</option>' + st.map(n => `<option${k && k.u === n ? ' selected' : ''}>${esc(n)}</option>`).join(''); K.st = st.length;
     drawKid(); openModal('skModal', k ? 'skCancel' : 'skName');
   }
   function drawKid() {
     ['kids', 'juniors'].forEach(c => { const b = $(c === 'kids' ? 'skKids' : 'skJuniors'); b.setAttribute('aria-pressed', String(K.c === c)); b.disabled = !K.was && !teaches(c); }); $('skAge').textContent = AGES[K.c];
-    $('skUserBox').hidden = K.c !== 'juniors'; $('skUser').hidden = !K.st; $('skUserTip').textContent = K.st ? 'The child opens only the Juniors class with it.' : 'To give this child a log-in, a Super User first adds a “Junior student” on the Admin tab.';
+    $('skUserBox').hidden = K.c !== 'juniors'; $('skUser').hidden = !K.st; $('skUserTip').textContent = d.mems ? 'A Member also keeps the rest of the app. A Junior student sees only the Juniors class.' : K.st ? 'The child opens only the Juniors class with it.' : 'To give this child a log-in, a Super User first adds a “Junior student” on the Admin tab.';
     $('skCount').textContent = 'Parents' + (K.p.size ? ' (' + K.p.size + ' chosen)' : '');
   }
   $('skKids').onclick = () => { K.c = 'kids'; drawKid(); }; $('skJuniors').onclick = () => { K.c = 'juniors'; drawKid(); };
@@ -503,7 +503,7 @@
   $('skSave').onclick = () => {
     const n = $('skName').value.trim().replace(/\s+/g, ' '), k = K, x = { id: k.id, n, c: k.c, p: [...k.p], u: k.c === 'juniors' ? $('skUser').value : '' }; $('skErr').textContent = '';
     if (!n) { $('skErr').textContent = 'Type the child’s first name.'; $('skName').focus(); return; } if (x.p.length > 6) { $('skErr').textContent = 'Choose up to 6 people.'; return; }
-    d.kids = d.kids || []; d.studs = (d.studs || []).concat(k.was && k.was.u ? [k.was.u] : []).filter(s => s !== x.u); put('kids', x); if (!teaches(x.c)) d.kids = d.kids.filter(y => y.id !== x.id);
+    d.kids = d.kids || []; d.studs = (d.studs || []).concat(k.was && k.was.u ? [k.was.u] : []).filter(s => s !== x.u); if (d.mems) d.mems = d.mems.filter(s => s !== x.u); put('kids', x); if (!teaches(x.c)) d.kids = d.kids.filter(y => y.id !== x.id);
     closeModal('skModal'); later({ t: 'ssc', put: x }, k.was); toast(k.was ? n + ' saved.' : n + ' added to ' + NAME[x.c] + '.');
   };
   $('skDel').onclick = () => {

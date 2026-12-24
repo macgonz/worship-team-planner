@@ -522,7 +522,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's20'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's21'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2282,7 +2282,8 @@ function prnUser_(from, to) {
 // Two classes: Kids (4 to 7) and Juniors (8 to 12). The teachers are the people on the Kids and Juniors lists of the Team tab.
 // "Sunday School Children": one row per child, first name only, with the parents who open the class with their own log-in.
 // "Sunday School Lessons" and "Sunday School News": one row each. Parents get only their children's class and never the list of
-// children; a child of the Juniors with an own log-in (Access level "Junior student") gets only the Juniors class.
+// children. A child of the Juniors can have an own log-in, linked in the class list: a Member gets the Juniors class next to the
+// rest of the app, a "Junior student" (Access level) gets only the Juniors class.
 // Files stay in a private Drive folder (SS_FOLDER_ID); there are no links, they go out through 'ssget' to people of that class.
 var SS_OPEN = true; // true: teachers, parents and Junior students see it; teachers (and Super Users) edit. false: only Super Users see and use it
 var SS_NAME = { kids: 'Kids', juniors: 'Juniors' }, SS_DAYS = 183, SS_FILES = 10;
@@ -2338,7 +2339,7 @@ function ssMake_(kids, les, news, work) {
 function ssRole_(u, b) {
   if (!SS_OPEN && u.access !== 'super') return { teach: [], look: [], mine: [] };
   if (u.access === 'student') return { teach: [], look: ['juniors'], mine: (ssAll_().kids).filter(function (c) { return c.u === u.user && c.c === 'juniors'; }) };
-  var team = b.all.team || {}, mine = (ssAll_().kids).filter(function (c) { return c.par.indexOf(u.user) >= 0; });
+  var team = b.all.team || {}, mine = (ssAll_().kids).filter(function (c) { return c.par.indexOf(u.user) >= 0 || (c.u === u.user && c.c === 'juniors'); }); // own children, or the child itself
   return { teach: TEACH.filter(function (c) { return u.access === 'super' || (team[c] || []).indexOf(u.name) >= 0; }), look: TEACH.filter(function (c) { return mine.some(function (k) { return k.c === c; }); }), mine: mine };
 }
 function ssNews_(b) {
@@ -2398,7 +2399,7 @@ function ssFor_(me, b) {
   ssNew_(me, b).forEach(function (x) { isNew[x.id] = 1; });
   var out1 = function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k !== 'byU') o[k] = x[k]; }); if (isNew[x.id]) o.fresh = true; return o; };
   cls.forEach(function (c) { t[c] = (team[c] || []).filter(String); });
-  var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return { id: c.id, n: c.n, c: c.c }; }), les: ssAll_().les.filter(inCls).map(out1), news: ssAll_().news.filter(inCls).map(out1) };
+  var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return c.u === me.user ? { id: c.id, n: c.n, c: c.c, own: true } : { id: c.id, n: c.n, c: c.c }; }), les: ssAll_().les.filter(inCls).map(out1), news: ssAll_().news.filter(inCls).map(out1) };
   if (!SS_OPEN) out.only = true; // the page says so
   // handed-in work: a teacher gets the class's, a parent or student only their own
   var own = {}, star = {}, more = ssMore_(me, b); r.mine.forEach(function (c) { own[c.id] = 1; }); more.forEach(function (x) { if (x.kind === 'star') star[x.w.id] = 1; });
@@ -2414,6 +2415,9 @@ function ssFor_(me, b) {
     var used = {}; ssAll_().kids.forEach(function (c) { if (c.u) used[c.u] = 1; });
     out.people = rows.filter(function (a) { return a.access !== 'student'; }).map(function (a) { return a.name; });
     out.studs = rows.filter(function (a) { return a.access === 'student' && !used[a.user]; }).map(function (a) { return a.name; });
+    // Members who can be a child of the Juniors: not a teacher, not a parent of a child in a class
+    ssAll_().kids.forEach(function (c) { c.par.forEach(function (u) { used[u] = 1; }); });
+    out.mems = rows.filter(function (a) { return a.access === 'user' && !used[a.user] && !TEACH.some(function (c) { return (team[c] || []).indexOf(a.name) >= 0; }); }).map(function (a) { return a.name; });
   }
   return out;
 }
@@ -2567,7 +2571,9 @@ function writeSS_(me, op) {
     res = { log: [L + SS_NAME[c] + ': ' + (was ? 'changed' : 'posted') + ' class news'], push: !was };
   } else {
     var n = str_(x.n, 40).replace(/\s+/g, ' '), acc = accessRows_(), user = function (nm, st) { var a = acc.filter(function (y) { return y.name === String(nm) && (y.access === 'student') === st; })[0]; return a ? a.user : ''; }; if (!n) return null;
-    var par = (Array.isArray(x.p) ? x.p : []).slice(0, 6).map(function (nm) { return user(nm, false); }).filter(String), own = c === 'juniors' && x.u ? user(x.u, true) : '';
+    var ownOf = function (nm) { var a = acc.filter(function (y) { return y.name === String(nm) && (y.access === 'student' || y.access === 'user'); })[0]; return a ? a.user : ''; }; // the child's own log-in: a Junior student or a Member
+    var par = (Array.isArray(x.p) ? x.p : []).slice(0, 6).map(function (nm) { return user(nm, false); }).filter(String), own = c === 'juniors' && x.u ? ownOf(x.u) : '';
+    par = par.filter(function (u) { return u !== own; });
     if (own && rows.some(function (r, m) { return m !== i && json_(r[5], {}).u === own; })) return null; // one log-in, one child
     out = [n, SS_NAME[c], par.map(function (u) { return acc.filter(function (y) { return y.user === u; })[0].name; }).join(', '), own ? String(x.u) : '', id, JSON.stringify({ par: par, u: own })];
     res = { log: [L + SS_NAME[c] + ': ' + (was ? 'changed the class list' : 'added a child')] };
