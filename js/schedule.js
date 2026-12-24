@@ -986,8 +986,8 @@ if(ON()){
   base=clone(stateObj());readOnly=false}
  cur=nextIdx();month=DATES[cur].getMonth();
  window.teamPeople=()=>people();applyAccess();all();route();
- if(me&&!base)syncStat('Loading the latest from the spreadsheet…');
- BHBC.ready().then(()=>{applyAccess();if(!base)syncStat('Loading the latest from the spreadsheet…');pull(true)});
+ if(me&&!base)syncStat('Loading','load');
+ BHBC.ready().then(()=>{applyAccess();if(!base)syncStat('Loading','load');pull(true)});
  setInterval(()=>{if(!document.hidden)check()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
  addEventListener('online',()=>check());
 }else{

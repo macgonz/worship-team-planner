@@ -400,3 +400,12 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 @media(min-width:1000px){#p-calendar>.vhead{display:none}}
 @media(prefers-reduced-motion:reduce){.clband.anim{animation:none}#p-calendar .clday{transition:none}}
 :root:root .clband .joinb,:root:root .clband .joinb:hover{display:inline-flex;min-height:44px;margin:0 0 4px 58px;padding:0;background:none;color:#ffb066!important}
+
+/* Loading: only a turning ring, laid over the page so nothing jumps when it goes. The word is for screen readers. */
+.wrap:has(>.syncstat.load){position:relative}
+.syncstat.load{position:absolute;z-index:60;top:var(--ldt,14px);left:50%;width:28px;height:28px;margin:0 0 0 -14px;padding:0;background:none;color:light-dark(#171B26,#fff);overflow:hidden;font-size:0;pointer-events:none;animation:ldin .25s .15s both}
+.syncstat.load::before{content:"";position:absolute;inset:1px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:sp .8s linear infinite}
+@keyframes ldin{from{opacity:0}}
+@keyframes ldpulse{50%{opacity:.3}}
+@media(min-width:1000px){body[data-view=me] .syncstat.load{left:410px}}
+@media(prefers-reduced-motion:reduce){.syncstat.load::before{border-right-color:currentColor;animation:ldpulse 1.6s ease-in-out infinite}}
