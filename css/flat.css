@@ -416,3 +416,4 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 @media(max-width:760px){body[data-view=notes] .syncstat.load{left:calc(50% + 24px)}}
 @media(min-width:761px) and (max-width:999px){body:not([data-view=me]) .syncstat.load{top:-27px}}
 @media(prefers-reduced-motion:reduce){.syncstat.load::before{border-right-color:currentColor;animation:ldpulse 1.6s ease-in-out infinite}body:not([data-view=me]) .wrap:has(>.syncstat.load)>.secbar .sectitle:not([hidden])::after{border-right-color:currentColor!important;animation:ldpulse 1.6s ease-in-out infinite}}
+.anolder{display:block;margin:4px auto 24px}

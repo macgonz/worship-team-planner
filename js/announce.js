@@ -14,7 +14,7 @@
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
   const EMPTY = { list: [], post: false };
 
-  let d = EMPTY, seen = new Set(), dots = new Set(), fil = 'me', open = new Set(), saving = 0;
+  let d = EMPTY, seen = new Set(), dots = new Set(), fil = 'me', open = new Set(), saving = 0, many = 10; // many: how many posts are drawn; more come in while scrolling
   const c0 = load(AKEY);
   if (c0 && c0.me === me() && c0.d && Array.isArray(c0.d.list)) { d = c0.d; seen = new Set(c0.seen || []); }
   const keep = () => store(AKEY, { me: me(), d, seen: [...seen] });
@@ -25,8 +25,10 @@
     if (saving) return;
     // a script from before announcements sends nothing: the page says so
     d = x.ann || (x.me ? Object.assign({ old: true }, EMPTY) : d);
-    d.list = d.list.filter(a => !gone.has(a.id)); d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups();
+    d.list = d.list.filter(a => !gone.has(a.id)); d.list.forEach(a => { if (a.seen) seen.add(a.id); }); LIKES.fresh(d.list); keep(); render(); drawGroups(); setTimeout(ahead, 1500);
   });
+  // the photos of the newest posts, before anyone opens the page
+  const ahead = () => { if (!document.hidden) PHOTOS.ahead(d.list.filter(a => a.st === 'live' && a.forMe).slice(0, 6).flatMap(a => PHOTOS.tiles(a.files.filter(isPic))).slice(0, 15)); };
 
   /* ---------- Notifications ---------- */
   const fresh = () => { const cut = Date.now() - NEW_DAYS * 864e5; return d.list.filter(a => a.st === 'live' && a.forMe && !a.own && a.at > cut && !seen.has(a.id)); };
@@ -43,7 +45,7 @@
   // from the Notifications page: this announcement, open; cm: with its comments
   function show(id, cm) {
     const a = d.list.find(x => x.id === id); if (!a) { toast('This announcement is no longer here.'); return; }
-    fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; open.add(id); location.hash = '#announce'; render();
+    fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; many = Math.max(many, d.list.indexOf(a) + 3); open.add(id); location.hash = '#announce'; render();
     setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (c) c.scrollIntoView({ block: 'center' }); if (cm) COMMENTS.open(a, x => d.list.find(y => y.id === x), keep); }, 80);
   }
   window.BHBC_ANN = { show };
@@ -62,7 +64,10 @@
 
   /* ---------- the list ---------- */
   const FIL = [['me', 'For me', a => a.st === 'live' && a.forMe], ['own', 'Posted by me', a => a.st === 'live' && a.own], ['later', 'Scheduled', a => a.st === 'later'], ['draft', 'Drafts', a => a.st === 'draft'], ['all', 'All', a => a.st === 'live']];
+  const older = () => { many += 10; render(); };
+  const near = window.IntersectionObserver ? new IntersectionObserver(es => { if (es.some(x => x.isIntersecting && x.target.isConnected)) { near.disconnect(); older(); } }, { rootMargin: '900px' }) : null;
   function render() {
+    if (near) near.disconnect();
     renderMe();
     const sup = BHBC.me && BHBC.me.access === 'super';
     $('anAdd').hidden = !d.post;
@@ -71,8 +76,9 @@
     $('anFil').innerHTML = shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
     if (fil === 'later') rows.reverse();
-    $('anList').innerHTML = rows.length ? rows.map(card).join('') : d.old ? oldScript('Announcements are') :
-      `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`;
+    PHOTOS.redraw($('anList'), rows.length ? rows.slice(0, many).map(card).join('') + (rows.length > many ? '<button type="button" class="anmore anolder" data-older="1">Show older announcements</button>' : '') : d.old ? oldScript('Announcements are') :
+      `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`);
+    const o = $('anList').querySelector('.anolder'); if (o && near) near.observe(o);
     seenOnPage();
   }
   function card(a) {
@@ -87,10 +93,11 @@
       ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}${a.edit ? `<span class="aned"><button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button></span>` : ''}</div></article>`;
   }
-  $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
+  $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; many = 10; render(); } };
   $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
   $('anList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.dataset.like || b.dataset.cm) return;
+    if (b.dataset.older) { older(); return; }
     const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
     if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
     if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }

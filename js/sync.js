@@ -72,7 +72,7 @@
     } finally { L('lgGo').disabled = false; }
   }
 
-  const clearCaches = () => { try { if (window.caches) ['bhbc-ss', 'bhbc-prn'].forEach(k => caches.delete(k).catch(() => {})); } catch (e) { /* no cache storage */ } ['bhbc-ss', 'bhbc-adm', 'bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-act', 'bhbc-find', 'bhbc-prn', 'bhbc-songs', 'bhbc-pics', 'bhbc-picd', 'bhbc-mypic'].forEach(k => localStorage.removeItem(k)); };
+  const clearCaches = () => { try { if (window.caches) ['bhbc-ss', 'bhbc-prn', 'bhbc-photos'].forEach(k => caches.delete(k).catch(() => {})); } catch (e) { /* no cache storage */ } ['bhbc-ss', 'bhbc-adm', 'bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-act', 'bhbc-find', 'bhbc-prn', 'bhbc-songs', 'bhbc-pics', 'bhbc-picd', 'bhbc-mypic'].forEach(k => localStorage.removeItem(k)); };
 
   /* ---------- Admin: view the app as someone else (view only, 2 hours) ---------- */
   const AKEY = 'bhbc-admin-session';

@@ -4,8 +4,9 @@
 (function () {
   const src = (f, w) => f.url || 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w' + w;
   const page = f => 'https://drive.google.com/file/d/' + encodeURIComponent(f.fid) + '/view';
+  const tile = (f, n) => src(f, n === 1 ? 1200 : 600); // several beside each other: a smaller one is just as sharp
   const grid = (l, from = 0) => !l.length ? '' : `<div class="phgrid n${Math.min(l.length, 5)}">` + l.slice(0, 5).map((f, i) =>
-    `<button type="button" data-ph="${i + from}" aria-label="Open photo ${i + from + 1} of ${l.length + from}"><img src="${src(f, l.length === 1 ? 1200 : 800)}" alt="" loading="lazy">${i === 4 && l.length > 5 ? `<em aria-hidden="true">+${l.length - 5}</em>` : ''}</button>`).join('') + '</div>';
+    `<button type="button" data-ph="${i + from}" aria-label="Open photo ${i + from + 1} of ${l.length + from}"><img src="${tile(f, l.length)}" alt="" loading="lazy">${i === 4 && l.length > 5 ? `<em aria-hidden="true">+${l.length - 5}</em>` : ''}</button>`).join('') + '</div>';
 
   // a whole photo keeps its own shape; the shape is remembered, so a list does not jump while it loads
   const SKEY = 'bhbc-pc-shape', shape = load(SKEY) || {};
@@ -15,6 +16,23 @@
     const r = +(i.naturalWidth / i.naturalHeight).toFixed(3); i.className = ''; i.style.aspectRatio = r;
     if (shape[f] !== r) { shape[f] = r; const k = Object.keys(shape); if (k.length > 200) delete shape[k[0]]; store(SKEY, shape); }
   }, true);
+
+  // fetched ahead, one at a time, so they are on this phone before the page is opened (the service worker keeps them). Not when the phone saves data.
+  const asked = new Set(); let line = Promise.resolve();
+  function ahead(urls) {
+    const sw = navigator.serviceWorker, con = navigator.connection || {}; if (!sw || !sw.controller || con.saveData || /2g/.test(con.effectiveType || '')) return;
+    urls.filter(u => !asked.has(u)).forEach(u => { asked.add(u); line = line.then(() => new Promise(res => { const im = new Image(); im.onload = im.onerror = res; setTimeout(res, 8000); im.src = u; })); });
+  }
+  const tiles = l => l.slice(0, 5).map(f => tile(f, l.length));
+  // draws a list again without touching the photos that are already on screen
+  function redraw(box, html) {
+    const old = new Map(); box.querySelectorAll('.phgrid').forEach(g => { const k = g.outerHTML; if (!old.has(k)) old.set(k, []); old.get(k).push(g); });
+    const t = document.createElement('template'); t.innerHTML = html;
+    t.content.querySelectorAll('.phgrid').forEach(g => { const l = old.get(g.outerHTML); if (l && l.length) g.replaceWith(l.shift()); });
+    box.replaceChildren(t.content);
+  }
+  // a photo that can't be shown is not kept, so it is asked for again next time
+  document.addEventListener('error', e => { const u = e.target.tagName === 'IMG' && e.target.src; if (u && window.caches && u.startsWith('https://drive.google.com/thumbnail')) caches.open('bhbc-photos').then(c => c.delete(u)).catch(() => {}); }, true);
 
   const box = document.createElement('div'); box.id = 'phView'; box.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Photos');
@@ -59,5 +77,5 @@
     if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'ArrowLeft') go(at - 1);
     else if (e.key === 'Tab') { const f = [...box.querySelectorAll('button,a')].filter(x => !x.hidden && x.getClientRects().length), n = f.indexOf(document.activeElement); e.preventDefault(); f[(n + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
   });
-  window.PHOTOS = { grid, whole, learn, open };
+  window.PHOTOS = { grid, whole, learn, open, ahead, tiles, redraw, src };
 })();
