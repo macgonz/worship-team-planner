@@ -5,8 +5,9 @@
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8), me = () => (BHBC.me && BHBC.me.name) || '';
   const { when, text: links } = BHBC_POST, ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.1 8.1 0 0 1-8.5 7.7 9.4 9.4 0 0 1-3.2-.6L4 20.4l1.3-4a7.2 7.2 0 0 1-1.8-4.8A8.1 8.1 0 0 1 12 3.9a8.1 8.1 0 0 1 8.5 7.7z"/></svg>';
   const say = p => 'Comment on ' + p.title + ', ' + p.nc + (p.nc === 1 ? ' comment' : ' comments');
-  const btn = p => p.nc === undefined || p.draft || (p.st && p.st !== 'live') ? '' : `<button type="button" class="cmb" data-cm="${esc(p.id)}" aria-label="${esc(say(p))}">${ICON}<span>Comment</span><b>${p.nc || ''}</b></button>`;
-  const paint = p => document.querySelectorAll('[data-cm]').forEach(b => { if (b.dataset.cm === p.id) { b.setAttribute('aria-label', say(p)); b.querySelector('b').textContent = p.nc || ''; } });
+  const word = n => n > 1 ? 'Comments' : 'Comment'; // Comment, 1 Comment, 2 Comments
+  const btn = p => p.nc === undefined || p.draft || (p.st && p.st !== 'live') ? '' : `<button type="button" class="cmb" data-cm="${esc(p.id)}" aria-label="${esc(say(p))}">${ICON}<b>${p.nc || ''}</b><span>${word(p.nc)}</span></button>`;
+  const paint = p => document.querySelectorAll('[data-cm]').forEach(b => { if (b.dataset.cm === p.id) { b.setAttribute('aria-label', say(p)); b.querySelector('b').textContent = p.nc || ''; b.querySelector('span').textContent = word(p.nc); } });
   // the rows, as on the page of a post
   const rows = l => `<div class="pccms">${l.map(c => `<div class="pccm${c.wait ? ' wait' : ''}" data-c="${esc(c.id)}">${window.BHBC_AV ? BHBC_AV(c.by) : ''}<div><p class="pccw"><b>${esc(c.by)}</b><small>${c.wait ? 'Sending…' : esc(when(c.at))}</small></p><p class="pcct">${links(c.text)}</p></div>${c.del && !c.wait ? `<button class="linkb" type="button" data-cdel="${esc(c.id)}" aria-label="Delete the comment by ${esc(c.by)}">Delete</button>` : ''}</div>`).join('')}</div>`;
 

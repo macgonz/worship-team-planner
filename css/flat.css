@@ -417,5 +417,5 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 @media(min-width:761px) and (max-width:999px){body:not([data-view=me]) .syncstat.load{top:-27px}}
 @media(prefers-reduced-motion:reduce){.syncstat.load::before{border-right-color:currentColor;animation:ldpulse 1.6s ease-in-out infinite}body:not([data-view=me]) .wrap:has(>.syncstat.load)>.secbar .sectitle:not([hidden])::after{border-right-color:currentColor!important;animation:ldpulse 1.6s ease-in-out infinite}}
 .anolder{display:block;margin:4px auto 24px}
-.likeb b:empty{display:none}.vft .vrf{margin-left:auto;text-align:right}.vft .likeb span,.vft .liken{margin:0;text-align:left}.vft .likeb{font-size:14px;padding-right:12px;flex:none}
+:is(.likeb,.cmb) b:empty{display:none}.vft .vrf{margin-left:auto;text-align:right}.vft .likeb span,.vft .liken{margin:0;text-align:left}.vft .likeb{font-size:14px;padding-right:12px;flex:none}
 .liken{display:inline-flex;align-items:center;gap:7px;flex:none}.liken svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
