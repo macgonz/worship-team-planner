@@ -12,11 +12,14 @@
   /* ---------- life verse ---------- */
   const FONTS = [['classic', 'Classic'], ['simple', 'Simple'], ['elegant', 'Elegant'], ['hand', 'Handwriting'], ['script', 'Script']];
   const fontOf = f => FONTS.some(x => x[0] === f) ? f : 'classic';
-  const verse = (v, foot) => `<p class="vtx vf-${fontOf(v.f)}">“${esc(v.x)}”</p>${v.r || foot ? `<div class="vft"><span>${esc(v.r)}</span>${foot || ''}</div>` : ''}`;
+  const verse = (v, foot, like) => `<p class="vtx vf-${fontOf(v.f)}">“${esc(v.x)}”</p>${v.r || foot || like ? `<div class="vft">${like || ''}<span class="vrf">${esc(v.r)}</span>${foot || ''}</div>` : ''}`;
+  // the verse as LIKES knows it: by the person's name
+  const likeable = (n, v) => { if (v) { v.id = 'v:' + n; v.title = n + '’s life verse'; } return v || null; };
+  const verseOf = n => { const row = rowOf(n); return likeable(n, row && row.length > 2 ? row[2] : P && P.n === n ? P.verse : null); };
   const PEN = '<button type="button" class="lvpen" data-lv aria-label="Change your life verse" title="Change your life verse"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>';
   function drawMine() {
     const b = $('meVerse'), can = on && !BHBC.me.viewAs; b.hidden = !on || (!mine && !can); if (b.hidden) return;
-    b.innerHTML = mine ? verse(mine, can ? PEN : '') : '<button type="button" class="linkb" data-lv>Add your life verse</button>';
+    b.innerHTML = mine ? verse(mine, can ? PEN : '', LIKES.count(mine)) : '<button type="button" class="linkb" data-lv>Add your life verse</button>';
   }
   let font = 'classic';
   const drawFonts = () => { const x = $('lvText').value.trim().replace(/^["“”]+/, '').replace(/\s+/g, ' ') || 'The LORD is my shepherd', cut = x.length > 34 ? x.slice(0, 34).replace(/\s+\S*$/, '') + '…' : x;
@@ -29,7 +32,7 @@
   $('lvNo').onclick = () => closeModal('lvModal');
   const send = (b, word, body, done) => busy(b, word, async () => {
     const j = await BHBC.call('meverse', body).catch(() => ({ ok: false, error: 'No connection. Check your internet, then try again.' })); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'That didn’t work. Please try again.' });
-    mine = j.verse; keep(); drawMine(); closeModal('lvModal'); toast(done);
+    mine = j.verse; keep(); drawMine(); closeModal('lvModal'); toast(done); if (j.later) BHBC.call('ssnotify').catch(() => {});
   }, $('lvErr'));
   $('lvSave').onclick = () => {
     const x = $('lvText').value.trim().replace(/^["“”]+|["“”]+$/g, '').trim(); if (!x) { $('lvErr').textContent = 'Type the verse first.'; $('lvText').focus(); return; }
@@ -82,7 +85,7 @@
   const rowOf = n => (ppl || []).find(p => p[0] === n);
   function drawPerson(err) {
     if (view() !== 'person') return;
-    const row = rowOf(cur), v = row && row.length > 2 ? row[2] : P && P.verse, vs = v ? `<div class="verse">${verse(v)}</div>` : ''; $('peTitle').textContent = cur;
+    const row = rowOf(cur), v = verseOf(cur), vs = v ? `<div class="verse">${verse(v, '', LIKES.btn(v))}</div>` : ''; $('peTitle').textContent = cur;
     const head = `<div class="mewho"><span class="ppic ro"><span class="ppin">${BHBC_AV(cur, 'me')}</span></span><div class="mewb"><h2>${esc(cur)}</h2><p>${esc(row ? roles(row[1]).split(', ').map(r => r.replace(/ /g, '\u00a0')).join(', ') : '')}</p></div></div>`;
     if (!P) { $('peBody').innerHTML = head + vs + (err ? `<div class="card pad"><p>${esc(err)}</p><button type="button" class="linkb" id="peAgain">Try again</button></div>` : '<h3 class="sech">Coming up</h3><div class="card mslist"><p class="msnone first">Loading…</p></div>'); return; }
     const its = turns(P), rest = its.slice(1), few = all ? rest : rest.slice(0, 5);
@@ -91,7 +94,7 @@
   }
   async function getPerson() {
     const n = cur, k = ++ask; if (!P) drawPerson();
-    try { const j = await BHBC.call('person', { n }); if (k !== ask) return; if (!j.ok) { P = null; got.delete(n); drawPerson(j.gone ? 'This person no longer has a log-in.' : j.error || 'This page can’t be opened.'); return; } got.delete(n); got.set(n, j); P = j; const row = rowOf(n); if (row && row.length > 2) row[2] = j.verse || 0; keep(); drawPerson(); }
+    try { const j = await BHBC.call('person', { n }); if (k !== ask) return; if (!j.ok) { P = null; got.delete(n); drawPerson(j.gone ? 'This person no longer has a log-in.' : j.error || 'This page can’t be opened.'); return; } got.delete(n); got.set(n, j); P = j; const row = rowOf(n); if (row && row.length > 2) row[2] = j.verse || 0; const v = verseOf(n); if (v) LIKES.fresh([v]); keep(); drawPerson(); }
     catch (e) { if (k === ask && !P) drawPerson('You need internet to open this page.'); }
   }
   function show(e) {
@@ -114,7 +117,8 @@
   // a script from before the search sends no names: then there is no search icon and no verse
   const keep = () => store(KEY, { me: me(), ppl, verse: mine, on, pages: [...got].slice(-PAGES) });
   const drawAll = () => { $('findBtn').hidden = !ppl; if (me()) drawMine(); };
-  document.addEventListener('bhbcdata', e => { const d = e.detail || {}; if (!d.me) return; ppl = d.ppl || null; on = !!d.ppl; mine = d.verse || null; keep(); drawAll(); if (view() === 'find') drawList(); });
+  document.addEventListener('bhbcdata', e => { const d = e.detail || {}; if (!d.me) return; ppl = d.ppl || null; on = !!d.ppl; mine = d.verse || null; LIKES.fresh((ppl || []).map(p => likeable(p[0], p[2])).filter(Boolean)); keep(); drawAll(); if (view() === 'find') drawList(); });
+  LIKES.wire($('peBody'), id => verseOf(id.slice(2)), () => keep());
   BHBC.ready().then(drawAll);
   if (me() && ['find', 'person'].includes(view())) show({ detail: view() }); // after a refresh the page is already on screen
 })();

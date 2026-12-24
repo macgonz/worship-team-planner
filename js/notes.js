@@ -59,12 +59,12 @@ window.BHBC_NOTE = (function () {
   const read = ids => { ids.forEach(id => seen.add(id)); keep(); draw(); };
   function open(x) {
     if (!x.seen && !seen.has(x.id)) { read([x.id]); if (BHBC.online) BHBC.call('save', { ops: [{ t: 'annseen', ids: [x.id] }] }).catch(() => {}); }
-    if (x.w === 'pc') location.hash = '#pastor?p=' + encodeURIComponent(x.p); else if (window.BHBC_ANN) BHBC_ANN.show(x.p, x.k === 'cm');
+    if (x.w === 'lv') location.hash = x.k === 'lvnew' ? '#person?n=' + encodeURIComponent(x.by) : '#me'; else if (x.w === 'pc') location.hash = '#pastor?p=' + encodeURIComponent(x.p); else if (window.BHBC_ANN) BHBC_ANN.show(x.p, x.k === 'cm');
   }
   function draw() {
     BHBC_NOTE.set('act', (me() ? list : []).map(x => ({ id: x.id, at: x.at, fresh: !x.seen && !seen.has(x.id), by: x.by, go: () => open(x),
-      t: x.k === 'cm' ? x.by + ' commented on your post' : x.by + (x.n > 1 ? ' and ' + (x.n - 1) + (x.n === 2 ? ' other' : ' others') : '') + ' liked your post',
-      s: [x.title, x.k === 'cm' ? '“' + x.text + '”' : '', BHBC_POST.when(x.at)] })), read);
+      t: x.k === 'cm' ? x.by + ' commented on your post' : x.k === 'lvnew' ? x.by + ' has a new life verse' : x.by + (x.n > 1 ? ' and ' + (x.n - 1) + (x.n === 2 ? ' other' : ' others') : '') + (x.w === 'lv' ? ' liked your life verse' : ' liked your post'),
+      s: [x.title, x.k === 'cm' || x.k === 'lvnew' ? '“' + x.text + '”' : '', BHBC_POST.when(x.at)] })), read);
   }
   document.addEventListener('bhbcdata', e => { const d = e.detail || {}; if (!d.me && !d.act) return; list = d.act || []; const on = new Set(list.map(x => x.id)); seen.forEach(id => { if (!on.has(id)) seen.delete(id); }); keep(); draw(); });
   BHBC.ready().then(draw);

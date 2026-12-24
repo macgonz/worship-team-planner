@@ -1,14 +1,17 @@
-/* Like button with a counter, for announcements and Pastor's Corner. It changes at once; the script gets the last choice.
+/* Like button with a counter, for announcements, Pastor's Corner and life verses. It changes at once; the script gets the last choice.
    A script from before likes sends no number: then there is no button. */
 'use strict';
 (function () {
   const want = new Map(), busy = new Set(); // want: post id -> liked, while it is not saved yet
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3.5 15.4 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.1-8.5 11-8.5 11z"/></svg>';
   const say = p => 'Like ' + p.title + ', ' + p.nl + (p.nl === 1 ? ' like' : ' likes');
-  const btn = p => p.nl === undefined ? '' : `<button type="button" class="likeb" data-like="${esc(p.id)}" aria-pressed="${!!p.liked}" aria-label="${esc(say(p))}">${HEART}<span>Like</span><b>${p.nl || ''}</b></button>`;
+  const word = n => n > 1 ? 'Likes' : 'Like'; // Like, 1 Like, 2 Likes
+  const btn = p => p.nl === undefined ? '' : `<button type="button" class="likeb" data-like="${esc(p.id)}" aria-pressed="${!!p.liked}" aria-label="${esc(say(p))}">${HEART}<b>${p.nl || ''}</b><span>${word(p.nl)}</span></button>`;
+  // on one's own: the number only, nothing to tap
+  const count = p => p && p.nl ? `<span class="liken">${HEART}${p.nl} ${word(p.nl)}</span>` : '';
   function paint(p) {
     if (p.nl === undefined) return;
-    document.querySelectorAll('[data-like]').forEach(b => { if (b.dataset.like !== p.id) return; b.setAttribute('aria-pressed', String(!!p.liked)); b.setAttribute('aria-label', say(p)); b.querySelector('b').textContent = p.nl || ''; });
+    document.querySelectorAll('[data-like]').forEach(b => { if (b.dataset.like !== p.id) return; b.setAttribute('aria-pressed', String(!!p.liked)); b.setAttribute('aria-label', say(p)); b.querySelector('b').textContent = p.nl || ''; b.querySelector('span').textContent = word(p.nl); });
   }
   function set(p, on) { if (p.nl === undefined || !!p.liked === on) return; p.liked = on; p.nl = Math.max(0, p.nl + (on ? 1 : -1)); }
   // new data may be older than a tap that is still being saved
@@ -19,7 +22,7 @@
     try {
       do {
         on = want.get(id); const j = await BHBC.call('save', { ops: [{ t: 'like', id, on }] });
-        if (!j.ok || j.rejected) throw new Error('like');
+        if (!j.ok || j.rejected) throw new Error('like'); if (j.later) BHBC.call('ssnotify').catch(() => {});
       } while (want.get(id) !== on);
       want.delete(id);
     } catch (e) {
@@ -35,5 +38,5 @@
       const on = !p.liked; set(p, on); want.set(p.id, on); paint(p); keep(); send(p.id, find, keep);
     });
   }
-  window.LIKES = { btn, paint, fresh, wire };
+  window.LIKES = { btn, count, paint, fresh, wire };
 })();
