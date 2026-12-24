@@ -22,9 +22,29 @@
   };
   const match = (p, f) => f === 'admins' ? !['user', 'student'].includes(p.level) : f === 'never' ? !p.last : f === 'locked' ? p.locked : true;
 
+  // The last lists are kept on this device: the pages open with them at once, and the newest ones come in behind.
+  const AKEY = 'bhbc-adm', viewing = () => document.body.classList.contains('viewas'), errHtml = m => `<div class="card pad"><p>${esc(m)}</p></div>`;
+  let both = false, hist = null, trip = null, at = 0, turn = 0, sure = false; // trip: the request under way, at: when the lists last came in, turn: goes up with each save, sure: the list on screen is the newest
+  { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; hist = c.hist || null; loaded = true; } }
+  const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, hist });
+  const drawOn = () => { if (document.body.dataset.view === 'admin') draw(); if (hist && document.body.dataset.view === 'logins') drawHist(); };
+  // both lists in one trip; a script from before this answers with the people only, then the log-ins are asked for after it
+  function fetchAll() {
+    if (trip) return trip;
+    const t = turn; sure = false;
+    return trip = (async () => {
+      const j = await BHBC.call('admin', { op: 'list', log: 1 }); if (!j.ok) throw new Error(j.error);
+      const was = JSON.stringify([people, team, nm, st, hist]);
+      if (t === turn) { people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; } // a save that came in between has newer ones
+      if (j.log) hist = j.log;
+      both = !!j.log; loaded = sure = true; at = Date.now(); keep(); if (JSON.stringify([people, team, nm, st, hist]) !== was) drawOn();
+      return !!j.log;
+    })().finally(() => { trip = null; });
+  }
   async function load() {
-    if (!isSuper() || busy) return;
-    try { const j = await BHBC.call('admin', { op: 'list' }); if (!j.ok) throw new Error(j.error); people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; loaded = true; draw(); }
+    if (!isSuper() || busy || viewing()) return;
+    if (loaded) draw(); if (at && Date.now() - at < 3000) return;
+    try { await fetchAll(); if (document.body.dataset.view === 'admin') draw(); }
     catch (e) { if (!loaded) $('adList').innerHTML = `<div class="card pad"><p class="sub">${esc(e.message || 'Could not load the Access tab.')}</p></div>`; }
   }
   function draw() {
@@ -66,13 +86,13 @@
     drawLv(); nameWarn(); openModal('admodal', 'adName');
   }
   // the schedules and lists get the new name in the background; if this fails, the script does it with the next opening of the app
-  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { people = j.people; team = j.team; draw(); } } catch (e) { /* later */ } }
+  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { turn++; people = j.people; team = j.team; keep(); draw(); } } catch (e) { /* later */ } }
   async function run(btn, label, data, after) {
     if (busy) return; busy = true; const was = btn.textContent; btn.disabled = true; btn.textContent = label; $('adMsg').textContent = '';
     try {
       const j = await BHBC.call('admin', data);
       if (!j.ok) { $('adMsg').textContent = j.error || 'Not saved.'; return; }
-      people = j.people || people; team = j.team || team; draw(); after(j);
+      turn++; people = j.people || people; team = j.team || team; keep(); draw(); after(j);
     } catch (e) { $('adMsg').textContent = 'Can’t reach the spreadsheet. Check your internet connection, then try again.'; }
     finally { busy = false; btn.disabled = false; btn.textContent = was; }
   }
@@ -84,11 +104,21 @@
   $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); nameWarn(); } };
   $('adName').oninput = nameWarn;
   $('adCancel').onclick = () => closeModal('admodal');
-  $('adSave').onclick = () => {
+  const same = (a, b) => a && b && ['name', 'userRaw', 'level'].every(k => a[k] === b[k]) && a.tabs.slice().sort().join() === b.tabs.slice().sort().join();
+  $('adSave').onclick = async () => {
     const name = $('adName').value.trim(), user = $('adUser').value.trim();
     if (!name) { $('adMsg').textContent = 'Type a display name.'; $('adName').focus(); return; }
     if (!user) { $('adMsg').textContent = 'Type a user name.'; $('adUser').focus(); return; }
     const tabs = [...$('adTabs').querySelectorAll('input:checked')].map(i => i.value);
+    // the list may still be the copy from last time: look first if someone else changed this person since
+    if (cur && !sure && !busy) {
+      const b = $('adSave'), c = cur; busy = b.disabled = true; b.textContent = 'Saving…';
+      try { await fetchAll(); } catch (e) { /* no internet: saving says so */ }
+      busy = b.disabled = false; b.textContent = 'Save';
+      if (cur !== c || $('admodal').hidden) return;
+      const now = people.find(p => p.user === c.user);
+      if (sure && !same(now, c)) { if (now) open(now); $('adMsg').textContent = now ? 'Someone else just changed this person. This is the newest. Make your change again.' : 'This person was just removed by someone else.'; return; }
+    }
     const was = cur && cur.name;
     run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, j => {
       closeModal('admodal'); toast(cur ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
@@ -129,14 +159,18 @@
   };
 
   /* ---------- Login History: the last 50 log-ins, newest first, by day ---------- */
-  let hist = null;
+  let histAt = 0;
+  async function askHist() { // from a script that doesn't send both lists together
+    const j = await BHBC.call('admin', { op: 'logins' });
+    if (!j.ok) throw new Error(j.error === 'Unknown admin action.' ? 'The Login History needs the newest script. Update the script first, then open this page again.' : j.error);
+    hist = j.log; histAt = Date.now(); keep(); if (document.body.dataset.view === 'logins') drawHist();
+  }
   async function loadHist() {
-    if (!isSuper()) return; if (!hist) $('lhList').innerHTML = '<div class="card pad"><p class="sub">Loading…</p></div>';
-    try {
-      const j = await BHBC.call('admin', { op: 'logins' });
-      if (!j.ok) throw new Error(j.error === 'Unknown admin action.' ? 'The Login History needs the newest script. Update the script first, then open this page again.' : j.error);
-      hist = j.log; drawHist();
-    } catch (e) { if (!hist) $('lhList').innerHTML = `<div class="card pad"><p>${esc(/fetch/i.test(e.message) ? 'You need internet to open this page.' : e.message || 'Could not load the Login History.')}</p></div>`; }
+    if (!isSuper() || viewing()) return;
+    if (hist) drawHist(); else $('lhList').innerHTML = '<div class="card pad"><p class="sub">Loading…</p></div>';
+    if (Date.now() - histAt < 3000) return;
+    try { if (both && !trip && Date.now() - at < 3000) return; if (both || trip) { if (await fetchAll()) { drawHist(); return; } } await askHist(); }
+    catch (e) { if (!hist) $('lhList').innerHTML = errHtml(/fetch/i.test(e.message) ? 'You need internet to open this page.' : e.message || 'Could not load the Login History.'); }
   }
   function drawHist() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); let h = '', dy = '';
@@ -146,6 +180,8 @@
     $('lhList').innerHTML = h ? h + '</ul>' : '<div class="card pad"><p>No log-ins yet.</p></div>';
   }
 
+  // fetched ahead, a moment after the app has opened, so the pages are ready before anyone taps Admin
+  BHBC.ready().then(() => setTimeout(async () => { if (!isSuper() || viewing() || document.hidden || at) return; try { if (!(await fetchAll()) && !histAt) await askHist(); } catch (e) { /* the page asks again */ } }, 2500));
   document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); if (e.detail === 'logins') loadHist(); });
   if (document.body.dataset.view === 'admin') load(); if (document.body.dataset.view === 'logins') loadHist();
 })();

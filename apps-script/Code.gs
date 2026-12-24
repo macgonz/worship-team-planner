@@ -98,6 +98,7 @@ function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService
 
 function handle_(req) {
   if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (req.action === 'admin' && /^(list|logins)$/.test(req.op)) { MEMO_.quick = PropertiesService.getScriptProperties().getProperties(); MEMO_.grid = []; } // only reading: all settings in one go, each tab once
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
   pmImport27_();
@@ -390,7 +391,7 @@ function login_(req) {
 // Login History (Admin, Super Users only): the last 50 log-ins, newest first: [[user name, time, display name]].
 // A log-in is typing the password. Opening the app again while still logged in is not one, and neither is "View as".
 var HIST_MAX = 50;
-function hist_() { var l = json_(PropertiesService.getScriptProperties().getProperty('loginHist'), []); return Array.isArray(l) ? l : []; }
+function hist_() { var l = json_(props_().getProperty('loginHist'), []); return Array.isArray(l) ? l : []; }
 function histAdd_(a) {
   var l = [[a.user, Date.now(), a.name.slice(0, 40)]].concat(hist_()).slice(0, HIST_MAX), s;
   while ((s = JSON.stringify(l)).length > 6000 && l.length > 1) l.pop(); // one property holds 9 KB
@@ -3419,7 +3420,7 @@ function viewAs_(me, req) {
   adminLog_(me, ['Admin: viewed the app as ' + t.name]);
   return { ok: true, token: token, name: t.name, access: t.access, tabs: t.tabs };
 }
-function adminList_(noTeam) {
+function adminList_(noTeam, kept) {
   var sh = sheet_(T_ACCESS), c = accessCols_(), last = lastRow_(sh), out = [], rows = last >= 2 ? vals_(sh, 2, 1, last - 1, c.w) : [];
   var fails = CacheService.getScriptCache().getAll(rows.map(function (r) { return 'fail_' + normUser_(r[c.user - 1]); })) || {}; // everyone in one go
   rows.forEach(function (r) {
@@ -3430,8 +3431,13 @@ function adminList_(noTeam) {
       pw: isCode_(pw) ? 'code' : pw ? 'yes' : '', locked: +(fails['fail_' + user] || 0) >= 5 });
   });
   if (noTeam) return { ok: true, people: out };
-  var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = lastRow_(tsh), team = [];
-  if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
+  // the names on the Team tab, kept under the current version (every change raises it). After a save they are read again.
+  var tk = 'tmn_' + ver_(), team = kept ? cacheGet_(tk) : null;
+  if (!team) {
+    var tc = teamCols_(), tsh = sheet_(T_TEAM), tl = lastRow_(tsh); team = [];
+    if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
+    if (kept) cachePut_(tk, team, 21600);
+  }
   return { ok: true, people: out, team: team, nm: 1, st: SS_OPEN ? 1 : 0 }; // nm: a new display name goes to the schedules too
 }
 /* ----- a new Display Name goes everywhere ----- */
@@ -3554,7 +3560,7 @@ function accessNames_(e) {
 
 function admin_(me, req) {
   if (me.access !== 'super') return { ok: false, error: 'Only a Super User can do this.' };
-  if (req.op === 'list') return adminList_();
+  if (req.op === 'list') { var al = adminList_(false, true); if (req.log) al.log = histList_().log; return al; } // log: the Login History in the same trip
   if (req.op === 'viewas') return viewAs_(me, req);
   if (req.op === 'logins') return histList_();
   if (req.op === 'link') { linkDue_(); try { base_(); } catch (e) { console.error('warm: ' + e); } return adminList_(); } // the app asks for this in the background, right after a save
