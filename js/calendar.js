@@ -92,7 +92,7 @@
   }
   const colorOf = o => o.color || '';
   const whenOf = o => o.dayOf > 1 ? (o.dayN > 1 ? 'Day ' + o.dayN + ' of ' + o.dayOf : 'Until ' + fmt(dOf(o.k1), { month: 'short', day: 'numeric' })) + (o.s && o.dayN === 1 ? ' · ' + t12(o.s) : '')
-    : o.s ? t12(o.s) + (o.e ? ' – ' + t12(o.e) : '') : 'All day';
+    : o.s ? t12(o.s) + (o.e ? ' – ' + t12(o.e) : '') : o.kind === 'pm' ? '' : 'All day'; // the time of a prayer meeting is not kept
 
   /* ---------- page ---------- */
   function drawFilters() {
@@ -115,8 +115,8 @@
   function dayBand(k, l, anim) {
     const d = dOf(k);
     return `<div class="clband${anim ? ' anim' : ''}" id="clBand"><div><div class="clin"><h4>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}<small>${away(d)}</small></h4>` +
-      (l.length ? `<div class="clevs">${l.map((o, i) => `<div class="clev"><button type="button" class="clrow2" data-ok="${k}" data-i="${i}">${faceOf(o)}<span class="clwhat"><b>${esc(o.t)}</b><small>${esc(whenOf(o))}</small>` +
-        [o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('') + rolesOf(o) + `</span></button>${joinOf(o, k)}</div>`).join('')}</div>` : '<p>Nothing on this day.</p>') +
+      (l.length ? `<div class="clevs">${l.map((o, i) => `<div class="clev"><button type="button" class="clrow2" data-ok="${k}" data-i="${i}">${faceOf(o)}<span class="clwhat"><b>${esc(o.t)}</b>` +
+        [whenOf(o), o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('') + rolesOf(o) + `</span></button>${joinOf(o, k)}</div>`).join('')}</div>` : '<p>Nothing on this day.</p>') +
       (cal.can ? '<button type="button" class="linkb" id="clAddDay">Add something on this day</button>' : '') + '</div></div></div>';
   }
   const shortOf = o => o.kind === 'anniv' ? o.t.replace(/\s*wedding anniversary$/i, ' anniversary') : o.short || o.t;
