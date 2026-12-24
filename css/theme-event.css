@@ -6,13 +6,13 @@
 --acc:#FF7A00;--orange:#FF7A00;--card:light-dark(#ffffff,#132038);--soft:light-dark(#F4F5F9,#0f1a2e);
 --chipbg:light-dark(#F1F2F6,#1b2740);--peachink:light-dark(#C25A00,#ffb066);
 --shadow:0 2px 4px rgba(23,27,38,.04),0 12px 28px rgba(23,27,38,.08);
---serif:Inter,Figtree,system-ui,sans-serif}
+--serif:Jakarta,Figtree,system-ui,sans-serif}
 /* light silver from top to bottom: a layer of its own that stays in place, so it looks the same on long pages and on iPhones */
 :root{--silver:linear-gradient(180deg,light-dark(#F1F2F4,#0a1222) 0,light-dark(#E2E5E8,#0a1222) 22vh,light-dark(#EFF1F3,#0a1222) 46vh,light-dark(#DDE0E4,#0a1222) 74vh,light-dark(#E9EBEE,#0a1222) 100vh)}
 html{background:var(--bg)}body{background:none}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--silver);pointer-events:none}
 @media print{html{background:none}body::before{display:none}}
-h1,h2,h3,.sech,.hero h3,.herodate b,.msd b,.mld b,.shead .hd h2,.sectitle{font-family:Inter,Figtree,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
+h1,h2,h3,.sech,.hero h3,.herodate b,.msd b,.mld b,.shead .hd h2,.sectitle{font-family:Jakarta,Figtree,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
 .view h2,h2,.vhead h2#meHi{font-size:32px;line-height:1.1}
 .view h3,h3.sech{font-size:19px}
 
@@ -20,7 +20,7 @@ h1,h2,h3,.sech,.hero h3,.herodate b,.msd b,.mld b,.shead .hd h2,.sectitle{font-f
 header.app{background:transparent!important;color:var(--ink);padding:calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 8px calc(20px + env(safe-area-inset-left))!important}
 body.viewas header.app{padding-top:14px!important}
 header.app .kicker{color:var(--peachink);font-size:12.5px;font-weight:600}
-header.app h1{color:var(--ink);font-family:Inter,Figtree,system-ui,sans-serif;font-size:22px;font-weight:600;letter-spacing:-.02em}
+header.app h1{color:var(--ink);font-family:Jakarta,Figtree,system-ui,sans-serif;font-size:22px;font-weight:600;letter-spacing:-.02em}
 header.app .mark{width:46px;height:46px;box-shadow:0 0 0 3px #fff,0 6px 14px rgba(255,122,0,.25)}
 .hbtn,.gear{background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(23,27,38,.1);width:44px;height:44px;min-height:44px}
 .hbtn:hover,.gear:hover{background:var(--card);box-shadow:0 6px 18px rgba(23,27,38,.16)}
@@ -106,7 +106,7 @@ input[type=search],#adSearch{border-radius:999px}
 #p-team .vhead .sub,#p-team .hint,#p-team .note,#p-team .card>.sub{display:none!important}
 /* Worship Team: add up to 6 singers on a Sunday */
 .lrow.addrow{padding:0;justify-content:center}
-.addsg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;background:transparent;color:var(--acc);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.addsg{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;background:transparent;color:var(--acc);font:600 15px Jakarta,system-ui,sans-serif;cursor:pointer}
 .addsg span{color:var(--mute);font-weight:500}
 .xsg{flex:none;margin-left:8px;width:32px;height:32px;border-radius:50%;border:0;background:light-dark(#f1ecee,#26324a);color:var(--mute);font-size:15px;cursor:pointer}
 .lrow .nm{margin-left:auto}

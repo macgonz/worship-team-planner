@@ -146,11 +146,11 @@ vendor/             bundled libraries, so the site works without other CDNs
   jspdf.umd.min.js      jsPDF 2.5.1 (MIT)
   xlsx.full.min.js      SheetJS Community Edition 0.18.5 (Apache-2.0)
   anthropic-sdk.mjs     Anthropic TypeScript SDK 1.16.0, bundled for the browser (Apache-2.0)
-  fonts/                Figtree (SIL Open Font License 1.1)
+  fonts/                Plus Jakarta Sans, Figtree and the life-verse fonts (SIL Open Font License 1.1)
   licenses/             license texts for the above
 ```
 
-The app's font is Figtree (SIL Open Font License), in `vendor/fonts/`, so it also works offline. Outfit (used only in exported pictures and PDFs) and Noto Music load from Google Fonts.
+The app's font is Plus Jakarta Sans (SIL Open Font License), in `vendor/fonts/`, so it also works offline. Its space was made wider (170 to 250 units of 1000) because words looked squeezed at small sizes; Figtree covers letters it does not have. Outfit (used only in exported pictures and PDFs) and Noto Music load from Google Fonts.
 
 The app's files are kept on each phone by `sw.js`: every open uses the kept copy straight away and fetches the newest files in the background. A release changes `CACHE` in `sw.js`, so phones install it and reload once. The data works the same way: the app opens on the last copy saved on the phone, usable at once, and asks the spreadsheet only whether anything changed. Changes made in the first second or two are saved as soon as the spreadsheet answers.
 

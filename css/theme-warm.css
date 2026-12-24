@@ -1,7 +1,7 @@
 /* Warm theme: cream page, navy header and hero cards, orange accent, peach active states, Fraunces headings.
    Loaded after style.css so it only re-colours and re-shapes; no layout or logic lives here. Weights stay at 600 or lighter. */
 @font-face{font-family:Fraunces;font-style:normal;font-weight:100 900;font-display:swap;src:url(../vendor/fonts/fraunces-latin.woff2) format('woff2')}
-@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(../vendor/fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:Jakarta;font-style:normal;font-weight:200 800;font-display:swap;src:url(../vendor/fonts/plus-jakarta-latin.woff2) format('woff2')}
 
 :root{
 --bg:light-dark(#F7F4EE,#0a1222);--ink:light-dark(#1F2A44,#eef2f8);--mute:light-dark(#5B6478,#a7b3c7);
@@ -10,7 +10,7 @@
 --chipbg:light-dark(#EFEBE2,#1b2740);--peachink:light-dark(#8A4A10,#f8b380);
 --shadow:0 1px 2px rgba(31,42,68,.05),0 8px 24px rgba(31,42,68,.07);
 --serif:Fraunces,Georgia,'Times New Roman',serif}
-body{font-family:Inter,Figtree,system-ui,sans-serif;font-size:15.5px;line-height:1.5}
+body{font-family:Jakarta,Figtree,system-ui,sans-serif;font-size:15.5px;line-height:1.5}
 h1,h2,h3,.sech,.hero h3,.herodate b,.msd b,.mld b,.shead .hd h2{font-family:var(--serif);font-weight:600;letter-spacing:-.01em}
 b,strong,h4,h5,h6,th,legend,dt{font-weight:600}
 button{font-weight:600;border-radius:12px}
@@ -108,7 +108,7 @@ button.dark,.acts .dark,.btnlink,.menu summary{background:var(--wine);border-col
 
 /* polish */
 .shead .hd h2{font-size:24px}
-.card.grp .sec,h3.sec{font-family:Inter,Figtree,system-ui,sans-serif;font-size:14px;font-weight:600;color:var(--mute)}
+.card.grp .sec,h3.sec{font-family:Jakarta,Figtree,system-ui,sans-serif;font-size:14px;font-weight:600;color:var(--mute)}
 .msi.open,.msi.nx{background:transparent}
 .g-s{--g:light-dark(#A24E86,#e39ac9)}
 .chip,.legend button{border-width:1px}
