@@ -50,6 +50,7 @@ function barColor() {
   const lg = document.getElementById('login'), v = document.body.dataset.view, w = (v === 'me' || v === 'person') && document.querySelector('.mecover');
   const c = lg && !lg.hidden ? '#1e3257' : isDark() ? '#0a1222' : w && scrollY < w.offsetHeight * .9 ? '#ffe8d2' : '#f1f2f4';
   if (m.content !== c) m.content = c;
+  document.body.classList.toggle('topstuck', scrollY > 6); document.body.style.setProperty('--strip', c); // behind the top line of Me
 }
 addEventListener('scroll', barColor, { passive: true });
 document.addEventListener('viewchange', barColor);
@@ -521,7 +522,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.07';
+const APP_VERSION = '4.08';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
