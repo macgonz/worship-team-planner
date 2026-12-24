@@ -116,4 +116,5 @@
   const drawAll = () => { $('findBtn').hidden = !ppl; if (me()) drawMine(); };
   document.addEventListener('bhbcdata', e => { const d = e.detail || {}; if (!d.me) return; ppl = d.ppl || null; on = !!d.ppl; mine = d.verse || null; keep(); drawAll(); if (view() === 'find') drawList(); });
   BHBC.ready().then(drawAll);
+  if (me() && ['find', 'person'].includes(view())) show({ detail: view() }); // after a refresh the page is already on screen
 })();

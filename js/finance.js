@@ -473,4 +473,5 @@
 
   window.BHBC_FIN = { get data() { return fin; }, render, plan, fundOf, set kind(k) { rkind = k; } };
   document.addEventListener('viewchange', e => { if (e.detail === 'finance' && window.hasTab && hasTab('finance')) render(); });
+  if (document.body.dataset.view === 'finance' && window.hasTab && hasTab('finance')) render(); // after a refresh the page is already on screen
 })();

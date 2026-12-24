@@ -533,4 +533,5 @@
 
   document.addEventListener('viewchange', e => { if (e.detail === 'prayer' && canEdit()) render(); if (e.detail === 'me') renderMe(); });
   renderMe();
+  if (shown() && canEdit()) render(); // after a refresh the page is already on screen: draw the kept copy now, the newest comes in behind
 })();
