@@ -419,3 +419,25 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 .anolder{display:block;margin:4px auto 24px}
 :is(.likeb,.cmb) b:empty{display:none}.vft .vrf{margin-left:auto;text-align:right}.vft .likeb span,.vft .liken{margin:0;text-align:left}.vft .likeb{font-size:14px;padding-right:12px;flex:none}
 .liken{display:inline-flex;align-items:center;gap:7px;flex:none}.liken svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+
+/* The lists of Schedules, Hopefuls, Officers and More on phones: a square box whose corner points to its tab. It unfolds out of the tab and folds back into it. */
+@media(max-width:760px){
+ .secpop:not([hidden]),.moremenu:not([hidden]){width:max-content;min-width:272px;max-width:calc(100vw - 20px);padding:0;border:0;border-radius:6px;overflow:visible;isolation:isolate;animation:unfold .3s cubic-bezier(.2,.9,.25,1)}
+ .moremenu:not([hidden]){min-width:200px;bottom:calc(84px + env(safe-area-inset-bottom))}
+ .secpop::after,.moremenu::after{content:"";display:block;position:absolute;z-index:-1;bottom:-8px;left:calc(var(--px,50%) - 9px);width:18px;height:18px;border:0;border-radius:0 0 3px;background:var(--card);transform:rotate(45deg)}
+ .secpop:has(a.on:last-child)::after{background:var(--rose)}
+ .secpop a:first-child,.moremenu a:first-child{border-radius:6px 6px 0 0}.secpop a:last-child,.moremenu a:last-child{border-radius:0 0 6px 6px}.secpop a:only-child,.moremenu a:only-child{border-radius:6px}
+ .moremenu a{padding:4px 18px}.moremenu a+a{border-top:1px solid var(--line)}
+ .secpop .spt,.moremenu a>span{animation:wordin .3s ease-out}
+ .secshade:not([hidden]){animation:wordin .2s ease-out}
+ .secpop.under:not([hidden]){animation-name:unfolddown}
+ .folding,.folding *{pointer-events:none}
+ .secpop.folding:not([hidden]),.moremenu.folding:not([hidden]){animation:unfold .16s ease-in reverse both}
+ .secpop.under.folding:not([hidden]){animation-name:unfolddown}
+ .secshade.folding:not([hidden]){animation:wordin .16s ease-in reverse both}
+ .folding .spt,.folding a>span{animation:none!important}
+}
+@keyframes unfold{from{clip-path:inset(100% -40px -20px)}to{clip-path:inset(-40px -40px -20px)}}
+@keyframes unfolddown{from{clip-path:inset(-20px -40px 100%)}to{clip-path:inset(-20px -40px -40px)}}
+@keyframes wordin{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.secpop:not([hidden]),.moremenu:not([hidden]),.secshade:not([hidden]),.secpop .spt,.moremenu a>span{animation:none}}

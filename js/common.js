@@ -345,8 +345,18 @@ function layoutTabs() {
   $('t-more').hidden = shown.length <= 5;
   $('moreMenu').innerHTML = shown.slice(4).map(t => { const a = $('t-' + t[0]); return `<a href="${a.getAttribute('href')}" data-tab="${t[0]}">${a.innerHTML}</a>`; }).join('');
 }
-function closeMore() { $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
-$('t-more').onclick = e => { e.stopPropagation(); if (!$('secPop').hidden) { closeSecPop(); return; } const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('t-more').setAttribute('aria-expanded', String(open)); };
+// a list that closes folds back into its tab: a copy does the moving, so the real one is gone at once and nothing waits for it
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+function foldAway(...els) {
+  if (!phone() || calm.matches) return;
+  els.forEach(e => { if (e.hidden || !e.offsetWidth) return;
+    const c = e.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('role'); c.setAttribute('aria-hidden', 'true'); c.inert = true; c.classList.add('folding');
+    e.after(c); setTimeout(() => c.remove(), 170); });
+}
+function closeMore() { foldAway($('moreMenu')); $('moreMenu').hidden = true; $('t-more').setAttribute('aria-expanded', 'false'); }
+$('t-more').onclick = e => { e.stopPropagation(); if (!$('secPop').hidden) { closeSecPop(); return; } if (!$('moreMenu').hidden) { closeMore(); return; }
+  const m = $('moreMenu'), r = $('t-more').getBoundingClientRect(); m.hidden = false; $('t-more').setAttribute('aria-expanded', 'true');
+  m.style.setProperty('--px', (r.left + r.width / 2 - m.offsetLeft) + 'px'); };
 document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu')) closeMore(); });
 $('moreMenu').addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return;
@@ -374,7 +384,7 @@ const SECICON = {
 };
 const phone = () => matchMedia('(max-width:760px)').matches;
 const secsOf = tab => { const t = TABS.find(x => x[0] === tab); return t ? t[1].filter(s => s[0] && firstOk(s[1])) : []; };
-function closeSecPop() { if ($('secPop').hidden) return; $('secPop').hidden = true; document.body.classList.remove('secunder'); $('t-more').setAttribute('aria-expanded', 'false'); $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
+function closeSecPop() { if ($('secPop').hidden) return; foldAway($('secPop'), $('secShade')); $('secPop').hidden = true; document.body.classList.remove('secunder'); $('t-more').setAttribute('aria-expanded', 'false'); $('secShade').hidden = true; document.querySelectorAll('nav.tabs a[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); }
 function openSecPop(tab, under) {
   const t0 = $('t-' + tab), a = t0.classList.contains('inmore') && phone() ? $('t-more') : t0, secs = secsOf(tab), cur = tabOf(document.body.dataset.view || '') === tab ? secOf(document.body.dataset.view) : null;
   $('secPop').innerHTML = secs.map(s => { const ic = SECICON[s[0]] || '';
@@ -521,7 +531,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.17';
+const APP_VERSION = '4.18';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;
