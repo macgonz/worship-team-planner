@@ -55,11 +55,12 @@
       const note = p.locked ? '<small class="w">Locked out · too many wrong passwords</small>' : p.pw === 'code' ? '<small class="w">Reset code sent · not used yet</small>'
         : !p.last ? '<small class="w">Never logged in</small>' : `<small>${esc(p.user)} · ${esc(when(p.last))}</small>`;
       const tabs = p.level === 'super' ? [] : p.tabs;
-      return `<button class="adp" type="button" data-u="${esc(p.user)}">${BHBC_AV(p.name)}<span class="adx2"><b>${esc(p.name)}</b>${note}` +
+      return `<button class="adp" type="button" data-u="${esc(p.user)}">${BHBC_AVL(p.name)}<span class="adx2"><b>${esc(p.name)}</b>${note}` +
         (tabs.length ? `<span class="adtg">${tabs.map(t => `<i>${esc(TABN[t])}</i>`).join('')}</span>` : '') +
         (!inTeam(p.name) && team.length && p.level !== 'student' ? '<small class="w">Not on the Team tab</small>' : '') +
         `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
     }).join('') + '</div>';
+    BHBC_PIC.rest($('adList'));
   }
 
   function drawLv() {
@@ -180,6 +181,8 @@
   }
 
   // fetched ahead, a moment after the app has opened, so the pages are ready before anyone taps Admin
+  const photos = () => { if (isSuper() && !viewing() && !document.hidden) BHBC_PIC.warm([...people].sort((a, b) => byName(a.name, b.name)).slice(0, 14).map(p => p.name)); }; // the first screen of People
+  BHBC.ready().then(() => { setTimeout(photos, 900); setTimeout(photos, 4500); });
   BHBC.ready().then(() => setTimeout(async () => { if (!isSuper() || viewing() || document.hidden || at) return; try { if (!(await fetchAll()) && !histAt) await askHist(); } catch (e) { /* the page asks again */ } }, 2500));
   document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); if (e.detail === 'logins') loadHist(); });
   if (document.body.dataset.view === 'admin') load(); if (document.body.dataset.view === 'logins') loadHist();

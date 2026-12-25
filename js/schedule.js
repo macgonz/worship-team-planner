@@ -292,7 +292,10 @@ const filled=day=>WR.reduce((a,r)=>a+day[r.id].filter(Boolean).length,0);
 // ---------- small view helpers ----------
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
 const initials=p=>{const w=bareName(p).split(/\s+/);return (w.length>1?w[0][0]+w[w.length-1][0]:w[0].slice(0,2)).toUpperCase()};
-const av=(p,cls)=>`<i class="av ${cls||''}" data-pn="${esc(p)}" style="--h:${hue(bareName(p))}" aria-hidden="true">${esc(initials(p))}${BHBC_PIC.img(p)}</i>`;window.BHBC_AV=av;
+const av0=(p,cls,pic)=>`<i class="av ${cls||''}" data-pn="${esc(p)}" style="--h:${hue(bareName(p))}" aria-hidden="true">${esc(initials(p))}${pic}</i>`;
+const av=(p,cls)=>av0(p,cls,BHBC_PIC.img(p));window.BHBC_AV=av;
+// for long lists: the photo comes along only if it is ready; BHBC_PIC.rest puts in the others
+window.BHBC_AVL=p=>av0(p,'',BHBC_PIC.ready(p)?BHBC_PIC.img(p):'');
 const pill=(cls,t)=>`<span class="pill ${cls}">${t}</span>`;
 const plural=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 

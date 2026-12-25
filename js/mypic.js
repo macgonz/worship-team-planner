@@ -16,6 +16,21 @@
   const tag = (s, cls) => s ? `<img${cls ? ' class="' + cls + '"' : ''} src="${s}" alt="" decoding="sync" draggable="false">` : '';
   const small = name => { const f = d.pics[name]; return f && sm[f] ? url(f, sm[f]) : ''; };
   const img = name => tag(small(name));
+  // long lists: the photos further down go in a few at a time once the page is on the screen, so opening it never waits for them
+  const ready = name => !!urls[d.pics[name]];
+  const warmed = []; // made ready ahead of time, two at a time, for the first screen of a list that is likely to be opened
+  const warm = names => { const q = names.filter(n => !ready(n) && sm[d.pics[n]]);
+    const next = () => { q.splice(0, 2).forEach(n => { const i = new Image(); i.src = small(n); if (i.decode) i.decode().catch(() => {}); warmed.push(i); }); if (q.length) setTimeout(next, 60); };
+    next(); };
+  const rest = root => {
+    const q = [...root.querySelectorAll('.av[data-pn]')].filter(a => !a.querySelector('img') && sm[d.pics[a.dataset.pn]]);
+    const next = () => {
+      const now = q.splice(0, 4).filter(a => a.isConnected && !a.querySelector('img'));
+      now.forEach(a => a.insertAdjacentHTML('beforeend', tag(small(a.dataset.pn), 'new').replace('"sync"', '"async"')));
+      if (q.length) setTimeout(next, now.length ? 30 : 0);
+    };
+    if (q.length) requestAnimationFrame(() => setTimeout(next, 0));
+  };
   // my own, large and sharp, for the Me tab
   const large = () => { const f = d.pics[me()]; return tag(f && big && big.fid === f ? url('big' + f, big.b64) : small(me())); };
   const circle = () => { const t = document.createElement('template'); t.innerHTML = BHBC_AV(me(), 'me'); const i = t.content.firstChild; i.querySelectorAll('img').forEach(x => x.remove()); i.removeAttribute('data-pn'); i.insertAdjacentHTML('beforeend', large()); return i.outerHTML; };
@@ -127,5 +142,5 @@
   $('ppDel').onclick = () => send($('ppDel'), 'Removing…', { del: true }, () => { set(''); toast('Your photo is removed.'); });
   $('ppNo').onclick = () => { if (!sending) closeModal('ppModal'); };
 
-  window.BHBC_PIC = { img, draw, get pmr() { return d.pmr || []; } };
+  window.BHBC_PIC = { img, ready, rest, warm, draw, get pmr() { return d.pmr || []; } };
 })();
