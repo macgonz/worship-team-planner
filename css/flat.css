@@ -76,7 +76,7 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 #p-finance .acts button,.view .fnacts button{flex:none!important;width:auto!important;padding:0!important}
 #p-calendar .clsum,#p-calendar .clsum button{justify-content:center}
 #p-admin button[aria-pressed]{margin-right:12px}
-.adp>span:last-child,.adp em,.adp i{border-radius:5px!important}
+.adp>span:last-child,.adp em,.adp .adtg i{border-radius:5px!important}.adp>.av{width:42px;height:42px;font-size:14px}
 .modal .btns button,.modal .acts button,.modal .mbtns button,#modal button,#wmodal button,#pmModal button,#fnRModal button,#evsModal button{min-height:44px!important}
 #clLinkModal summary{display:flex;align-items:center;min-height:44px}
 /* dark theme */

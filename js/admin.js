@@ -12,7 +12,6 @@
   let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false;
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
-  const initials = n => bareName(n).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   const inTeam = n => team.some(t => t.toLowerCase() === n.toLowerCase());
   const when = iso => {
     if (!iso) return '';
@@ -56,7 +55,7 @@
       const note = p.locked ? '<small class="w">Locked out · too many wrong passwords</small>' : p.pw === 'code' ? '<small class="w">Reset code sent · not used yet</small>'
         : !p.last ? '<small class="w">Never logged in</small>' : `<small>${esc(p.user)} · ${esc(when(p.last))}</small>`;
       const tabs = p.level === 'super' ? [] : p.tabs;
-      return `<button class="adp" type="button" data-u="${esc(p.user)}"><span class="adav">${esc(initials(p.name))}</span><span class="adx2"><b>${esc(p.name)}</b>${note}` +
+      return `<button class="adp" type="button" data-u="${esc(p.user)}">${BHBC_AV(p.name)}<span class="adx2"><b>${esc(p.name)}</b>${note}` +
         (tabs.length ? `<span class="adtg">${tabs.map(t => `<i>${esc(TABN[t])}</i>`).join('')}</span>` : '') +
         (!inTeam(p.name) && team.length && p.level !== 'student' ? '<small class="w">Not on the Team tab</small>' : '') +
         `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
