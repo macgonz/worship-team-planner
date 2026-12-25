@@ -48,7 +48,7 @@
     if (!pw) { L('lgMsg').textContent = creating ? 'Make a password.' : 'Type your password.'; L('lgPw').focus(); return; }
     if (creating && pw !== L('lgPw2').value) { L('lgMsg').textContent = 'The two passwords don’t match.'; L('lgPw2').focus(); return; }
     if (creating && pw.length < 4) { L('lgMsg').textContent = 'Use at least 4 characters.'; L('lgPw').focus(); return; }
-    L('lgGo').disabled = true; L('lgMsg').textContent = creating ? 'Saving your password…' : 'Logging in…';
+    L('lgGo').disabled = true; L('login').classList.add('going'); L('lgMsg').textContent = creating ? 'Saving your password…' : 'Logging in…';
     try {
       const j = await call('login', Object.assign({ user, password: pw, create: creating, load: 1 }, creating && resetCode ? { code: resetCode } : {}));
       if (j.needNew) {
@@ -69,7 +69,7 @@
       w.forEach(f => f(session));
     } catch (err) {
       L('lgMsg').textContent = 'Can’t reach the spreadsheet. Check your internet connection, then try again.';
-    } finally { L('lgGo').disabled = false; }
+    } finally { L('lgGo').disabled = false; L('login').classList.remove('going'); }
   }
 
   const clearCaches = () => { try { if (window.caches) ['bhbc-ss', 'bhbc-prn', 'bhbc-photos'].forEach(k => caches.delete(k).catch(() => {})); } catch (e) { /* no cache storage */ } ['bhbc-ss', 'bhbc-adm', 'bhbc-cache', 'bhbc-pm', 'bhbc-fin', 'bhbc-surv', 'bhbc-cal', 'bhbc-ann', 'bhbc-pc', 'bhbc-pc-open', 'bhbc-act', 'bhbc-find', 'bhbc-prn', 'bhbc-songs', 'bhbc-pics', 'bhbc-picd', 'bhbc-mypic'].forEach(k => localStorage.removeItem(k)); };

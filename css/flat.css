@@ -453,3 +453,21 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 .galink{display:block;margin:8px auto 0;min-height:44px;padding:0 14px;border:0;background:none;color:var(--acct,#a84300);font-family:inherit;font-size:16px;font-weight:500}
 html.getting{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.getapp{animation:none}}
+
+/* Log-in: a card of light gray glass. The gaps in the logo are its light: while someone logs in, it shines past the logo and turns like a lighthouse */
+.lgbox{position:relative;overflow:hidden;background:linear-gradient(160deg,light-dark(#f7f7f9eb,#26324ad9),light-dark(#e6e8ece0,#141d30d9));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 24px 60px #00000059,inset 0 1px 0 light-dark(#fff,#ffffff2e)}
+.lglogo{position:relative;isolation:isolate;display:block;flex:none;align-self:center;width:84px;height:84px}
+.lgbox .lglogo img{position:absolute;inset:0;display:block;background:none;box-shadow:none;border-radius:0}
+.lgbox .hint{color:light-dark(#434a56,#b9c2d3)}.lgbox .kicker{color:light-dark(#853800,#ffb27a)}.lgbox .lgmsg{color:light-dark(#9c1a10,#ff9c8f)}
+.lgdisc{position:absolute;inset:.3px;border-radius:50%;overflow:hidden;background:#f89a54}
+.lgdisc i{position:absolute;left:-19.500px;top:5px;width:120px;height:40px;background:#fff;clip-path:polygon(0 36%,50% 53%,100% 36%,100% 74%,50% 56%,0 74%)}
+.lgbeam{position:absolute;left:-149px;top:-3px;max-width:none;opacity:0;transition:opacity .3s}
+.lgbeam path{transform-origin:0 0}
+.lgwin{position:absolute;left:33.800px;top:24.200px;width:13.400px;height:5.700px;opacity:0;background:linear-gradient(90deg,#fff3c4 24%,#0000 24% 38%,#fff3c4 38% 62%,#0000 62% 76%,#fff3c4 76%);filter:drop-shadow(0 0 3px #ffe08a)}
+.login.going .lgbeam{opacity:1}
+.login.going :is(.lgbeam path,.lgdisc i){animation:lgturn 2s infinite}
+.login.going .lgwin{animation:lgflash 2s infinite}
+.login.going .lgbox .lgmsg{color:var(--ink)}
+@keyframes lgturn{0%,100%{transform:scaleX(1)}0%{animation-timing-function:cubic-bezier(.36,0,.64,.4)}50%{transform:scaleX(0);animation-timing-function:cubic-bezier(.36,.6,.64,1)}}
+@keyframes lgflash{0%,30%,70%,100%{opacity:.2}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.lgbeam{display:none}.login.going :is(.lgdisc i,.lgwin){animation:none}}
