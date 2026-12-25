@@ -58,7 +58,8 @@
   function ask() {
     const k = kind(); if (!k) { shut(); return; }
     if (!$('ntModal').hidden || sessionStorage.getItem(ASK) || !$('login').hidden || document.hidden || navigator.onLine === false) return;
-    if (document.querySelector('.modal:not([hidden])')) { setTimeout(ask, 3000); return; } // after the window that is open now
+    if (k === 'home' && sessionStorage.getItem('bhbc-get-seen')) return; // the same steps were just shown (getapp.js)
+    if (document.querySelector('.modal:not([hidden]),#getApp')) { setTimeout(ask, 3000); return; } // after the window that is open now
     const [title, body, on] = TEXT[k]();
     $('ntTitle').textContent = title; $('ntBody').innerHTML = body; $('ntOn').hidden = !on; $('ntErr').textContent = '';
     sessionStorage.setItem(ASK, '1'); openModal('ntModal', on ? 'ntOn' : 'ntNo');
