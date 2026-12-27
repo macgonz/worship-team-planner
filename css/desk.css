@@ -31,6 +31,7 @@
  :root:root #p-me:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"who who" "verse verse" "next side" "hd side" "list side" "more side";grid-template-rows:auto auto auto auto auto 1fr;column-gap:20px;align-items:start}
  #p-me>.mewho{grid-area:who}#p-me>.verse{grid-area:verse}#meNext{grid-area:next}#p-me>.mehdr{grid-area:hd}#p-me>:is(#meMy,#meList){grid-area:list}#p-me>.memore{grid-area:more}
  #meSide{grid-area:side;display:grid;gap:20px;min-width:0}.dside{display:grid;gap:20px;align-content:start}
+ :root:root #p-me .vft{justify-content:flex-start;margin-left:0;padding-left:0}
  #p-me .hero .heroteam,#p-me .hero .herolist{display:none}
  :root:root #p-me .mewho{flex-direction:row;align-items:flex-end;gap:24px;margin:0 0 14px;padding-top:62px;text-align:left}
  #p-me .mewb{flex:1;width:auto}
@@ -153,8 +154,8 @@
  #mTable .past .mp{color:var(--mute)}
 }
 @media(min-width:1280px){
- :root:root #p-me:not([hidden]){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(270px,.9fr);grid-template-areas:"who who verse" "next team side" "hd team side" "list team side" "more team side";grid-template-rows:auto auto auto auto 1fr}
+ :root:root #p-me:not([hidden]){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(270px,.9fr);grid-template-areas:"who verse verse" "next team side" "hd team side" "list team side" "more team side";grid-template-rows:auto auto auto auto 1fr}
  :root:root #p-me.noteam:not([hidden]){grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-areas:"who verse" "next side" "hd side" "list side" "more side"}
  #meSide{display:contents}.dteam{grid-area:team}.dside{grid-area:side}
- #p-me .verse{align-self:end;margin:0 0 14px;text-align:right}#p-me .vft{justify-content:flex-end;margin-right:0}
+ #p-me .verse{align-self:end;margin:0 0 14px;padding-right:112px;text-align:right}:root:root #p-me .vft{justify-content:flex-end;margin-right:0}
 }
