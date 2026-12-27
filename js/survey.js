@@ -367,6 +367,7 @@
   }
 
   /* ---------- Survey tab (for the people who make surveys) ---------- */
+  const wide = matchMedia('(min-width:1000px)'); wide.addEventListener('change', () => render());
   function render() {
     const list = $('svList');
     $('svAdd').hidden = !sv.edit;
@@ -378,10 +379,13 @@
       const meta = [plural(n, 'response'), plural(qn, 'question'), s.anon ? 'Anonymous' : '', closesTxt(s.closes), s.by ? 'by ' + s.by : ''].filter(Boolean).join(' · ');
       const pill = s.isOpen ? '<span class="pill ok">Open</span>' : '<span class="pill w">Closed</span>';
       return `<div class="card svcard" data-id="${esc(s.id)}"><div class="svhead"><b>${esc(s.title)}</b>${pill}</div>` +
-        (s.desc ? `<p class="sub">${esc(s.desc)}</p>` : '') + `<p class="sub svmeta">${esc(meta)}</p>` +
+        (s.desc ? `<p class="sub">${esc(s.desc)}</p>` : '') + (wide.matches ? `<dl class="svfacts"><div><dt>Responses</dt><dd>${n}</dd></div><div><dt>Questions</dt><dd>${qn}</dd></div></dl>` + [closesTxt(s.closes) || 'No closing date', s.anon ? 'Anonymous' : '', s.by ? 'Made by ' + s.by : ''].filter(Boolean).map(x => `<p class="sub svmeta">${esc(x)}</p>`).join('') : `<p class="sub svmeta">${esc(meta)}</p>`) +
         `<div class="svbtns"><button class="pri" data-act="res">Answers</button><button data-act="edit">Edit</button>` +
         `<button data-act="open">${s.open ? 'Close' : 'Reopen'}</button><button class="linkb ghostwarn" data-act="del">Delete</button></div></div>`;
     }).join('');
+    // a wide screen has room for the answers of the newest survey that has some
+    const last = wide.matches && all.find(s => s.resp.length);
+    if (last) list.innerHTML += `<h3 class="svlast">Latest answers: ${esc(last.title)}</h3><div class="svlastb">${summaryHtml(last)}</div>`;
   }
   async function op(o, btn, label) {
     busyNow++;

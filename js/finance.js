@@ -42,6 +42,15 @@
   }
 
   /* ---------- page ---------- */
+  // a wide screen has one table with every entry, and what each category came to beside it
+  const wide = matchMedia('(min-width:1000px)'); wide.addEventListener('change', () => render());
+  function drawWide(rows, t) {
+    const sum = type => { const m = new Map(); rows.filter(r => r.type === type).forEach(r => m.set(r.cat || 'No category', (m.get(r.cat || 'No category') || 0) + r.amt)); return [...m].sort((a, b) => b[1] - a[1]); };
+    const box = (name, type, all) => { const l = sum(type); return l.length ? `<section class="card"><div class="dh"><h3>${name}</h3></div><dl>${l.map(([c, n]) => `<div><dt>${esc(c)}</dt><dd>${baht(n)}</dd></div>`).join('')}<div class="tot"><dt>Total</dt><dd>${baht(all)}</dd></div></dl></section>` : ''; };
+    $('fnList').innerHTML = '<div class="fnwide"><div class="card fntab"><div class="fnth" aria-hidden="true"><span>Date</span><span>Entry</span><span>Category</span><span>Files</span><span>Amount</span></div>' +
+      rows.slice().reverse().map(r => { const n = (r.files || []).length; return `<button class="fnrow" data-id="${esc(r.id)}"><span>${esc(fmt(dOf(r.k), { weekday: 'short', month: 'short', day: 'numeric' }))}</span><b>${esc(r.desc || r.cat || (r.type === 'income' ? 'Income' : 'Expense'))}</b><span>${esc(r.cat || '')}</span><span>${n ? n + (n === 1 ? ' file' : ' files') : ''}</span><span class="fna ${r.type}">${r.type === 'income' ? '+' : '−'}${baht(r.amt)}</span></button>`; }).join('') +
+      `</div><aside class="desk" aria-label="By category">${box('Cash in', 'income', t.inc)}${box('Expenses', 'expense', t.exp)}</aside></div>`;
+  }
   function render() {
     $('fnWeek').setAttribute('aria-pressed', String(mode === 'week')); $('fnMonth').setAttribute('aria-pressed', String(mode === 'month'));
     $('fnLabel').textContent = label(false);
@@ -50,6 +59,7 @@
       `<div class="${t.net < 0 ? 'bad' : 'good'}"><b>${baht(Math.abs(t.net))}</b><span>${t.net < 0 ? 'Deficit' : 'Surplus'}</span></div>`;
     $('fnSub').textContent = rows.length ? rows.length + (rows.length === 1 ? ' entry' : ' entries') + ' · Thai Baht' : 'Income and expenses, in Thai Baht.';
     if (!rows.length) { $('fnList').innerHTML = `<div class="card pad"><p><b>Nothing for ${esc(label(true))} yet.</b></p><p class="sub">Tap <b>+ Income</b> or <b>+ Expense</b> to add one.</p></div>`; return; }
+    if (wide.matches) { drawWide(rows, t); return; }
     const days = {}; rows.forEach(r => (days[r.k] = days[r.k] || []).push(r));
     $('fnList').innerHTML = Object.keys(days).sort((a, b) => dOf(b) - dOf(a)).map(k =>
       `<h3 class="sech fnday">${esc(fmt(dOf(k), { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><div class="card fnrows">` +

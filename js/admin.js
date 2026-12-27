@@ -26,7 +26,7 @@
   let both = false, hist = null, trip = null, at = 0, turn = 0, sure = false; // trip: the request under way, at: when the lists last came in, turn: goes up with each save, sure: the list on screen is the newest
   { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; hist = c.hist || null; loaded = true; } }
   const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, hist });
-  const drawOn = () => { if (document.body.dataset.view === 'admin') draw(); if (hist && document.body.dataset.view === 'logins') drawHist(); };
+  const drawOn = () => { if (document.body.dataset.view === 'admin') { follow(); draw(); } if (hist && document.body.dataset.view === 'logins') drawHist(); };
   // both lists in one trip; a script from before this answers with the people only, then the log-ins are asked for after it
   function fetchAll() {
     if (trip) return trip;
@@ -42,11 +42,41 @@
   }
   async function load() {
     if (!isSuper() || busy || viewing()) return;
-    if (loaded) draw(); if (at && Date.now() - at < 3000) return;
+    if (loaded) { follow(); draw(); } if (at && Date.now() - at < 3000) return;
     try { await fetchAll(); if (document.body.dataset.view === 'admin') draw(); }
     catch (e) { if (!loaded) $('adList').innerHTML = `<div class="card pad"><p class="sub">${esc(e.message || 'Could not load the Access tab.')}</p></div>`; }
   }
+  /* on a wide screen the person's window stands beside the list instead of over it */
+  const wide = matchMedia('(min-width:1000px)'), docked = () => $('admodal').classList.contains('docked');
+  let was0 = '', isNew = false; // was0: what the form said when it was opened
+  const formNow = () => JSON.stringify([$('adName').value.trim(), $('adUser').value.trim(), lvl, [...$('adTabs').querySelectorAll('input:checked')].map(i => i.value)]);
+  const dirty = () => docked() && (cur || isNew) && formNow() !== was0;
+  function dock() {
+    const m = $('admodal'), s = m.querySelector('.sheet'), on = wide.matches; if (on === docked()) return;
+    if (on) { const up = !m.hidden; $('adSide').append(m); m.classList.remove('modal'); m.classList.add('docked'); s.setAttribute('role', 'group'); s.removeAttribute('aria-modal'); if (!up) { cur = null; isNew = false; } m.hidden = !up; }
+    else { document.body.append(m); m.classList.remove('docked'); m.classList.add('modal'); s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); m.hidden = true; }
+    side(); if (loaded) draw();
+  }
+  function side() {
+    $('adNone').hidden = !docked() || !$('admodal').hidden; if ($('adNone').hidden) return;
+    const t = new Date().toDateString(), seen = new Set(), l = (hist || []).filter(x => new Date(x.t).toDateString() === t && !seen.has(x.n) && seen.add(x.n));
+    $('adNone').innerHTML = '<div class="card pad"><p><b>Choose a person</b></p><p class="sub">Their access shows here, and you can change it.</p></div>' +
+      (l.length ? '<section class="card"><div class="dh"><h3>Logged in today</h3><a href="#logins">See all</a></div><ul>' + l.map(x => `<li>${BHBC_AV(x.n)}<b>${esc(x.n)}</b><small>${esc(new Date(x.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</small></li>`).join('') + '</ul></section>' : '');
+  }
+  const leave = () => !dirty() || confirm('Leave without saving the changes to ' + (cur ? cur.name : 'the new person') + '?');
+  // the window is done: on a wide screen it goes on with the same person as saved, or empties
+  function done(user) {
+    if (!docked()) { closeModal('admodal'); return; }
+    const p = user && people.find(x => x.user === user.toLowerCase().replace(/\s+/g, ' '));
+    if (p) open(p); else { cur = null; isNew = false; $('admodal').hidden = true; side(); draw(); }
+  }
+  // newer lists came in: the person shown follows, unless something is being changed
+  function follow() {
+    if (!docked()) return; side(); if (!cur || busy || dirty()) return;
+    const p = people.find(x => x.user === cur.user); if (!p) done(); else if (p !== cur && JSON.stringify(p) !== JSON.stringify(cur)) open(p); else cur = p;
+  }
   function draw() {
+    const f = document.activeElement && $('adList').contains(document.activeElement) ? document.activeElement.dataset.u : null;
     $('adFil').innerHTML = FIL.map(([k, n]) => { const c = people.filter(p => match(p, k)).length; return (k === 'locked' && !c && fil !== k) ? '' : `<button type="button" data-f="${k}" aria-pressed="${k === fil}">${n} ${c}</button>`; }).join('');
     const q = $('adSearch').value.trim().toLowerCase();
     const list = people.filter(p => match(p, fil) && (!q || p.name.toLowerCase().includes(q) || p.user.includes(q)))
@@ -55,12 +85,13 @@
       const note = p.locked ? '<small class="w">Locked out · too many wrong passwords</small>' : p.pw === 'code' ? '<small class="w">Reset code sent · not used yet</small>'
         : !p.last ? '<small class="w">Never logged in</small>' : `<small>${esc(p.user)} · ${esc(when(p.last))}</small>`;
       const tabs = p.level === 'super' ? [] : p.tabs;
-      return `<button class="adp" type="button" data-u="${esc(p.user)}">${BHBC_AVL(p.name)}<span class="adx2"><b>${esc(p.name)}</b>${note}` +
+      return `<button class="adp" type="button" data-u="${esc(p.user)}"${docked() && cur && cur.user === p.user ? ' aria-current="true"' : ''}>${BHBC_AVL(p.name)}<span class="adx2"><b>${esc(p.name)}</b>${note}` +
         (tabs.length ? `<span class="adtg">${tabs.map(t => `<i>${esc(TABN[t])}</i>`).join('')}</span>` : '') +
         (!inTeam(p.name) && team.length && p.level !== 'student' ? '<small class="w">Not on the Team tab</small>' : '') +
         `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
     }).join('') + '</div>';
     BHBC_PIC.rest($('adList'));
+    if (f) { const b = $('adList').querySelector(`[data-u="${CSS.escape(f)}"]`); if (b) b.focus({ preventScroll: true }); }
   }
 
   function drawLv() {
@@ -74,7 +105,7 @@
     w.textContent = moved ? 'Saving changes ' + cur.name + ' to ' + n + ' on every schedule and list too.' : back ? 'The schedules still say ' + back + '. Tap Save to change them to ' + n + '.' : 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
   }
   function open(p) {
-    cur = p || null; lvl = p ? p.level : 'user';
+    cur = p || null; isNew = !p; lvl = p ? p.level : 'user';
     $('adTitle').textContent = p ? p.name : 'Add a person';
     $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
       ' · ' + (p.pw === 'yes' ? 'has a password' : p.pw === 'code' ? 'reset code not used yet' : 'no password yet') : 'They make their own password the first time they log in with this user name.';
@@ -83,10 +114,12 @@
     const self = p && p.user === meUser();
     $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
-    drawLv(); nameWarn(); openModal('admodal', 'adName');
+    drawLv(); nameWarn(); $('adCancel').textContent = docked() && p ? 'Undo changes' : 'Cancel';
+    if (!docked()) { openModal('admodal', 'adName'); return; }
+    was0 = formNow(); $('admodal').hidden = false; side(); draw(); if (!p) $('adName').focus();
   }
   // the schedules and lists get the new name in the background; if this fails, the script does it with the next opening of the app
-  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { turn++; people = j.people; team = j.team; keep(); draw(); } } catch (e) { /* later */ } }
+  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { turn++; people = j.people; team = j.team; keep(); follow(); draw(); } } catch (e) { /* later */ } }
   async function run(btn, label, data, after) {
     if (busy) return; busy = true; const was = btn.textContent; btn.disabled = true; btn.textContent = label; $('adMsg').textContent = '';
     try {
@@ -97,13 +130,14 @@
     finally { busy = false; btn.disabled = false; btn.textContent = was; }
   }
 
-  $('adAdd').onclick = () => open(null);
+  $('adAdd').onclick = () => { if (!busy && leave()) open(null); };
   $('adSearch').oninput = draw;
   $('adFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; draw(); } };
-  $('adList').onclick = e => { const b = e.target.closest('[data-u]'); if (b) open(people.find(p => p.user === b.dataset.u)); };
+  $('adList').onclick = e => { const b = e.target.closest('[data-u]'); if (b && (!docked() || (!busy && leave()))) open(people.find(p => p.user === b.dataset.u)); };
   $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); nameWarn(); } };
   $('adName').oninput = nameWarn;
-  $('adCancel').onclick = () => closeModal('admodal');
+  $('adCancel').onclick = () => { if (!busy) done(cur && cur.user); };
+  wide.addEventListener('change', dock); dock();
   const same = (a, b) => a && b && ['name', 'userRaw', 'level'].every(k => a[k] === b[k]) && a.tabs.slice().sort().join() === b.tabs.slice().sort().join();
   $('adSave').onclick = async () => {
     const name = $('adName').value.trim(), user = $('adUser').value.trim();
@@ -111,33 +145,36 @@
     if (!user) { $('adMsg').textContent = 'Type a user name.'; $('adUser').focus(); return; }
     const tabs = [...$('adTabs').querySelectorAll('input:checked')].map(i => i.value);
     // the list may still be the copy from last time: look first if someone else changed this person since
-    if (cur && !sure && !busy) {
-      const b = $('adSave'), c = cur; busy = b.disabled = true; b.textContent = 'Saving…';
-      try { await fetchAll(); } catch (e) { /* no internet: saving says so */ }
-      busy = b.disabled = false; b.textContent = 'Save';
+    if (cur && !busy) {
+      const b = $('adSave'), c = cur;
+      if (!sure) {
+        busy = b.disabled = true; b.textContent = 'Saving…';
+        try { await fetchAll(); } catch (e) { /* no internet: saving says so */ }
+        busy = b.disabled = false; b.textContent = 'Save';
+      }
       if (cur !== c || $('admodal').hidden) return;
       const now = people.find(p => p.user === c.user);
-      if (sure && !same(now, c)) { if (now) open(now); $('adMsg').textContent = now ? 'Someone else just changed this person. This is the newest. Make your change again.' : 'This person was just removed by someone else.'; return; }
+      if (sure && !same(now, c)) { if (now) open(now); else if (docked()) { done(); toast('This person was just removed by someone else.'); return; } $('adMsg').textContent = now ? 'Someone else just changed this person. This is the newest. Make your change again.' : 'This person was just removed by someone else.'; return; }
     }
     const was = cur && cur.name;
     run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, j => {
-      closeModal('admodal'); toast(cur ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
+      const old = cur; done(user); toast(old ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
       if (j.link) { if (was) team = team.map(t => t.toLowerCase() === was.toLowerCase() ? name : t); draw(); link(); }
     });
   };
   $('adDel').onclick = () => {
     if (!cur || !confirm('Remove ' + cur.name + ' from the Access tab? They won’t be able to log in. Their name stays on the Team tab and the schedules.')) return;
-    const n = cur.name; run($('adDel'), 'Removing…', { op: 'del', user: cur.user }, () => { closeModal('admodal'); toast('Removed ' + n + '.'); });
+    const n = cur.name; run($('adDel'), 'Removing…', { op: 'del', user: cur.user }, () => { done(); toast('Removed ' + n + '.'); });
   };
   $('adOut').onclick = () => {
     if (!cur) return; const n = cur.name;
-    run($('adOut'), 'Signing out…', { op: 'signout', user: cur.user }, j => { closeModal('admodal'); toast(n + ' is signed out on ' + (j.n === 1 ? '1 device' : (j.n || 0) + ' devices') + '.'); });
+    run($('adOut'), 'Signing out…', { op: 'signout', user: cur.user }, j => { done(cur.user); toast(n + ' is signed out on ' + (j.n === 1 ? '1 device' : (j.n || 0) + ' devices') + '.'); });
   };
   $('adReset').onclick = () => {
     if (!cur || !confirm('Reset the password for ' + cur.name + '? Their old password stops working, and they’re signed out on every device.')) return;
     const p = cur;
     run($('adReset'), 'Resetting…', { op: 'reset', user: p.user }, j => {
-      closeModal('admodal'); lastCode = { name: p.name, user: p.userRaw || p.user, code: j.code };
+      done(p.user); lastCode = { name: p.name, user: p.userRaw || p.user, code: j.code };
       $('acTitle').textContent = 'New code for ' + p.name;
       $('acSub').textContent = 'Send it to ' + p.name + ' privately. It works once, for 48 hours.';
       $('acCode').textContent = j.code.slice(0, 3) + ' ' + j.code.slice(3);
@@ -175,9 +212,9 @@
   function drawHist() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0); let h = '', dy = '';
     const day = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); const n = Math.round((t0 - x) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : fmt(d, Object.assign({ weekday: 'long', month: 'long', day: 'numeric' }, d.getFullYear() === t0.getFullYear() ? {} : { year: 'numeric' })); };
-    hist.forEach(x => { const d = new Date(x.t), k = day(d); if (k !== dy) { h += (dy ? '</ul>' : '') + `<h3 class="nthd">${esc(k)}</h3><ul class="card ntlist">`; dy = k; }
+    hist.forEach(x => { const d = new Date(x.t), k = day(d); if (k !== dy) { h += (dy ? '</ul></section>' : '') + `<section class="lhday"><h3 class="nthd">${esc(k)}</h3><ul class="card ntlist">`; dy = k; }
       h += `<li class="ntrow new"><div class="lhr">${BHBC_AV(x.n)}<span class="ntb"><b>${esc(x.n)}</b></span><span class="lht">${esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</span></div></li>`; });
-    $('lhList').innerHTML = h ? h + '</ul>' : '<div class="card pad"><p>No log-ins yet.</p></div>';
+    $('lhList').innerHTML = h ? h + '</ul></section>' : '<div class="card pad"><p>No log-ins yet.</p></div>';
   }
 
   // fetched ahead, a moment after the app has opened, so the pages are ready before anyone taps Admin
