@@ -186,12 +186,14 @@
   const coming = c => d.les.filter(l => l.c === c && days(l.k) >= 0), past = c => d.les.filter(l => l.c === c && days(l.k) < 0 && !l.draft).reverse();
   const free1 = x => `<button type="button" class="ssrow" data-newl="${x.k}"><span class="ssdt">${fmt(day(x.k), { month: 'short' })}<b>${day(x.k).getDate()}</b></span><span class="sst"><b>No lesson yet</b><small>${esc(whoYou(x.c, x.k))}</small></span><em>Add</em></button>`;
 
+  const cols = (a, b) => a && b ? `<div class="ss2"><div>${a}</div><div>${b}</div></div>` : a + b; // beside each other on wide screens
+
   function drawHome() {
     if (!d.cls.length) return card('<p>Your class is not ready yet.</p><p class="sub">Please ask your teacher.</p>');
-    return todoCard(todo()) + d.cls.map(c => {
+    return todoCard(todo()) + '<div class="ssgrid">' + d.cls.map(c => {
       const next = coming(c).find(l => !l.draft), kids = d.mine.filter(k => k.c === c).map(k => k.n);
       return `<div class="card sscl"><a class="ssin" href="${href(c)}"><span class="ssch"><b>${NAME[c]}</b><small>${AGES[c]}</small></span><small>${esc(teaches(c) ? 'You teach this class' + (kids.length ? '. ' + kids.join(' and ') + ' is in it' : '') : kids.join(' and '))}</small></a>${next ? row(next, (soon(next.k) || long(next.k)) + '. ' + who(next)) : `<a class="ssrow" href="${href(c)}"><span class="sst"><small>No coming lesson yet</small></span>${CHEV}</a>`}</div>`;
-    }).join('');
+    }).join('') + '</div>';
   }
   function drawLessons() {
     const up = coming(W.c), old = past(W.c), t = teaches(W.c), none = t ? open5(W.c) : []; let out = '';
@@ -208,23 +210,22 @@
       if (up.length > 1) out += head('Coming lessons') + `<div class="card">${up.slice(1).map(x => row(x, [x.pas, who(x)].filter(Boolean).join('. '))).join('')}</div>`;
     }
     if (!t) out += todoCard(todo(W.c).filter(x => x.l !== up[0]));
-    if (old.length) out += head('Past lessons') + `<div class="card">${old.map(l => row(l, t && l.hand ? count(l) : [l.pas, who(l)].filter(Boolean).join('. '))).join('')}</div>`;
-    return out;
+    return cols(out, !old.length ? '' : head('Past lessons') + `<div class="card">${old.map(l => row(l, t && l.hand ? count(l) : [l.pas, who(l)].filter(Boolean).join('. '))).join('')}</div>`);
   }
   function drawLesson() {
     const l = d.les.find(x => x.id === W.l); if (!l) return card('<p>This lesson is no longer here.</p>');
     const pics = l.files.filter(isPic), docs = l.files.filter(f => !isPic(f)), t = teaches(l.c);
-    return `<article class="card">${pics[0] ? `<button type="button" class="sscover wait" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}">${photo(l, pics[0])}</button>` : ''}
+    const post = `<article class="card">${pics[0] ? `<button type="button" class="sscover wait" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}">${photo(l, pics[0])}</button>` : ''}
       <div class="ssin"><h2>${esc(l.title)}</h2><small>${l.draft ? 'Draft. ' : ''}${esc([long(l.k), l.pas].filter(Boolean).join('. '))}</small><small>${esc(who(l))}</small>
       ${l.verse ? `<blockquote>${esc(l.verse)}<small>Memory verse</small></blockquote>` : ''}${l.text ? `<div class="sstext">${links(l.text)}</div>` : ''}</div>
       ${pics.length > 1 ? `<div class="sspics">${pics.slice(1).map((f, i) => `<button type="button" class="wait" data-ph="${i + 1}" aria-label="Open photo ${i + 2} of ${pics.length}">${photo(l, f)}</button>`).join('')}</div>` : ''}
       ${l.yt ? `<div class="svvf pcvid ssvid"><button type="button" data-play aria-label="Play the video"><img src="https://i.ytimg.com/vi/${encodeURIComponent(l.yt)}/hqdefault.jpg" alt=""><span class="pcplay" aria-hidden="true"></span></button></div>` : ''}
       ${docs.map((f, i) => `<button type="button" class="ssrow" data-doc="${i}">${DOC}<span class="sst"><b>${esc(f.name.replace(/\.\w{2,5}$/, ''))}</b><small>${kind(f)}</small></span><em>Download</em></button>`).join('')}
-      <div class="ssby">Posted by ${esc(tn(l.by))}</div></article>
-      ${l.act ? `<div class="card"><div class="ssin"><h3>Activity at home</h3>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}<div class="sstext">${links(l.act)}</div>${l.hand && !l.draft ? mineIn(l).filter(k => !work(l, k)).map(k => `<button type="button" class="dark sshand" data-hand="${esc(k.id)}">${l.hand === 'w' ? 'Write the answer' : l.hand === 'v' ? 'Hand in a video clip' : 'Hand in a photo'}${mineIn(l).length > 1 ? ', ' + esc(k.n) : ''}</button>`).join('') : ''}</div>
+      <div class="ssby">Posted by ${esc(tn(l.by))}</div></article>`;
+    const home = `${l.act ? `<div class="card"><div class="ssin"><h3>Activity at home</h3>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}<div class="sstext">${links(l.act)}</div>${l.hand && !l.draft ? mineIn(l).filter(k => !work(l, k)).map(k => `<button type="button" class="dark sshand" data-hand="${esc(k.id)}">${l.hand === 'w' ? 'Write the answer' : l.hand === 'v' ? 'Hand in a video clip' : 'Hand in a photo'}${mineIn(l).length > 1 ? ', ' + esc(k.n) : ''}</button>`).join('') : ''}</div>
         ${t && !l.draft && (l.hand || d.work.some(w => w.l === l.id)) ? `<a class="ssrow" href="${href(l.c, 'lessons', l.id, 1)}">${PEN}<span class="sst"><b>Handed in</b><small>${count(l)}${toCheck(l).length ? '. ' + toCheck(l).length + ' to check' : ''}</small></span><em>${toCheck(l).length ? 'Check' : 'Open'}</em></a>` : ''}</div>` : ''}
-      ${mineIn(l).map(k => work(l, k)).filter(Boolean).map(w => drawWork(l, w)).join('')}
-      ${t ? `<div class="ssed"><button class="linkb" type="button" data-edit>Change lesson</button><button class="linkb ghostwarn" type="button" data-del>Delete</button></div>` : ''}`;
+      ${mineIn(l).map(k => work(l, k)).filter(Boolean).map(w => drawWork(l, w)).join('')}`.trim(), ed = `${t ? `<div class="ssed"><button class="linkb" type="button" data-edit>Change lesson</button><button class="linkb ghostwarn" type="button" data-del>Delete</button></div>` : ''}`;
+    return home ? cols(post, home + ed) : post + ed;
   }
   const pics = w => w.files.some(isClip) ? clipTile(w, w.files.find(isClip)) : w.files.map((f, i) => `<button type="button" class="wait" data-wp="${i}" data-wk="${esc(w.id)}" aria-label="Open photo ${i + 1} of ${w.files.length}">${photo({ id: w.id }, f, '', true)}</button>`).join('');
   // one's own child's work: what was handed in, then the stars and the note
@@ -239,23 +240,23 @@
     const kids = kidsIn(l.c), gone2 = d.work.filter(w => w.l === l.id && !kids.some(k => k.id === w.k)).map(w => ({ id: w.k, n: w.n, moved: true })), all = kids.concat(gone2);
     const nw = all.filter(k => (work(l, k) || { cat: 1 }).cat === 0), done = all.filter(k => (work(l, k) || {}).cat), not = kids.filter(k => !work(l, k));
     const said = l.rem && Date.now() - l.rem < 12 * 36e5;
-    return head('Activity at home', count(l)) + `<div class="card ssin"><div class="sstext sstop">${links(l.act)}</div>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}</div>` +
-      (nw.length ? head('To check') + `<div class="card">${nw.map(k => { const w = work(l, k); return `<div class="sswc">${w.files.some(isClip) ? `<div class="sswth"><button type="button" class="ssclip" data-stars="${esc(k.id)}" aria-label="Open the video clip of ${esc(w.n)}">${PLAY}<span>Video clip</span></button></div>` : w.files.length ? `<div class="sswth">${pics(w).replace(/<\/button>[\s\S]*/, '</button>')}${w.files.length > 1 ? `<small>${w.files.length} photos</small>` : ''}</div>` : ''}<div><b>${esc(w.n)}</b><small>${esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}<button type="button" class="linkb" data-stars="${esc(k.id)}">Give stars and a note</button></div></div>`; }).join('')}</div>` : '') +
+    return cols(head('Activity at home', count(l)) + `<div class="card ssin"><div class="sstext sstop">${links(l.act)}</div>${l.due ? `<small>Due ${esc(long(l.due))}</small>` : ''}</div>` +
+      (nw.length ? head('To check') + `<div class="card">${nw.map(k => { const w = work(l, k); return `<div class="sswc">${w.files.some(isClip) ? `<div class="sswth"><button type="button" class="ssclip" data-stars="${esc(k.id)}" aria-label="Open the video clip of ${esc(w.n)}">${PLAY}<span>Video clip</span></button></div>` : w.files.length ? `<div class="sswth">${pics(w).replace(/<\/button>[\s\S]*/, '</button>')}${w.files.length > 1 ? `<small>${w.files.length} photos</small>` : ''}</div>` : ''}<div><b>${esc(w.n)}</b><small>${esc(when(w.at))}</small>${w.text ? `<div class="sstext">${links(w.text)}</div>` : ''}<button type="button" class="linkb" data-stars="${esc(k.id)}">Give stars and a note</button></div></div>`; }).join('')}</div>` : ''),
       (done.length ? head('Checked') + `<div class="card">${done.map(k => { const w = work(l, k); return `<button type="button" class="ssrow" data-stars="${esc(k.id)}">${face(w.n)}<span class="sst"><b>${esc(w.n)}</b>${waits(w.id) ? '<small>Saving…</small>' : w.note ? `<small>${esc(cut(w.note, 60))}</small>` : ''}</span>${starsOf(w.stars) || '<em>Open</em>'}</button>`; }).join('')}</div>` : '') +
       (not.length ? head('Not yet') + `<div class="card">${not.map(k => `<button type="button" class="ssrow" data-stars="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small></span><em>Given in class</em></button>`).join('')}</div>` : '') +
-      (not.length && l.hand ? said ? '<p class="sub ssnote">A reminder was sent today.</p>' : `<button type="button" class="linkb" data-rem>${esc(not.length > 3 ? 'Remind the parents of ' + not.length + ' children' : 'Remind the parents of ' + list(not.map(k => k.n)))}</button>` : '');
+      (not.length && l.hand ? said ? '<p class="sub ssnote">A reminder was sent today.</p>' : `<button type="button" class="linkb" data-rem>${esc(not.length > 3 ? 'Remind the parents of ' + not.length + ' children' : 'Remind the parents of ' + list(not.map(k => k.n)))}</button>` : ''));
   }
   function drawNews() {
     const l = d.news.filter(n => n.c === W.c), t = teaches(W.c);
     if (!l.length) return card(`<p>No class news yet.</p><p class="sub">${t ? 'Tap Write news to tell the parents something.' : 'News from the teachers shows here.'}</p>`);
-    return l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(tn(n.by))}</b><small>${waits(n.id) ? 'Saving…' : esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('');
+    return '<div class="ssgrid">' + l.map(n => `<article class="card ssin"><div class="pcby">${window.BHBC_AV ? BHBC_AV(n.by) : ''}<span><b>${esc(tn(n.by))}</b><small>${waits(n.id) ? 'Saving…' : esc(when(n.at))}</small></span></div><div class="sstext">${links(n.text)}</div>${t ? `<div class="ssed"><button class="linkb" type="button" data-nedit="${esc(n.id)}">Change</button><button class="linkb ghostwarn" type="button" data-ndel="${esc(n.id)}">Delete</button></div>` : ''}</article>`).join('') + '</div>';
   }
   const TONE = ['#8a2f3d', '#2f6f8a', '#3b7d3a', '#7a3b8a', '#8a6a1f', '#2f8a72'];
   const face = n => `<span class="ssav" style="background:${TONE[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % TONE.length]}" aria-hidden="true">${esc(n.slice(0, 2).toUpperCase())}</span>`;
   function drawKids() {
     const l = (d.kids || []).filter(k => k.c === W.c).sort((a, b) => a.n.localeCompare(b.n));
     if (!l.length) return card('<p>No children yet.</p><p class="sub">Tap Add child. Then the parents you choose can open this class.</p>');
-    return head(plural(l.length, 'child', 'children'), AGES[W.c]) + `<div class="card">${l.map(k => `<button type="button" class="ssrow" data-kid="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(waits(k.id) ? 'Saving…' : k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small>${k.u ? '<small>Has own log-in</small>' : ''}</span><em>Change</em></button>`).join('')}</div><p class="sub ssnote">Only teachers see this list. Parents see only their own child’s class.</p>`;
+    return head(plural(l.length, 'child', 'children'), AGES[W.c]) + `<div class="card sskids">${l.map(k => `<button type="button" class="ssrow" data-kid="${esc(k.id)}">${face(k.n)}<span class="sst"><b>${esc(k.n)}</b><small>${esc(waits(k.id) ? 'Saving…' : k.p.length ? (k.p.length > 1 ? 'Parents: ' : 'Parent: ') + k.p.join(', ') : 'No parent linked yet')}</small>${k.u ? '<small>Has own log-in</small>' : ''}</span><em>Change</em></button>`).join('')}</div><p class="sub ssnote">Only teachers see this list. Parents see only their own child’s class.</p>`;
   }
 
   $('scBody').addEventListener('click', async e => {

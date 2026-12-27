@@ -43,6 +43,14 @@
   }
 
   /* ---------- pick ---------- */
+  // wide screens: the songs and the file stand beside each other, so there is no second step
+  const wide = matchMedia('(min-width:1000px)');
+  function both() {
+    const w = wide.matches; $('tlNone').hidden = !w || !!picks.length;
+    if (w) { $('tlPick').hidden = $('tlMake').hidden = false; first(); } else if (!$('tlPick').hidden) $('tlMake').hidden = true;
+  }
+  const first = () => { if (!named) name = 'Sunday Worship, ' + fmt(nextSunday(), { month: 'long', day: 'numeric' }); if ($('tlName').value !== name && document.activeElement !== $('tlName')) $('tlName').value = name; };
+  wide.addEventListener('change', () => { if (!wide.matches) $('tlPick').hidden = false; draw(); });
   function draw() {
     const usable = !!songs && state !== 'old', L = type === 'l';
     $('tlTypeL').setAttribute('aria-pressed', String(L)); $('tlTypeC').setAttribute('aria-pressed', String(!L));
@@ -51,7 +59,7 @@
     const have = KEYS.filter(k => usable && songs.some(s => s.k === k)).concat(usable ? [...new Set(songs.map(s => s.k))].filter(k => k && !KEYS.includes(k)).sort() : []);
     if (fil && !have.includes(fil)) fil = '';
     $('tlKeys').innerHTML = have.length ? ['', ...have].map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === fil}">${k ? esc(k) : 'All keys'}</button>`).join('') : '';
-    $('tlKeys').hidden = !have.length; list(); bar(); if (!held) order();
+    $('tlKeys').hidden = !have.length; list(); bar(); both(); if (!held) order();
   }
   function setType(t) { if (t === type) return; type = t; use(); keepPicks(); fil = ''; stale(); draw(); if (!asked[t]) get(); }
   $('tlTypeL').onclick = () => setType('l'); $('tlTypeC').onclick = () => setType('c');
@@ -65,13 +73,13 @@
     box.innerHTML = '<div class="card">' + rows.map(s => `<div class="tlrow"><label><input type="checkbox" value="${esc(s.id)}"${picks.includes(s.id) ? ' checked' : ''}><span>${esc(s.n)}</span></label>` +
       (type === 'l' ? '' : `<button type="button" data-key="${esc(s.id)}" class="${s.k ? '' : 'none'}" aria-label="Key of ${esc(s.n)}: ${s.k ? esc(s.k) : 'not set'}. Change">${s.k ? esc(s.k) : 'Key'}</button>`) + '</div>').join('') + '</div>';
   }
-  function bar() { $('tlBar').hidden = !picks.length; $('tlCount').textContent = plural(picks.length, 'song') + ' picked'; }
+  function bar() { $('tlBar').hidden = !picks.length || wide.matches; $('tlNone').hidden = !wide.matches || !!picks.length; $('tlCount').textContent = plural(picks.length, 'song') + ' picked'; }
   $('tlSearch').oninput = list;
   $('tlKeys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { fil = b.dataset.k; draw(); const n = [...$('tlKeys').children].find(x => x.dataset.k === fil); if (n) n.focus(); } };
   $('tlList').addEventListener('change', e => {
     const id = e.target.value;
     if (e.target.checked) { if (picks.length >= MAX) { e.target.checked = false; toast('Up to ' + MAX + ' songs in one file.'); return; } picks.push(id); } else picks = picks.filter(x => x !== id);
-    keepPicks(); bar();
+    keepPicks(); bar(); if (wide.matches) { stale(); order(); }
   });
   $('tlList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -82,8 +90,9 @@
   /* ---------- order and make ---------- */
   const nextSunday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return d; };
   function step(make) {
+    if (wide.matches) { list(); bar(); order(); return; }
     $('tlPick').hidden = make; $('tlMake').hidden = !make; if (!make) { list(); bar(); }
-    if (make) { if (!named) name = 'Sunday Worship, ' + fmt(nextSunday(), { month: 'long', day: 'numeric' }); $('tlName').value = name; order(); }
+    if (make) { first(); $('tlName').value = name; order(); }
     scrollTo(0, 0);
   }
   $('tlNext').onclick = () => { step(true); $('tlBack').focus({ preventScroll: true }); };
@@ -104,7 +113,7 @@
   // take a song out, with a way back
   function remove(id, after) {
     const at = picks.indexOf(id), t = type, s = byId(id); if (at < 0) return;
-    reorder(() => { picks = picks.filter(x => x !== id); }); if (!picks.length) step(false); after();
+    reorder(() => { picks = picks.filter(x => x !== id); }); if (!picks.length) step(false); else if (wide.matches) list(); after();
     toastAction(s.n + ' removed.', 'Undo', () => {
       if (t !== type || picks.includes(id) || picks.length >= MAX) return;
       reorder(() => { picks.splice(Math.min(at, picks.length), 0, id); }); if (!$('tlPick').hidden) { list(); bar(); } after();
@@ -155,7 +164,7 @@
       all.forEach((l, i) => { l.querySelector('i').textContent = 1 + (i === from ? to : i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i); });
     };
     // scrolls near an edge, when moving toward it
-    const tick = () => { const v = y < 120 && y < y1 - 12 ? -(120 - y) / 8 : y > innerHeight - 130 && y > y1 + 12 ? (y - innerHeight + 130) / 8 : 0; if (v) { const b = scrollY; scrollBy(0, v); if (scrollY !== b) go(); } raf = requestAnimationFrame(tick); };
+    const tick = () => { const v = wide.matches ? 0 : y < 120 && y < y1 - 12 ? -(120 - y) / 8 : y > innerHeight - 130 && y > y1 + 12 ? (y - innerHeight + 130) / 8 : 0; if (v) { const b = scrollY; scrollBy(0, v); if (scrollY !== b) go(); } raf = requestAnimationFrame(tick); };
     const move = v => {
       if (v.pointerId !== e.pointerId) return; y = v.clientY;
       if (held) return go();

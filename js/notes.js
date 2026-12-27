@@ -22,7 +22,7 @@ window.BHBC_NOTE = (function () {
   const round = k => `<i class="ntic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg></i>`;
   const row = x => `<li class="ntrow${x.fresh ? ' new' : ''}"><button type="button" class="ntgo" data-nt="${esc(x.k + '|' + x.id)}">${x.by && window.BHBC_AV ? BHBC_AV(x.by) : round(x.ic || x.k)}<span class="ntb"><b>${esc(x.t)}</b>${x.s.filter(Boolean).map(l => `<small>${esc(l)}</small>`).join('')}</span>` +
     `${x.act ? `<span class="ntact">${esc(x.act)}</span>` : ''}${x.fresh ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</button>${x.btns && x.btns.length ? `<div class="ntbtns">${x.btns.map((b, i) => `<button type="button" class="linkb" data-ntb="${i}" data-of="${esc(x.k + '|' + x.id)}">${esc(b[0])}</button>`).join('')}</div>` : ''}</li>`;
-  const sec = (name, l) => l.length ? `<h3 class="nthd">${name}</h3><ul class="card ntlist">${l.map(row).join('')}</ul>` : '';
+  const sec = (name, l) => l.length ? `<section><h3 class="nthd">${name}</h3><ul class="card ntlist">${l.map(row).join('')}</ul></section>` : '';
   function draw() {
     if (document.body.dataset.view !== 'notes') return;
     const l = all().sort((a, b) => b.at - a.at), now = l.filter(x => x.fresh), old = l.filter(x => !x.fresh).slice(0, 60);

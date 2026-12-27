@@ -33,7 +33,7 @@
       `<div class="prb">${act ? `<button type="button" class="linkb" data-do="${act[0]}">${esc(act[1])}</button>` : ''}${r.st !== 'done' ? files(r) : ''}${r.st === 'printing' ? '<button type="button" class="linkb prq" data-do="sent">Move back</button>' : ''}</div></div></li>`;
   }
   const outRow = o => `<li class="prr" data-out="${o.n}">${box(o.r)}<div class="prx"><div class="prh"><b>${esc(o.r.t)}</b><span class="prs">${o.bad ? 'Not sent' : 'Sending…'}</span></div>${small([specs(o.r), o.bad || need(o.r)])}${o.bad ? '<div class="prb"><button type="button" class="linkb" data-again>Try again</button><button type="button" class="linkb prq" data-forget>Remove</button></div>' : ''}</div></li>`;
-  const list = (name, l, row) => l.length ? `<h3 class="nthd">${name}</h3><ul class="card prl">${l.map(row).join('')}</ul>` : '';
+  const list = (name, l, row) => l.length ? `<section><h3 class="nthd">${name}</h3><ul class="card prl">${l.map(row).join('')}</ul></section>` : '';
   const soon = (a, b) => (a.need ? +dOf(a.need) : 9e15) - (b.need ? +dOf(b.need) : 9e15) || a.at - b.at;
   function draw() {
     if (document.body.dataset.view !== 'print' || !d) return;

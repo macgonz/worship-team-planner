@@ -336,6 +336,7 @@
   <div class="vhead">
     <div><h2>Calendar</h2></div>
   </div>
+  <div class="clmain">
   <div class="clcover">
     <div class="cltop"><h3 class="clmon" id="clMon" aria-live="polite"></h3><p id="clCnt"></p></div>
     <div class="mnav"><button class="arr2" id="clPrev" aria-label="Previous month">‹</button><button class="arr2" id="clNext" aria-label="Next month">›</button><button id="clToday">Today</button><button id="clAdd" hidden>+ Add</button></div>
@@ -343,8 +344,10 @@
   <div class="card clgrid" id="clGrid"></div>
   <div class="clfilt" id="clFilt" role="group" aria-label="Show"></div>
   <div class="clsum"><button id="clSum"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download Summary</button></div>
+  </div>
+  <div class="clright"><div class="desk" id="clSide" aria-live="polite"></div>
   <div id="clList"></div>
-  <p class="clfoot"><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p>
+  <p class="clfoot"><button class="linkb" id="clIcs">Add this month to my phone’s calendar (.ics)</button></p></div>
 </section>
 
 <section id="p-finance" class="view" hidden>
@@ -366,6 +369,7 @@
 <section id="p-announce" class="view" hidden>
   <div class="anbar"><div class="anchips" id="anFil" role="group" aria-label="Show"></div><button class="pri" id="anAdd" type="button" hidden>+ Create</button></div>
   <div id="anList"><div class="card pad"><p class="sub">Loading…</p></div></div>
+  <aside class="desk" id="anSide"></aside>
 </section>
 <section id="p-pastor" class="view" hidden>
   <div id="pcHome">
@@ -401,6 +405,7 @@
   </div>
   <div id="tlMake" hidden>
     <button class="tlback" id="tlBack" type="button">Pick songs</button>
+    <div class="card pad" id="tlNone" hidden><h3>Your file</h3><p class="sub">Tick the songs you need. They show here, ready to put in one Word or PDF file.</p></div>
     <div class="card pad tlform">
       <label for="tlName">File name</label>
       <input id="tlName" maxlength="90" autocomplete="off">

@@ -270,3 +270,95 @@
  .docked .sheet>.lbl{grid-area:6/1}.docked #adLv{grid-area:7/1}.docked #adTabsBox{grid-area:6/2/8/3}
  .docked #adMsg{grid-row:8}.docked .sfoot{grid-row:9}.docked .adx{grid-row:10}
 }
+
+/* ---------- Calendar, Hopefuls, Notifications, Search ---------- */
+@media(min-width:1000px){
+ :root:root body:is([data-tab=calendar],[data-tab=ministries],[data-view=notes],[data-view=find],[data-view=person]) main .secbar,:root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=sschool],[data-view=print]) main .secbar,
+ :root:root main .wrap>:is(#p-calendar,#p-announce,#p-pastor,#p-tools,#p-sschool,#p-print,#p-notes,#p-find,#p-person){max-width:none}
+ :is(#p-announce,#p-pastor,#p-tools,#p-sschool,#p-print) .anbar{max-width:none}
+
+ /* Announcement: the posts, beside them the titles and the coming church events */
+ #p-announce:not([hidden]){display:grid;grid-template-columns:minmax(0,760px) 330px;gap:0 24px;align-items:start}
+ #p-announce>.anbar{grid-column:1/-1}#anList{min-width:0}.ancard{max-width:none;padding:20px 22px;margin-bottom:16px;scroll-margin-top:20px}.ancard:focus{outline:0}
+ #anSide{display:grid;gap:20px;position:sticky;top:20px}
+ #p-announce:has(#anSide:empty){grid-template-columns:minmax(0,760px)}
+ .desk .dann b{font-weight:500;overflow-wrap:anywhere}.dann span,.dturn>button>span:last-child{min-width:0;overflow-wrap:anywhere}
+
+ /* Preacher's Corner: posts as cards beside each other; an open post has its comments at its side */
+ #pcHome,#pcRead{max-width:none}
+ #pcList:has(.pccard){display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:20px;align-items:start}
+ #pcList .pccard{margin:0}.pccard .pcm:empty{display:none}
+ #pcList .pcpic,#pcList .pcv.tall{aspect-ratio:16/9;max-height:none;background:var(--soft)}#pcList .pcpic img:not(.wait){height:100%;max-height:none}#pcList .pcv{background:#0d111a}
+ #pcRead:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto auto auto auto 1fr;gap:0 24px;align-items:start}
+ #pcRead .tlback{grid-column:1/-1;justify-self:start}#pcBody{grid-area:2/1/6/2;min-width:0}#pcCm{grid-area:2/2;min-width:0}#pcCBox{grid-area:3/2}#pcCErr{grid-area:4/2}
+ #pcCm .sech{margin-top:0}#pcRead:has(#pcCBox[hidden]){grid-template-columns:minmax(0,820px)}
+ .pcpost{margin:0}.pcpost .pcin{padding:22px 28px 20px}.pcpost h2{font-size:26px}.pctext{max-width:70ch}
+ #pcBody .pccover img{max-height:62vh}
+
+ /* Worship Team Tools: the songs, beside them the file */
+ #p-tools:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:0 24px;align-items:start}
+ #p-tools :is(#tlPick,#tlMake){max-width:none;min-width:0}
+ #tlMake{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}#tlMake>.card{margin:0;box-shadow:none}#tlMake{border-radius:6px;box-shadow:var(--shadow);background:var(--card)}
+ #tlMake>.tlback,#tlMake:has(#tlNone:not([hidden]))>.tlform{display:none}
+ #tlOrder,#tlOrder li{border-radius:6px}
+ #tlNone h3{margin:0 0 4px;font-size:16px;font-weight:600}
+ .tlrow label{min-height:48px;font-size:15px}
+
+ /* Children's Sunday School */
+ #scBody .ss2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 24px;align-items:start}#scBody .ss2>div{min-width:0}
+ #scBody .ssgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}#scBody .ssgrid>.card{margin:0}
+ #scBody .sshd{margin-top:4px}#scBody .card+.sshd{margin-top:20px}
+ #scBody article.card:not(.ssin){margin-bottom:14px}#scBody .ss2 .ssin{padding:18px 22px}#scBody .ss2 .sscover{max-height:62vh}
+ #scBody .sskids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}:root:root #scBody .sskids>.ssrow,:root:root #scBody .sskids>.ssrow:first-child{border-top:1px solid var(--line);margin-top:-1px}
+ #scBody>.card,#scBody>article,#scBody>.sshd{max-width:900px}#scBody>.sskids,#scBody>.sshd:has(+.sskids){max-width:none}
+
+ /* Printing Request and Notifications: each list is a column */
+ :is(#prBody,#noBody):has(>section~section){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+ :is(#prBody,#noBody)>.card,:is(#prBody,#noBody)>p{grid-column:1/-1}
+ :is(#prBody,#noBody):not(:has(>section~section))>*{max-width:900px}
+ #prBody>.card.pad:has(~section){margin-bottom:18px}:is(#prBody,#noBody)>section{min-width:0}:is(#prBody,#noBody) .nthd{margin-top:4px}
+ #p-notes .ntbar{max-width:none}
+
+ /* Search */
+ .fiq{max-width:520px}
+ #fiList .ntlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}:root:root #fiList .ntrow{border-top:1px solid var(--line);margin-top:-1px}
+ :root:root body #fiList .ntgo{height:100%}
+
+ /* another person's page: like Me */
+ #peBody:not(:empty){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}#peBody>*{min-width:0}
+ #peBody>:is(.mewho,.verse){grid-column:1/-1}
+ :root:root #p-person .mewho{flex-direction:row;align-items:flex-end;gap:24px;margin:0 0 14px;padding-top:62px;text-align:left}#p-person .mewb{flex:1;width:auto}
+ :root:root #p-person .ppic{width:136px;height:136px}:root:root #p-person #peBody .mewb h2{margin:0;font-size:29px}:root:root #p-person #peBody .mewb p{margin:4px 0 10px;max-width:none}
+ #p-person .verse{max-width:none;margin:0 0 20px;padding:0;text-align:left}:root:root #p-person .vft{justify-content:flex-start;margin-left:0;padding-left:0}:root:root #p-person .vft .vrf{margin-left:0}
+ #peBody>.hero{grid-column:1;grid-row:3/5;margin:0!important}#peBody:not(:has(>.verse))>.hero{grid-row:2/4}
+ #peBody>.hero~.sech{grid-column:2;margin:0 2px!important}#peBody>.hero~.card{grid-column:2;margin-top:0}
+ #peBody:not(:has(>.hero))>*{grid-column:1/-1}
+}
+@media(min-width:1000px) and (max-width:1179px){
+ #p-announce:not([hidden]){grid-template-columns:minmax(0,1fr) 270px}
+ #pcRead:not([hidden]){grid-template-columns:minmax(0,1fr) 290px}#p-tools:not([hidden]){grid-template-columns:minmax(0,1fr) 340px}
+ #fiList .ntlist{grid-template-columns:repeat(2,minmax(0,1fr))}#pcList:has(.pccard){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1180px){
+ #p-calendar .clfilt{gap:0 22px} /* Calendar: the month, beside it the open day and what is coming */
+ #p-calendar:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:0 20px;align-items:start}
+ .clmain,.clright{min-width:0}.clcover{border-radius:6px 6px 0 0}
+ #p-calendar .clday{min-height:108px}
+ #p-calendar .clday:nth-of-type(n).sel,#p-calendar .clday.sel:hover{background:light-dark(#FFE9D8,#3a2a1c);color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+ #p-calendar .clday.sel :is(.clmini span,.clmini small){color:var(--ink)}
+#p-calendar .clsum{margin:0;text-align:left}#p-calendar .clsum,#p-calendar .clsum button{justify-content:flex-start}
+ #clSide:not(:empty){margin-bottom:20px}
+ #clSide .clband{display:block;background:var(--card);color:var(--ink);border-radius:6px;box-shadow:var(--shadow)}
+ #clSide .clin{padding:16px 18px 8px}#clSide .clin h4{color:var(--ink);font-size:17px}#clSide .clin h4 small{color:var(--mute);font-size:14px}#clSide .clin p{color:var(--mute)}
+ #clSide .clevs{grid-template-columns:minmax(0,1fr)}
+ :root:root #clSide .clrow2,:root:root #clSide .clrow2:hover{color:var(--ink)}:root:root #clSide .clrow2 .clwhat small{color:var(--mute)}
+ :root:root #clSide .clband :is(#clAddDay,.joinb,.joinb:hover){color:var(--peachink)!important}
+ #p-calendar #clList{display:block}
+ .clmonth{margin:0;padding:0 0 4px;overflow:hidden}.clmonth h3{margin:0;padding:16px 18px 10px;font-size:16px;font-weight:600}.clmonth>p{margin:0;padding:0 18px 14px;color:var(--mute);font-size:14.5px}
+ .clmonth .clearly{margin:-8px 0 4px;padding:0 18px;min-height:44px;font-size:14px}
+ #p-calendar .clmonth .clrow{gap:14px;min-height:56px;padding:9px 18px;border:0;border-top:1px solid var(--line);box-shadow:none}#p-calendar .clmonth .clrow.past{color:var(--mute)}.clmonth .clrow:focus-visible{outline-offset:-3px}
+ .cldt{flex:none;width:34px;text-align:center;line-height:1.2}.cldt b{display:block;font-size:18px;font-weight:600}.cldt small{font-size:12.5px;color:var(--mute)}
+ .clmonth .clwhat{min-width:0}.clmonth .clwhat b{display:block;font-size:14.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}.clmonth .clwhat small{display:block;font-size:13px;color:var(--mute)}
+ #p-calendar .clfoot{text-align:left;margin:8px 0 0}#p-calendar .clfoot .linkb{min-height:44px;padding:0;text-align:left;font-size:14px}
+ .clmonth .merole{padding:0;background:none;color:var(--ink);font-size:13px;font-weight:600}
+}

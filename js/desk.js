@@ -1,5 +1,6 @@
 /* Wide screens (1000px and up): what stands beside the main column. Phones never see or draw these.
-   Me: who I serve with, a small month and the latest news. Worship Team, Sunday: the other Sundays of the month and my next turns. */
+   Me: who I serve with, a small month and the latest news. Worship Team, Sunday: the other Sundays of the month and my next turns.
+   Announcement: the titles and the coming church events. */
 'use strict';
 (function () {
   if (!(window.BHBC && BHBC.online)) return;
@@ -67,7 +68,22 @@
   }
   $('sunSide').addEventListener('click', e => { const b = e.target.closest('[data-sun]'); if (b) BHBC_SUN.go(+b.dataset.sun); });
 
-  window.BHBC_DESK = { me, sun };
-  const again = () => { if (window.BHBC_HOME) BHBC_HOME.render(); try { sun(); } catch (e) { /* no schedule yet */ } };
+  /* ---------- Announcement: the titles to go to, and what is coming in the church ---------- */
+  let anns = [];
+  function ann(rows) {
+    if (rows) anns = rows; const el = $('anSide'); if (!wide.matches) { el.textContent = ''; return; }
+    const t = today0(), to = new Date(t); to.setDate(to.getDate() + 60); const had = new Set();
+    const ev = window.BHBC_CAL ? BHBC_CAL.between(t, to).filter(o => (o.kind === 'church' || o.kind === 'feed') && dOf(o.k0) >= t).sort((a, b) => dOf(a.k0) - dOf(b.k0) || (a.s < b.s ? -1 : 1)).filter(o => !had.has(o.t) && had.add(o.t)).slice(0, 5) : [];
+    put(el, (anns.length > 1 ? '<section class="card dann"><div class="dh"><h3>On this page</h3></div>' + anns.slice(0, 12).map(a => `<button type="button" data-ann="${esc(a.id)}" data-f="a${esc(a.id)}"><span><b>${esc(a.title)}</b><small>${esc(a.st === 'draft' ? 'Draft' : BHBC_POST.when(a.at))}</small></span></button>`).join('') + '</section>' : '') +
+      (ev.length ? '<section class="card dturn"><div class="dh"><h3>Coming in the church</h3><a href="#calendar">Calendar</a></div>' + ev.map((o, i) => `<button type="button" data-day="${o.k0}" data-f="e${i}"><span class="dday"><b>${dOf(o.k0).getDate()}</b><small>${esc(fmt(dOf(o.k0), { month: 'short' }))}</small></span><span><b>${esc(o.t)}</b><small>${esc(soon(o.k0))}</small></span></button>`).join('') + '</section>' : ''));
+  }
+  $('anSide').addEventListener('click', e => {
+    const a = e.target.closest('[data-ann]'); if (a) { BHBC_ANN.jump(a.dataset.ann); return; }
+    const d = e.target.closest('[data-day]'); if (d) { BHBC_CAL.goTo(d.dataset.day); scrollTo(0, 0); }
+  });
+  document.addEventListener('bhbcdata', () => setTimeout(ann));
+
+  window.BHBC_DESK = { me, sun, ann };
+  const again = () => { ann(); if (window.BHBC_HOME) BHBC_HOME.render(); try { sun(); } catch (e) { /* no schedule yet */ } };
   wide.addEventListener('change', again); again();
 })();

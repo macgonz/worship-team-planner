@@ -48,7 +48,14 @@
     fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; many = Math.max(many, d.list.indexOf(a) + 3); open.add(id); location.hash = '#announce'; render();
     setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (c) c.scrollIntoView({ block: 'center' }); if (cm) COMMENTS.open(a, x => d.list.find(y => y.id === x), keep); }, 80);
   }
-  window.BHBC_ANN = { show, get news() { return d.list.filter(a => a.st === 'live' && a.forMe); } };
+  // from the titles beside the list (wide screens): go to this one
+  function jump(id) {
+    const n = d.list.filter(FIL.find(f => f[0] === fil)[2]).findIndex(x => x.id === id); if (n < 0) return;
+    if (n >= many) { many = n + 3; render(); }
+    const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (!c) return;
+    c.tabIndex = -1; c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  }
+  window.BHBC_ANN = { show, jump, get news() { return d.list.filter(a => a.st === 'live' && a.forMe); } };
   // opening the page counts as reading what is new there; the dots stay until you leave
   const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
   function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }
@@ -78,6 +85,7 @@
     if (fil === 'later') rows.reverse();
     PHOTOS.redraw($('anList'), rows.length ? rows.slice(0, many).map(card).join('') + (rows.length > many ? '<button type="button" class="anmore anolder" data-older="1">Show older announcements</button>' : '') : d.old ? oldScript('Announcements are') :
       `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`);
+    if (window.BHBC_DESK) BHBC_DESK.ann(rows);
     const o = $('anList').querySelector('.anolder'); if (o && near) near.observe(o);
     seenOnPage();
   }
