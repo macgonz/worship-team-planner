@@ -316,13 +316,13 @@ function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(
    :`<button class="nm open" data-r="${id}" data-j="${j}" aria-label="${lab} is open. Tap to fill"><span>Open slot</span><b>Fill</b></button>`};
  $('lineup').innerHTML=GROUPS.map(g=>`<h3 class="grph">${esc(cap(g.name))}</h3><div class="card ulist">`+g.ids.map(id=>{const r=RO(id),names=day[id],ed=canEdit(id);
   const why=showBad?names.filter(p=>p&&bad[p]).map(p=>'⚠ '+esc(p)+' '+esc(bad[p])):[];
-  const xs=r.x&&ed&&!readOnly;return names.map((p,j)=>`<div class="lrow${showBad&&(!p||bad[p])?' bad':''}"><span class="lrl">${j?'':esc(r.name)}</span>${chip(id,j,p,ed)}${xs&&j>=r.n?`<button class="xsg" data-rmsg="${j}" aria-label="Remove ${esc(r.one)} ${j+1}">✕</button>`:''}</div>`).join('')+(xs&&names.length<r.x?`<div class="lrow addrow"><button class="addsg" data-addsg aria-label="Add a singer">+ Add singer <span>${names.length} of ${r.x}</span></button></div>`:'')+(why.length?`<div class="lwhy">${why.join('<br>')}</div>`:'')}).join('')+'</div>').join('');
+  const xs=r.x&&ed&&!readOnly;return '<div class="lgrp">'+names.map((p,j)=>`<div class="lrow${showBad&&(!p||bad[p])?' bad':''}"><span class="lrl">${j?'':esc(r.name)}</span>${chip(id,j,p,ed)}${xs&&j>=r.n?`<button class="xsg" data-rmsg="${j}" aria-label="Remove ${esc(r.one)} ${j+1}">✕</button>`:''}</div>`).join('')+(xs&&names.length<r.x?`<div class="lrow addrow"><button class="addsg" data-addsg aria-label="Add a singer">+ Add singer <span>${names.length} of ${r.x}</span></button></div>`:'')+(why.length?`<div class="lwhy">${why.join('<br>')}</div>`:'')+'</div>'}).join('')+'</div>').join('');
  const eds=WR.filter(r=>canEdit(r.id));$('tapnote').hidden=!eds.length;
  $('tapnote').textContent=eds.length===WR.length?'Tap a name to replace someone.':'Tap a name in '+[...new Set(eds.map(r=>GROUPS.find(g=>g.ids.includes(r.id)).name))].join(' or ')+' to replace someone.';
  const ol=outs[k]||[];
  const ob=isAdmin()&&!readOnly;$('outrow').innerHTML=ol.length?`<span>Can’t make it this Sunday:</span>${ol.map(p=>ob?`<button data-back="${esc(p)}" aria-label="${esc(p)} can make it after all">${esc(p)}${outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':''} ✕</button>`:`<span class="chipro">${esc(p)}</span>`).join('')}`:'';
  $('outrow').hidden=!ol.length;
- $('sampleBanner').hidden=!sample||ON();$('dirtyBanner').hidden=!dirty||sample||!isFull()}
+ $('sampleBanner').hidden=!sample||ON();$('dirtyBanner').hidden=!dirty||sample||!isFull();if(window.BHBC_DESK)BHBC_DESK.sun()}
 function goSunday(i){const [lo,hi]=navRange();cur=Math.max(lo,Math.min(hi,i));month=DATES[cur].getMonth();all()}
 $('prevSun').onclick=()=>goSunday(cur-1);$('nextSun').onclick=()=>goSunday(cur+1);
 $('lineup').addEventListener('click',e=>{const k=key(DATES[cur]),r=RO('singers');
@@ -403,6 +403,7 @@ $('shareSun').onclick=async()=>{closeMenus();const text=weekText();
 
 // ---------- Month ----------
 let mOpen=-1,mOpenFor=-1; // the Sunday open on the Month page, and the month it was chosen for
+const wideM=matchMedia('(min-width:1180px)');wideM.addEventListener('change',()=>{if(DATES.length)renderMonth()});
 function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DATES[u[0]].getMonth()}const T=tallies(),ms=DATES.map((d,i)=>[d,i]).filter(([d])=>d.getMonth()===month);
  $('mHead').textContent=fmt(new Date(year,month,1),{month:'long',year:'numeric'});
  const all=ms.flatMap(([,i])=>problems(i,T));
@@ -422,8 +423,13 @@ function renderMonth(){if(limitedView()){const u=userIdx();if(u.length)month=DAT
   return `<div class="msun${o.past?' past':''}"><button class="mhead" data-mo="${o.i}" aria-expanded="${on}"><span class="dbox"><small>${fmt(o.d,{month:'short'})}</small><b>${o.d.getDate()}</b></span>`+
    `<span class="mw"><b>${lead?(lead===me?'You':esc(lead)):'<span class="openn">Open</span>'}</b><small>Worship leader</small></span><span class="mst">${o.fix}${mine?`<span>You: ${esc(mine)}</span>`:''}</span></button>`+
    (on?`<div class="mfull"><dl>${WR.filter(r=>r.id!=='lead').map(r=>`<div><dt>${esc(r.name)}</dt><dd>${o.names(r,'<br>')}</dd></div>`).join('')}</dl>${o.notes?`<p class="pills">${o.notes}</p>`:''}<button class="linkb" data-go="${o.i}">Open this Sunday</button></div>`:'')+'</div>'}).join('');
- $('mTable').innerHTML=`<table><thead><tr><th scope="col">Sunday</th>${WR.map(r=>`<th scope="col">${esc({singers:'Singers',guitar:'Guitar'}[r.id]||r.tag)}</th>`).join('')}</tr></thead><tbody>`+
-  rows.map(o=>`<tr data-go="${o.i}"${o.past?' class="past"':''}><th scope="row"><button data-go="${o.i}" aria-label="Open ${fmt(o.d,{weekday:'long',month:'long',day:'numeric'})}">${dayStr(o.d)}</button>${o.fix?`<small>${o.fix}</small>`:''}</th>${WR.map(r=>`<td>${o.names(r,'<br>')}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+ // the whole month on a wide screen: a column a Sunday, a row a role. Phones never draw it
+ const ni=nextIdx(),spk=RO('speaker'),wide=wideM.matches;
+ const person=(p,o,bad)=>p?`<span class="mp${p===me?' you':''}${bad[p]?' bad':''}">${window.BHBC_AVL(p)}<span>${p===me?'You':esc(p)}</span></span>`:'<span class="mp openn">Open</span>';
+ $('mTable').innerHTML=!wide?'':`<table class="c${rows.length}"><thead><tr><td></td>${rows.map(o=>{const you=me&&[spk,...WR].some(r=>o.day[r.id].includes(me)),wk=window.BHBC_HOME&&o.i===ni&&!o.past?BHBC_HOME.soon(key(o.d)):'';
+   return `<th scope="col" class="${o.i===ni?'now':''}${o.past?' past':''}"><button data-go="${o.i}" aria-label="Open ${fmt(o.d,{weekday:'long',month:'long',day:'numeric'})}"><b>${o.d.getDate()}</b><small>${o.past?'Past Sunday':'Sunday'+(wk?', '+wk.toLowerCase():'')}</small></button>${you?'<span class="yous">You serve</span>':''}${o.fix?`<small>${o.fix}</small>`:''}</th>`}).join('')}</tr></thead><tbody>`+
+  [spk,...WR].map(r=>`<tr><th scope="row">${esc(r.name)}</th>${rows.map(o=>{const bad=r===spk||!isAdmin()?{}:issues(o.d,T);return `<td data-go="${o.i}" class="${o.i===ni?'now':''}${o.past?' past':''}">${o.day[r.id].map(p=>person(p,o,bad)).join('')}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
+ if(wide)BHBC_PIC.rest($('mTable'));
  const mc={};ms.forEach(([d])=>{const day=ensure(key(d));for(const r of WIDS)for(const p of day[r])if(p)mc[p]=(mc[p]||0)+1});
  const bars=(cnt,el)=>{const ps=people(),mx=Math.max(1,...ps.map(p=>cnt[p]||0));$(el).innerHTML=ps.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||byName(a,b)).map(p=>`<div class="ld"><span>${esc(p)}</span><i style="width:${(cnt[p]||0)/mx*100}%"></i><em>${cnt[p]||0}</em></div>`).join('')||'<p class="hint">No one on the team yet.</p>'};
  bars(mc,'mLoads');bars(T.tot,'loads')}
@@ -913,7 +919,7 @@ function renderSummary(){if(!$('p-ssum')||!DATES.length)return;const [lo,hi]=nav
  if(ssK==='w'){idx=[ssI];const d=DATES[ssI],day=ensure(key(d));
   $('ssHead').textContent=fmt(d,{weekday:'short',month:'short',day:'numeric'});$('ssSub').innerHTML='<span class="wd">'+fmt(d,{year:'numeric'})+' · </span>'+esc(serviceTime())+'<span class="wd"> service</span>';
   $('ssPrev').disabled=ssI<=lo;$('ssNext').disabled=ssI>=hi;
-  $('ssBody').innerHTML='<div class="card"><dl class="sswk">'+ALLG.map(([g,rs])=>`<dt class="g">${g}</dt>`+rs.flatMap(r=>day[r.id].map(p=>`<dt>${slotLabel(r)}</dt><dd class="${p?'':'o'}">${p?esc(p)+(r.id==='speaker'&&isInv(p)?' <span class="pill a">Invited</span>':''):'Open'}</dd>`)).join('')).join('')+'</dl></div>'}
+  $('ssBody').innerHTML='<div class="card"><dl class="sswk">'+ALLG.map(([g,rs])=>`<div class="ssgr"><dt class="g">${g}</dt>`+rs.flatMap(r=>day[r.id].map(p=>`<dt>${slotLabel(r)}</dt><dd class="${p?'':'o'}">${p?esc(p)+(r.id==='speaker'&&isInv(p)?' <span class="pill a">Invited</span>':''):'Open'}</dd>`)).join('')+'</div>').join('')+'</dl></div>'}
  else{idx=tIdx(ssM).filter(i=>i>=lo&&i<=hi);
   $('ssHead').textContent=fmt(new Date(year,ssM,1),{month:'long',year:'numeric'});$('ssSub').textContent=plural(idx.length,'Sunday');
   $('ssPrev').disabled=ssM<=ms[0];$('ssNext').disabled=ssM>=ms[ms.length-1];
@@ -938,7 +944,10 @@ function all(){renderSunday();renderMonth();renderTeam();renderTeaching();render
 
 // ---------- Me: my Sundays (this week, this month) ----------
 window.pull=()=>pull(); // survey.js and calendar.js ask for fresh data after a change
-window.BHBC_SUN={day:k=>sample?null:sched[k]||null,time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
+window.BHBC_SUN={go:i=>goSunday(i),
+ // the Sundays of the month on screen, for the list beside the line-up (desk.js)
+ month:()=>{const [lo,hi]=navRange(),T=tallies(),adm=isAdmin(),me=myName();return DATES.map((d,i)=>[d,i]).filter(([d,i])=>d.getMonth()===DATES[cur].getMonth()&&i>=lo&&i<=hi).map(([d,i])=>{const day=ensure(key(d));
+  return {i,k:key(d),on:i===cur,past:d<today0(),lead:day.lead[0]||'',you:WR.filter(r=>day[r.id].includes(me)).map(r=>r.one).join(', '),fix:adm?problems(i,T).length:0}})},day:k=>sample?null:sched[k]||null,time:()=>settings.time||'9:00 AM',mine:k=>{const day=sched[k],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.name):[]}};
 function mineOn(i){const day=sched[key(DATES[i])],me=myName();return day&&me?ROLES.filter(r=>(day[r.id]||[]).includes(me)):[]}
 function renderMe(){if(window.BHBC_HOME)BHBC_HOME.render()}
 // what home.js (the Me tab) needs from the worship schedule
@@ -951,7 +960,7 @@ window.BHBC_ME={av,sees:i=>{const [lo,hi]=navRange();return i!=null&&i>=lo&&i<=h
   const day=sched[k],rs=ROLES.filter(r=>(day[r.id]||[]).includes(me));const i=DATES.findIndex(d=>key(d)===k);
   return {k,i:i<0?null:i,out:isOut(k,me),why:outWhy[k+'|'+me]||'',mates:(day.ushers||[]).filter(p=>p&&p!==me),
    // who else is on, role by role: ushers with ushers, teachers with teachers, speakers and the worship team with the worship team
-   team:g=>ROLES.filter(r=>grpOf(r.id)===(g==='s'?'w':g)).map(r=>({role:r.n>1?r.name:r.one,ps:(day[r.id]||[]).filter(p=>p&&p!==me)})).filter(x=>x.ps.length),
+   team:g=>ROLES.filter(r=>grpOf(r.id)===(g==='s'?'w':g)).map(r=>({role:r.n>1?r.name:r.one,one:r.one,ps:(day[r.id]||[]).filter(p=>p&&p!==me)})).filter(x=>x.ps.length),
    roles:rs.map(r=>({id:r.id,one:r.one,g:grpOf(r.id)}))}}).filter(x=>x.roles.length)},
  cantK:k=>{const day=sched[k]||{},me=myName();cantI=k;$('oEye').textContent=fmt(dOfK(k),{weekday:'long',month:'long',day:'numeric'})+' · '+[...ROLES.filter(r=>(day[r.id]||[]).includes(me)).map(r=>r.one),...(window.BHBC_PM?BHBC_PM.mine(me).filter(x=>x.k===k).flatMap(x=>x.parts):[])].join(', ');$('oWhy').value='';openModal('omodal','oWhy')},
  // the Teaching or Ushers Month page, at the month of k when it is in the year shown

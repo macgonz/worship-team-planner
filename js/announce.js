@@ -48,7 +48,7 @@
     fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; many = Math.max(many, d.list.indexOf(a) + 3); open.add(id); location.hash = '#announce'; render();
     setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (c) c.scrollIntoView({ block: 'center' }); if (cm) COMMENTS.open(a, x => d.list.find(y => y.id === x), keep); }, 80);
   }
-  window.BHBC_ANN = { show };
+  window.BHBC_ANN = { show, get news() { return d.list.filter(a => a.st === 'live' && a.forMe); } };
   // opening the page counts as reading what is new there; the dots stay until you leave
   const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
   function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }

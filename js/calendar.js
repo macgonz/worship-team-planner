@@ -515,5 +515,5 @@
     try { await navigator.share({ files: [f], title: CATS[cat][0] }); } catch (er) { if (!er || er.name !== 'AbortError') throw er; }
   });
 
-  window.BHBC_CAL = { get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o), render };
+  window.BHBC_CAL = { goTo: k => { const t = dOf(k); mon = new Date(t.getFullYear(), t.getMonth(), 1); sel = k; first = false; early = false; render(); location.hash = '#calendar'; }, get data() { return cal; }, summary: drawSummary, between: (a, b) => eventsIn(a, b), open: o => openView(o), render };
 })();

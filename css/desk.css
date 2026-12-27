@@ -1,0 +1,160 @@
+/* Wide screens (1000px and up): pages use the width of the window. Me has its cards side by side, Schedules show more at once.
+   Phones and narrow windows are not touched. */
+.desk{display:none}
+@media(min-width:1000px){
+ .desk{display:block}
+ .card,:root:root :is(#p-me,#p-person) .hero{border-radius:6px}
+ main>.wrap{max-width:1400px}
+ :root:root body[data-tab=schedules] main .secbar,:root:root body[data-tab=schedules] main .wrap>.view,:root:root main .wrap>#p-me{max-width:none}
+ /* the title line of Schedules holds its pages too */
+ :root:root body[data-tab=schedules] main .secbar{grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 8px}
+ body[data-tab=schedules] .sectitle:not([hidden]){margin-right:22px}
+ body[data-tab=schedules] .secbar .subnav:not([hidden]){grid-column:2;grid-row:1}
+ body[data-tab=schedules] .secbar .topgo{grid-column:3;grid-row:1}
+ body[data-tab=schedules] .secbar #topMore{grid-column:4;grid-row:1}
+
+ /* parts shared by the side cards */
+ .desk .card{margin:0;padding:0;overflow:hidden}
+ .desk .dh{display:flex;align-items:center;flex-wrap:wrap;padding:14px 18px 10px}
+ .desk h3{margin:0 auto 0 0;font-size:16px;font-weight:600}
+ .desk .dh p{flex-basis:100%;margin:0;font-size:13.5px;color:var(--mute)}
+ .desk .dh a{display:flex;align-items:center;min-height:44px;margin:-8px 0;color:var(--peachink);font-size:14px;font-weight:600;text-decoration:none}
+ .desk .dh a:hover{text-decoration:underline;text-underline-offset:4px}
+ .desk small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+ .desk b,.desk strong{font-weight:600}
+ .desk section>:is(button,.drow){display:flex;align-items:center;gap:14px;width:100%;min-height:52px;margin:0;padding:8px 18px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);font-size:14.5px;font-weight:400;line-height:1.35;text-align:left}
+ .desk section>button:hover{background:var(--soft)}
+ .desk button:focus-visible{outline-offset:-3px}
+ .desk em{font-style:normal;font-weight:600;font-size:13.5px;color:var(--warn)}
+
+ /* ---------- Me ---------- */
+ :root:root #p-me:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"who who" "verse verse" "next side" "hd side" "list side" "more side";grid-template-rows:auto auto auto auto auto 1fr;column-gap:20px;align-items:start}
+ #p-me>.mewho{grid-area:who}#p-me>.verse{grid-area:verse}#meNext{grid-area:next}#p-me>.mehdr{grid-area:hd}#p-me>:is(#meMy,#meList){grid-area:list}#p-me>.memore{grid-area:more}
+ #meSide{grid-area:side;display:grid;gap:20px;min-width:0}.dside{display:grid;gap:20px;align-content:start}
+ #p-me .hero .heroteam,#p-me .hero .herolist{display:none}
+ :root:root #p-me .mewho{flex-direction:row;align-items:flex-end;gap:24px;margin:0 0 14px;padding-top:62px;text-align:left}
+ #p-me .mewb{flex:1;width:auto}
+ :root:root #p-me .ppic{width:136px;height:136px}
+ :root:root #p-me h2#meHi{margin:0;font-size:29px}
+ :root:root #p-me #meRoles{margin:4px 0 10px;max-width:none}
+ #p-me .verse{max-width:none;margin:0 0 20px;padding:0;text-align:left}
+ :root:root #p-me .hero{margin:0 0 8px;padding:18px 22px 18px}
+ :root:root #p-me .herodate{width:58px;border-radius:4px}
+ :root:root #p-me .herotop{gap:18px}:root:root #p-me .herox h3{font-size:22px}:root:root #p-me .herox p{font-size:14.5px}
+ :root:root #p-me .herobt{border-top:0;margin-top:14px}
+ :root:root #p-me .herobt .herogo{padding:0 18px;background:var(--acc);color:#171B26!important}
+ :root:root #p-me .herobt .herogo:hover{text-decoration:none}
+ :root:root #p-me .mehdr{margin:6px 2px 4px}
+ :root:root #p-me :is(.mslist .msd.cal,.mld){border-radius:4px}
+ #p-me .mslist,#p-me .melist{margin-top:0}
+ .dteam ul{list-style:none;margin:0;padding:0}
+ .dteam li{display:flex;align-items:center;gap:12px;padding:8px 18px;border-top:1px solid var(--line);line-height:1.3}
+ .dteam li .av{width:36px;height:36px;flex:none}.dteam li b{display:block;font-weight:500;font-size:14.5px;overflow-wrap:anywhere}
+ .dcal .dh{flex-wrap:nowrap;padding-bottom:2px}.desk .dcal .arr{width:36px;height:36px;min-height:36px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;font-size:20px;color:var(--ink)}.desk .dcal .arr:last-child{margin-right:-10px}
+ .dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 12px 14px;text-align:center}
+ .dgrid i{font-style:normal;font-size:12.5px;color:var(--mute);padding:6px 0}
+ .desk .dgrid button{width:auto;min-width:0;min-height:36px;margin:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;font-size:14px;font-weight:400;color:var(--ink)}
+ .desk .dgrid button:hover{background:var(--soft)}
+ .desk .dgrid button.mine{background:light-dark(#FFE1C7,#5a3413);font-weight:600}
+ .desk .dgrid button.today{background:var(--acc);color:#171B26;font-weight:600}
+ .dkey{display:flex;align-items:center;gap:8px;margin:0;padding:0 18px 14px;font-size:13px;color:var(--mute)}.dkey i{width:14px;height:14px;border-radius:3px;background:light-dark(#FFE1C7,#5a3413)}
+ .desk .dnews>button{display:block;padding:12px 18px}
+ .dnews span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+
+ /* ---------- Schedules: the date on the left, how full it is on the right ---------- */
+ :is(.sunmain,#p-smonth,#p-tmonth,#p-umonth):not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:20px}
+ :is(.sunmain,#p-smonth,#p-tmonth,#p-umonth)>*{grid-column:1/-1;min-width:0}
+ :is(.sunmain,#p-smonth,#p-tmonth,#p-umonth)>.shead{grid-column:1;justify-content:flex-start;margin:0 0 0 -12px}
+ :is(.sunmain,#p-smonth,#p-tmonth,#p-umonth)>.hstat{grid-column:2;align-self:center;margin:0;text-align:right}
+ :root:root body[data-tab=schedules] .shead .hd{flex:none;text-align:left}
+ :root:root body[data-tab=schedules] .shead h2{font-size:21px}
+ :root:root body[data-tab=schedules] .tapnote{margin:4px 0 0}
+
+ /* one Sunday: each role once, its people beside each other */
+ #p-sunday .sunmain{background:var(--card);border-radius:6px;box-shadow:var(--shadow);padding:16px 0 6px;align-content:start}
+ .sunmain>.shead{padding-left:20px;grid-row:1/3}.sunmain>.hstat{padding-right:22px;align-self:end}.sunmain>.spkline{grid-column:2;grid-row:2;align-self:start;margin:0;padding-right:22px;text-align:right}
+ .sunmain>.hstat{grid-row:1}
+ .sunmain:has(>.spkline[hidden])>.hstat{grid-row:1/3;align-self:center}
+ .sunmain>:is(.dmsg,.outrow,.tapnote){padding:0 22px}:root:root body .sunmain>.tapnote{margin:10px 0 0}
+ #lineup .card{background:none;box-shadow:none;border-radius:0;margin-top:12px;overflow:visible}
+ #lineup .lgrp{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;min-height:52px;padding:4px 22px 4px 200px;border-top:1px solid var(--line)}
+ #lineup .lgrp .lrow{display:flex;flex:none;gap:4px;min-height:44px;padding:0;border:0}
+ #lineup .lgrp .lrl{position:absolute;left:22px;top:17px;font-size:15px;line-height:1.3;color:var(--mute)}
+ #lineup .lgrp .lrow .nm{max-width:240px;margin:0;font-size:15px}
+ #lineup .lgrp .lrow .av{width:32px;height:32px}
+ #lineup .lgrp .addrow .addsg{padding:0;min-height:44px}#lineup .lgrp .lwhy{flex-basis:100%;padding:0 0 8px}
+ #sunSide{display:grid;gap:20px;align-content:start;margin-top:20px}
+ #sunSide b{white-space:nowrap}.dsun>button>b{min-width:50px}.dsun>button>span{flex:1;min-width:0;overflow-wrap:anywhere}.dsun strong{font-size:13.5px}
+ .dsun>button.past{color:var(--mute)}
+ .desk .dsun>button[aria-current]{background:light-dark(#FFF4EA,#3a2a1c);box-shadow:inset 4px 0 var(--acc);color:var(--ink)}
+ .dday{flex:none;width:48px;padding:5px 0;border-radius:4px;background:var(--rose);color:var(--peachink);text-align:center;line-height:1.15}.dday b{display:block;font-size:18px;color:var(--ink)}.dday small{color:var(--ink);font-size:12px}
+ .dturn span:last-child b{display:block}
+
+ /* one card a Sunday */
+ #p-smonth .tdays,#p-tmonth .tdays,#p-umonth .tdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;background:none;box-shadow:none;overflow:visible}
+ .tdays>.tday{background:var(--card);border:0;border-radius:6px;box-shadow:var(--shadow);padding:14px 18px 10px}
+ .tdays .tdh{margin-bottom:6px}.tdays .tdh b{font-size:16px;font-weight:600}
+ .tdays .tln{justify-content:flex-start}.tdays .tln .lrl{flex:0 0 76px}.tdays .tln .nm{max-width:none;min-width:0}
+
+ .tygrid .tym,.pmstrip button{border-radius:6px}
+ /* the year: months on the left, turns on the right */
+ :is(#p-tyear,#p-uyear):not([hidden]){display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);grid-template-rows:auto auto 1fr;gap:0 24px;align-items:start}
+ :is(#p-tyear,#p-uyear)>.shead{grid-area:1/1}:is(#p-tyear,#p-uyear)>.shead .hd{margin:0!important}
+ :is(#p-tyear,#p-uyear)>.hstat{grid-area:1/2;align-self:center;margin:0;text-align:right}
+ :is(#p-tyear,#p-uyear)>.tygrid{grid-area:2/1/4/2;margin-top:12px}
+ :is(#p-tyear,#p-uyear)>.grph{grid-area:2/2;margin:12px 0 8px;font-size:16px;font-weight:600;color:var(--ink)}
+ :is(#p-tyear,#p-uyear)>.card{grid-area:3/2}
+
+ /* people of a team, side by side */
+ #tList{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;background:none;box-shadow:none;overflow:visible}
+ #tList>.pp{border:0;border-radius:6px;background:var(--card);box-shadow:var(--shadow);height:100%}
+ #tList>:is(.note,.empty){grid-column:1/-1}
+ #tSearch{max-width:420px}#p-team>.sech~.card,#p-team>.note{max-width:820px}
+
+ /* Sunday Summary: the groups beside each other */
+ #p-ssum:not([hidden]){display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 28px;align-items:center}
+ #p-ssum>*{grid-column:1/-1;margin:0}#p-ssum>.shead{grid-column:1;margin-left:-12px}#p-ssum>.ssseg{grid-column:2}#p-ssum>.hstat{grid-column:3;text-align:right}#ssBody{margin-top:12px!important}
+ #ssBody .card:has(.sswk){padding:0;background:none;box-shadow:none}
+ .sswk{display:block;columns:270px 3;column-gap:16px}
+ .sswk .ssgr{break-inside:avoid;margin-bottom:16px;display:grid;grid-template-columns:auto 1fr;background:var(--card);border-radius:6px;box-shadow:var(--shadow);padding:10px 18px 8px}
+
+ /* Prayer Meeting: the Wednesdays on the left */
+ :root:root main .wrap>#p-prayer:not([hidden]){display:grid;max-width:none;grid-template-columns:auto minmax(0,1fr);gap:4px 28px;align-items:center}
+ #p-prayer>*{grid-column:1/-1;margin:0}#p-prayer>.pmseg{grid-column:1}#p-prayer>.pmbar{grid-column:2}
+ #pmDayV:not([hidden]){display:grid;grid-template-columns:200px minmax(0,820px);gap:20px;align-items:start}
+ #pmDayV .pmstrip{display:grid;grid-template-columns:1fr;gap:8px;margin:0}
+ #pmDay>.card{margin-top:0}
+ #pmList{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}#pmList>.card{margin:0}
+}
+/* narrower: as before the roles and groups got their own boxes */
+@media not all and (min-width:1000px){.ssgr{display:contents}.sswk .ssgr+.ssgr>.g{padding-top:14px}.lgrp+.lgrp>.lrow:first-child{border-top:1.5px solid var(--line)}}
+@media(min-width:1180px){
+ #p-sunday:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 20px;align-items:start}
+ #p-sunday>.banner{grid-column:1/-1}#sunSide{margin-top:0}
+ /* the month: a column a Sunday */
+ :root:root main .wrap>#p-month{max-width:none}
+ #mTable:not([hidden]){margin-top:14px;padding:0;overflow-x:auto}
+ #mTable table{table-layout:fixed;margin:0}#mTable thead td{width:140px;padding:0}
+ #mTable :is(td,th){padding:7px 14px;vertical-align:middle;overflow-wrap:anywhere}
+ #mTable :is(td,th):first-child{padding-left:20px;white-space:normal}
+ #mTable tbody tr{cursor:default}#mTable tbody tr:hover{background:none}
+ #mTable tbody td{cursor:pointer}#mTable tbody td:hover{background:var(--soft)}
+ #mTable tbody th{color:var(--mute);font-size:14.5px}
+ #mTable thead th{padding-top:14px;padding-bottom:12px;vertical-align:top;color:var(--ink)}
+ #mTable thead button{display:block;width:100%;min-height:44px;margin:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--ink);text-align:left;line-height:1.25}
+ #mTable thead button:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+ #mTable thead b{display:block;font-size:25px;font-weight:600}#mTable thead small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+ .yous{display:block;margin-top:4px;font-size:13.5px;font-weight:600}
+ #mTable .now{background:light-dark(#FFF7F0,#2f261f)}#mTable thead .now{box-shadow:inset 0 4px var(--acc)}
+ .mp{display:flex;align-items:center;gap:9px;min-height:32px;max-width:100%}.mp>span:last-child{min-width:0}
+ .mp .av{width:26px;height:26px;flex:none;font-size:10.5px}
+ #mTable .mp.you{margin:0 -8px;padding:0 8px;border-radius:4px;background:light-dark(#FFD9B8,#6a3d15);font-weight:600;color:var(--ink)}
+ .mp.bad,.mp.openn{color:var(--warn)}
+ #mTable .past .mp{color:var(--mute)}
+}
+@media(min-width:1280px){
+ :root:root #p-me:not([hidden]){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(270px,.9fr);grid-template-areas:"who who verse" "next team side" "hd team side" "list team side" "more team side";grid-template-rows:auto auto auto auto 1fr}
+ :root:root #p-me.noteam:not([hidden]){grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-areas:"who verse" "next side" "hd side" "list side" "more side"}
+ #meSide{display:contents}.dteam{grid-area:team}.dside{grid-area:side}
+ #p-me .verse{align-self:end;margin:0 0 14px;text-align:right}#p-me .vft{justify-content:flex-end;margin-right:0}
+}

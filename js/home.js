@@ -140,6 +140,7 @@
           `<i class="clbar k-${o.kind}"${o.color ? ` style="background:${o.color}"` : ''}></i><span class="mlx">${esc(o.title)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}${badge}</span></button>` + (join ? join + '</div>' : '');
       }).join('') + '</div>';
     $('meMore').hidden = weeks >= 26;
+    if (window.BHBC_DESK) BHBC_DESK.me(hero, its);
   }
 
   $('p-me').addEventListener('click', e => {

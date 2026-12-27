@@ -48,7 +48,7 @@
  #topMore .list{min-width:230px}#topMore .list button{min-height:44px}
  .toppick{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:15px;font-weight:500}.toppick select{width:auto}
  /* what the title line already says or does is not repeated on the page */
- body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,#p-finance>.fnacts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team>.vhead,#p-prayer>.vhead,#p-survey>.vhead,#p-admin>.vhead,#p-groups>.vhead,#p-finance>.vhead>div:first-child,#p-calendar>.vhead>div:first-child,#lineup>.grph:first-child{display:none!important}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,.sunmain>.acts,#p-finance>.fnacts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team>.vhead,#p-prayer>.vhead,#p-survey>.vhead,#p-admin>.vhead,#p-groups>.vhead,#p-finance>.vhead>div:first-child,#p-calendar>.vhead>div:first-child,#lineup>.grph:first-child{display:none!important}
  :root:root body .view button:is(#anAdd,#pcAdd,#tlAdd,#svAdd,#mnAdd,#adAdd,#grAdd,#ssAddL,#ssAddN,#ssAddC,#prAdd){display:none!important}
  #p-finance>.vhead,#p-calendar>.vhead{justify-content:flex-start}
  #p-finance .mnav,#p-calendar .mnav{margin-left:-12px}

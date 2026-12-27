@@ -154,7 +154,7 @@ input[type=search],#adSearch{border-radius:999px}
  body.secunder .secbar{z-index:0} /* lets the shade and the menu sit above the top line */
  body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .topgo{background:var(--ink)!important;color:var(--bg)!important}
  /* the page's own buttons are in the top line now */
- body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team .vhead,#p-prayer>.vhead,#lineup>.grph:first-child{display:none!important}
+ body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .view>.acts,.sunmain>.acts,.pmacts2,.pmmore,#p-month>.seg,#p-team #addPeople,#p-team .vhead,#p-prayer>.vhead,#lineup>.grph:first-child{display:none!important}
  /* date line */
  body:is([data-tab=schedules],[data-tab=ministries],[data-tab=calendar],[data-tab=officers],[data-tab=admin]) .shead{margin:0 0 10px;min-height:48px;align-items:center}
  .shead .hd{flex:1;line-height:1.35}

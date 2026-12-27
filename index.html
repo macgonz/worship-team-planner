@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="css/theme-event.css">
 <link rel="stylesheet" href="css/flat.css">
 <link rel="stylesheet" href="css/side.css">
+<link rel="stylesheet" href="css/desk.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -113,6 +114,7 @@
     <div class="seg meseg" role="group" aria-label="Show"><button type="button" id="meMine" aria-pressed="true">Mine</button><button type="button" id="meAll" aria-pressed="false">Everything</button></div></div>
   <div id="meMy"></div>
   <div id="meList"></div>
+  <aside class="desk" id="meSide" aria-label="More for you"></aside>
   <div class="memore" id="meMoreRow"><button class="linkb" id="meMore">Show more</button><a class="linkb" href="#calendar">Open the calendar</a></div>
 </section>
 
@@ -125,6 +127,7 @@
     <p><b>Your team changed.</b> Rebuild the rest of the year so the line-ups use the changes. Changes you made by hand stay.</p>
     <button class="dark" id="rebuildRest">Rebuild from today</button>
   </div>
+  <div class="sunmain">
   <div class="shead">
     <button class="arr" id="prevSun" aria-label="Previous Sunday">‹</button>
     <div class="hd"><h2 id="hdate"></h2><small id="hsmall"></small></div>
@@ -147,6 +150,8 @@
   <div class="outrow" id="outrow" hidden></div>
   <p class="hint tapnote" id="tapnote">Tap a name to replace someone.</p>
   <div id="lineup"></div>
+  </div>
+  <aside class="desk" id="sunSide" aria-label="Other Sundays"></aside>
 </section>
 
 <section id="p-month" class="view" hidden>
@@ -1220,5 +1225,6 @@
 <script src="js/sunday.js"></script>
 <script src="js/print.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/desk.js"></script>
 </body>
 </html>
