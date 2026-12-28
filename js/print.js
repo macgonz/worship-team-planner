@@ -16,6 +16,9 @@
   window.PRINTS = { get on() { return !!me() && !!d; } };
 
   /* ---------- the page ---------- */
+  // Church related or personal. A personal request starts its note with "Personal: ", so the spreadsheet shows it too.
+  const PERS = /^Personal:\s*/, RATE = { bw: '1 baht per page', color: '2 baht per page' };
+  const paid = r => PERS.test(r.note || '') ? 'Personal, ' + RATE[r.p === 'color' ? 'color' : 'bw'] : '', said = r => { const n = String(r.note || '').replace(PERS, ''); return n ? '“' + n + '”' : ''; };
   const specs = r => plural(r.c, 'copy', 'copies') + ', ' + (r.p === 'color' ? 'color' : 'black and white') + ', ' + r.z;
   const need = r => r.need ? 'Needed by ' + fmt(dOf(r.need), { weekday: 'short', month: 'short', day: 'numeric' }) : '';
   const day = t => fmt(new Date(t), { month: 'long', day: 'numeric' });
@@ -24,15 +27,15 @@
   const box = r => `<span class="prk" aria-hidden="true">${kind(r.files[0] || { mime: '' })}</span>`;
   function mineRow(r) {
     const st = { sent: 'Sent', printing: 'Printing', ready: '✓ Ready', done: '' }[r.st];
-    return `<li class="prr" data-id="${esc(r.id)}">${box(r)}<div class="prx"><div class="prh"><b>${esc(r.t)}</b>${st ? `<span class="prs ${r.st}">${st}</span>` : ''}</div>${small([specs(r), r.st === 'done' ? 'Picked up ' + day(r.dat) : need(r), r.note ? '“' + r.note + '”' : ''])}${r.st === 'ready' && r.msg ? `<p class="prm">${esc(r.msg)}</p>` : ''}` +
+    return `<li class="prr" data-id="${esc(r.id)}">${box(r)}<div class="prx"><div class="prh"><b>${esc(r.t)}</b>${st ? `<span class="prs ${r.st}">${st}</span>` : ''}</div>${small([paid(r), specs(r), r.st === 'done' ? 'Picked up ' + day(r.dat) : need(r), said(r)])}${r.st === 'ready' && r.msg ? `<p class="prm">${esc(r.msg)}</p>` : ''}` +
       `<div class="prb">${r.st === 'ready' ? '<button type="button" class="linkb" data-do="done">I picked it up</button>' : r.st === 'sent' ? '<button type="button" class="linkb prq" data-do="cancel">Cancel request</button>' : ''}</div></div></li>`;
   }
   function teamRow(r) {
     const act = r.st === 'sent' ? ['printing', 'Start printing'] : r.st === 'printing' ? ['ready', 'Ready, tell ' + first(r.by)] : r.st === 'ready' ? ['done', 'Picked up'] : null;
-    return `<li class="prr" data-id="${esc(r.id)}">${box(r)}<div class="prx"><b>${esc(r.t)}</b>${small(['From ' + r.by, specs(r), r.st === 'done' ? 'Picked up ' + day(r.dat) : need(r), r.note ? '“' + r.note + '”' : ''])}` +
+    return `<li class="prr" data-id="${esc(r.id)}">${box(r)}<div class="prx"><b>${esc(r.t)}</b>${small(['From ' + r.by, paid(r), specs(r), r.st === 'done' ? 'Picked up ' + day(r.dat) : need(r), said(r)])}` +
       `<div class="prb">${act ? `<button type="button" class="linkb" data-do="${act[0]}">${esc(act[1])}</button>` : ''}${r.st !== 'done' ? files(r) : ''}${r.st === 'printing' ? '<button type="button" class="linkb prq" data-do="sent">Move back</button>' : ''}</div></div></li>`;
   }
-  const outRow = o => `<li class="prr" data-out="${o.n}">${box(o.r)}<div class="prx"><div class="prh"><b>${esc(o.r.t)}</b><span class="prs">${o.bad ? 'Not sent' : 'Sending…'}</span></div>${small([specs(o.r), o.bad || need(o.r)])}${o.bad ? '<div class="prb"><button type="button" class="linkb" data-again>Try again</button><button type="button" class="linkb prq" data-forget>Remove</button></div>' : ''}</div></li>`;
+  const outRow = o => `<li class="prr" data-out="${o.n}">${box(o.r)}<div class="prx"><div class="prh"><b>${esc(o.r.t)}</b><span class="prs">${o.bad ? 'Not sent' : 'Sending…'}</span></div>${small([paid(o.r), specs(o.r), o.bad || need(o.r)])}${o.bad ? '<div class="prb"><button type="button" class="linkb" data-again>Try again</button><button type="button" class="linkb prq" data-forget>Remove</button></div>' : ''}</div></li>`;
   const list = (name, l, row) => l.length ? `<section><h3 class="nthd">${name}</h3><ul class="card prl">${l.map(row).join('')}</ul></section>` : '';
   const soon = (a, b) => (a.need ? +dOf(a.need) : 9e15) - (b.need ? +dOf(b.need) : 9e15) || a.at - b.at;
   function draw() {
@@ -124,9 +127,19 @@
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .88)); return b && b.size < f.size * .9 ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
     } catch (e) { return f; }
   }
+  // first what it is for, then (for personal printing) the rates, then the rest
+  function step(n, at) { [1, 2, 3].forEach(i => { $('prS' + i).hidden = i !== n; }); $('prModal').querySelector('.sheet').scrollTop = 0; if (at) $(at).focus({ preventScroll: true }); }
+  const rate = () => { $('prKindT').textContent = F && F.pers ? 'Personal' : 'Church related'; $('prKindR').textContent = F && F.pers ? RATE[$('prColor').value] : ''; };
+  const form3 = pers => { F.pers = pers; rate(); step(3, 'prChange'); };
+  $('prChurch').onclick = () => form3(false);
+  $('prPers').onclick = () => step(2, 'prOn');
+  $('prBack').onclick = () => step(1, 'prPers');
+  $('prOn').onclick = () => form3(true);
+  $('prChange').onclick = () => { if (!F.sending) step(1, F.pers ? 'prPers' : 'prChurch'); };
+  $('prColor').addEventListener('change', rate);
   $('prAdd').onclick = () => {
     if (!BHBC.online || !navigator.onLine) { toast('You need internet to send a request.'); return; }
-    F = { files: [] }; $('prCopies').value = '1'; $('prNeed').value = ''; $('prNeed').min = iso(new Date()); $('prColor').value = 'bw'; $('prPaper').value = 'A4'; $('prNote').value = ''; $('prErr').textContent = ''; drawFiles(); openModal('prModal', 'prNo'); BHBC.call('ver').catch(() => {}); // wakes the script, so the first file doesn't wait for that
+    F = { files: [] }; $('prCopies').value = '1'; $('prNeed').value = ''; $('prNeed').min = iso(new Date()); $('prColor').value = 'bw'; $('prPaper').value = 'A4'; $('prNote').value = ''; $('prErr').textContent = ''; drawFiles(); step(1); openModal('prModal', 'prNo1'); BHBC.call('ver').catch(() => {}); // wakes the script, so the first file doesn't wait for that
   };
   $('prFiles').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || F.sending) return; unused({ files: F.files.splice(+b.dataset.i, 1) }); drawFiles(); };
   $('prPick').onchange = async e => {
@@ -142,12 +155,12 @@
     }
   };
   const unused = form => { form.files.forEach(f => { f.off = true; }); const fids = form.files.filter(f => f.fid).map(f => f.fid); if (fids.length) BHBC.call('prndrop', { fids }).catch(() => {}); };
-  $('prNo').onclick = () => { F.end = true; unused(F); closeModal('prModal'); };
+  $('prNo1').onclick = $('prNo').onclick = () => { F.end = true; unused(F); closeModal('prModal'); };
   $('prSend').onclick = () => {
     const c = Math.round(+$('prCopies').value), form = F, nd = $('prNeed').value; $('prErr').textContent = '';
     const bad = !F.files.length ? ['Add a file first.', 'prPick'] : !(c >= 1 && c <= 999) ? ['Copies: type a number from 1 to 999.', 'prCopies'] : nd && nd < iso(new Date()) ? ['Needed by: choose today or a later day.', 'prNeed'] : null;
     if (bad) { $('prErr').textContent = bad[0]; $(bad[1]).focus(); return; }
-    const req = { op: 'new', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), c, p: $('prColor').value, z: $('prPaper').value, need: nd, note: $('prNote').value.trim() };
+    const req = { op: 'new', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), c, p: $('prColor').value, z: $('prPaper').value, need: nd, note: ((F.pers ? 'Personal: ' : '') + $('prNote').value.trim()).trim() };
     busy($('prSend'), 'Uploading…', async () => {
       form.sending = true; form.files.filter(f => f.file && f.bad).forEach(sendUp); drawFiles();
       form.tell = () => { const n = form.files.filter(f => !f.file).length, all = form.files.length; if (all > 1 && n < all) $('prSend').innerHTML = '<span class="spin" aria-hidden="true"></span>Uploading ' + (n + 1) + ' of ' + all + '…'; };

@@ -1005,7 +1005,22 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="prTitle">
     <div class="grab" aria-hidden="true"></div>
     <h2 id="prTitle">New printing request</h2>
+    <div id="prS1">
+      <p class="sub" id="prAsk">What is this printing for?</p>
+      <div class="prpick" role="group" aria-labelledby="prAsk">
+        <button type="button" id="prChurch"><span><b>Church related</b><small>For services, classes and ministries</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button type="button" id="prPers"><span><b>Personal</b><small>For your own use</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="sfoot"><button id="prNo1" type="button">Cancel</button></div>
+    </div>
+    <div id="prS2" hidden>
+      <p class="sub">Rates for personal printing</p>
+      <dl class="prrate"><div><dt>Black and white</dt><dd>1 baht per page</dd></div><div><dt>Colored</dt><dd>2 baht per page</dd></div></dl>
+      <div class="sfoot"><button id="prBack" type="button">Back</button><button class="dark" id="prOn" type="button">Continue</button></div>
+    </div>
+    <div id="prS3" hidden>
     <p class="sub">The Technical Team gets a notification.</p>
+    <div class="prkind"><span><b id="prKindT"></b><small id="prKindR" aria-live="polite"></small></span><button type="button" class="linkb" id="prChange" aria-label="Change what this printing is for">Change</button></div>
     <p class="lbl">Files</p>
     <div id="prFiles"></div>
     <label class="mnup" id="prUp"><input type="file" id="prPick" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" multiple class="vh"><span id="prUpT">Add files</span></label>
@@ -1014,9 +1029,10 @@
       <div><label for="prNeed">Needed by</label><input id="prNeed" type="date"></div></div>
     <div class="sl2"><div><label for="prColor">Color</label><select id="prColor"><option value="bw">Black and white</option><option value="color">Color</option></select></div>
       <div><label for="prPaper">Paper</label><select id="prPaper"><option>A4</option><option>A5</option><option>A3</option><option>Letter</option></select></div></div>
-    <label for="prNote">Note (optional)</label><input id="prNote" maxlength="200" placeholder="Print on both sides, then fold" autocomplete="off">
+    <label for="prNote">Note (optional)</label><input id="prNote" maxlength="190" placeholder="Print on both sides, then fold" autocomplete="off">
     <p class="fieldmsg" id="prErr" role="alert"></p>
     <div class="sfoot"><button id="prNo" type="button">Cancel</button><button class="dark" id="prSend" type="button">Send request</button></div>
+    </div>
   </div>
 </div>
 <div class="modal bs" id="prdModal" hidden>
