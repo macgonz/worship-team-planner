@@ -436,6 +436,13 @@
     churchIn(a, b, 'aft').forEach(o => { const k = kOf(o.d0); if (!by.has(k)) by.set(k, { d0: o.d0, d1: o.d0, items: [] }); by.get(k).items.push(o); });
     const l = [...by.values()]; l.forEach(g => g.items.sort((x, y) => (x.s || '').localeCompare(y.s || '') || x.t.localeCompare(y.t))); return l;
   }
+  // All: events, Sunday afternoons, birthdays and weddings together, one entry a day (events of several days have their own)
+  function allIn(a, b) {
+    const by = new Map(), put = (o, n) => { const k = +o.d0 + '-' + +o.d1; if (!by.has(k)) by.set(k, { d0: o.d0, d1: o.d1, items: [] }); by.get(k).items.push(Object.assign({ n }, o)); };
+    churchIn(a, b, 'church').concat(churchIn(a, b, 'aft')).forEach(o => put(o, 0));
+    [['bday', 'Birthday'], ['anniv', 'Wedding anniversary']].forEach(([k, w], i) => yearlyIn(k, a, b).forEach(o => put({ d0: o.d, d1: o.d, t: o.name.replace(/[’']s$/, ''), w }, i + 1)));
+    const l = [...by.values()].sort((x, y) => x.d0 - y.d0 || x.d1 - y.d1); l.forEach(g => g.items.sort((x, y) => x.n - y.n || (x.s || '').localeCompare(y.s || '') || x.t.localeCompare(y.t))); return l;
+  }
   const up = d => fmt(d, { month: 'short' }).toUpperCase(), wk = d => fmt(d, { weekday: 'short' }).toUpperCase();
   // the birthdays or anniversaries of the period, by date
   function yearlyIn(k, a, b) {
@@ -449,10 +456,9 @@
     cv._n = list.length; return cv;
   }
   async function drawSummary() {
-    if (!isEv(cat)) return drawOccasion();
-    const aft = cat === 'aft';
+    const all = cat === 'all', aft = cat === 'aft'; if (!all && !isEv(cat)) return drawOccasion();
     try { await Promise.all(['500 30px Outfit', '600 30px Outfit'].map(f => document.fonts.load(f))); } catch (e) { /* system font */ }
-    const im = await evLogoP(), { a, b, label } = perRange(), list = aft ? aftIn(a, b) : churchIn(a, b, 'church');
+    const im = await evLogoP(), { a, b, label } = perRange(), list = all ? allIn(a, b) : aft ? aftIn(a, b) : churchIn(a, b, 'church');
     const W = 1080, M = 72, F = (w, s) => w + ' ' + s + 'px Outfit, system-ui, sans-serif';
     const meas = document.createElement('canvas').getContext('2d');
     const wrap = (t, w, font) => { meas.font = font; const words = String(t).split(/\s+/), L = []; let l = '';
@@ -465,11 +471,11 @@
     list.forEach(o => {
       const shown = o.d0 < a ? a : o.d0, mk = shown.getFullYear() + '-' + shown.getMonth();
       if (mk !== lastM) { rows.push({ head: fmt(shown, { month: 'long' }).toUpperCase() + (shown.getFullYear() !== b.getFullYear() || a.getFullYear() !== b.getFullYear() ? ' ' + shown.getFullYear() : ''), h: 92 }); lastM = mk; }
-      if (aft) { // a small timetable: the time, then what it is and where
-        const it = o.items.map(x => { const tl = wrap(x.t, TW - 290, F('600', 30)), pl = x.p ? wrap(x.p, TW - 290, F('500', 24)) : []; return { w: x.s ? t12(x.s) + (x.e ? ' – ' + t12(x.e) : '') : 'All day', tl, pl, h: tl.length * 38 + pl.length * 30 + 14 }; });
-        rows.push({ o, it, num: String(o.d0.getDate()), wd: wk(o.d0), h: Math.max(160, 40 + it.reduce((s, x) => s + x.h, 0)) }); return;
-      }
       const multi = o.d1 > o.d0, same = multi && o.d1.getMonth() === o.d0.getMonth() && o.d1.getFullYear() === o.d0.getFullYear();
+      if (aft || all) { // a small timetable: the time, then what it is and where
+        const it = o.items.map(x => { const tl = wrap(x.t, TW - 290, F('600', 30)), pl = x.p ? wrap(x.p, TW - 290, F('500', 24)) : []; return { w: x.w || (multi && !same ? 'Until ' + fmt(o.d1, { month: 'short', day: 'numeric' }) : x.s ? t12(x.s) + (x.e ? ' – ' + t12(x.e) : '') : multi ? 'All days' : 'All day'), tl, pl, h: tl.length * 38 + pl.length * 30 + 14 }; });
+        rows.push({ o, it, num: same ? o.d0.getDate() + '–' + o.d1.getDate() : String(o.d0.getDate()), wd: same ? wk(o.d0) + '–' + wk(o.d1) : wk(o.d0), h: Math.max(160, 40 + it.reduce((s, x) => s + x.h, 0)) }); return;
+      }
       const when = (multi && !same ? 'Until ' + fmt(o.d1, { month: 'short', day: 'numeric' }) + ' · ' : '') + (o.s ? t12(o.s) + (o.e ? ' – ' + t12(o.e) : '') + (multi ? ' each day' : '') : multi ? 'All days' : 'All day');
       const tl = wrap(o.t, TW, F('600', 34)), dl = wrap([when, o.p].filter(Boolean).join(' · '), TW, F('500', 25));
       rows.push({ o, num: same ? o.d0.getDate() + '–' + o.d1.getDate() : String(o.d0.getDate()), wd: same ? wk(o.d0) + '–' + wk(o.d1) : wk(o.d0), tl, dl, h: Math.max(160, 44 + tl.length * 42 + dl.length * 32 + 30) });
@@ -488,14 +494,14 @@
     if (im) c.drawImage(im, M, 65, 150, 150);
     c.textBaseline = 'alphabetic'; c.fillStyle = ORNG; c.font = F('500', 22);
     spaced((settings.name || 'Beacon of Hope Baptist Church').toUpperCase(), M + 178, 112, 6);
-    c.fillStyle = '#fff'; c.font = F('600', 78); c.textAlign = 'left'; c.fillText(aft ? 'Sunday Afternoon' : 'Church Events', M + 176, 192);
+    c.fillStyle = '#fff'; c.font = F('600', 78); c.textAlign = 'left'; c.fillText(all ? 'Church Calendar' : aft ? 'Sunday Afternoon' : 'Church Events', M + 176, 192);
     c.font = F('600', 28); const pw = c.measureText(label).width + 56; c.fillStyle = ORNG; rr(M, 250, pw, 54, 27); c.fill();
     c.fillStyle = NAVY; c.textBaseline = 'middle'; c.fillText(label, M + 28, 278);
-    c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.font = F('600', 64); c.fillText(String(list.length), W - M, 268);
-    c.fillStyle = '#c9d3e6'; c.font = F('500', 24); c.fillText((aft ? 'Sunday' : 'event') + (list.length === 1 ? '' : 's'), W - M, 300);
+    c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.font = F('600', 64); const count = all ? list.reduce((s, g) => s + g.items.length, 0) : list.length; c.fillText(String(count), W - M, 268);
+    c.fillStyle = '#c9d3e6'; c.font = F('500', 24); c.fillText((aft ? 'Sunday' : 'event') + (count === 1 ? '' : 's'), W - M, 300);
     // body
     let y = HH + 26;
-    if (!rows.length) { c.textAlign = 'center'; c.fillStyle = GREY; c.font = F('500', 30); c.fillText((aft ? 'Nothing on Sunday afternoons in ' : 'No church events planned for ') + label + ' yet.', W / 2, y + 90); }
+    if (!rows.length) { c.textAlign = 'center'; c.fillStyle = GREY; c.font = F('500', 30); c.fillText((all ? 'Nothing on the calendar for ' : aft ? 'Nothing on Sunday afternoons in ' : 'No church events planned for ') + label + ' yet.', W / 2, y + 90); }
     rows.forEach((r, i) => {
       if (r.head) {
         c.fillStyle = NAVY; c.textBaseline = 'alphabetic'; c.font = F('600', 24); const hw = spaced(r.head, M, y + 60, 7);
@@ -524,18 +530,18 @@
     c.fillStyle = ORNG; c.fillRect(0, H - FH, W, FH); c.textBaseline = 'middle'; c.fillStyle = NAVY;
     c.font = F('600', 21); spaced('BANGKOK · THAILAND', M, H - FH / 2, 5);
     c.font = F('500', 22); c.textAlign = 'right'; c.fillText('Everyone is welcome · 1 Timothy 4:10', W - M, H - FH / 2);
-    cv._label = label; cv._n = list.length;
+    cv._label = label; cv._n = count;
     return cv;
   }
   let sTok = 0;
   function sumPreview() {
-    if (isEv(cat) && per === 'y') per = 'm'; // a whole year is only for birthdays and weddings
+    const noYear = isEv(cat) || cat === 'all'; if (noYear && per === 'y') per = 'm'; // a whole year is only for birthdays and weddings
     $('evsCat').value = cat;
-    $('evsPer').innerHTML = [['m', 'Month'], ['q', 'Quarter']].concat(isEv(cat) ? [] : [['y', 'Year']]).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('evsPer').value = per;
+    $('evsPer').innerHTML = [['m', 'Month'], ['q', 'Quarter']].concat(noYear ? [] : [['y', 'Year']]).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('evsPer').value = per;
     const t = ++sTok, { label } = perRange(); $('evsLbl').textContent = label;
     drawSummary().then(cv => { if (t !== sTok) return; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', CATS[cat][0] + ', ' + label + ': ' + cv._n); $('evsPage').replaceChildren(cv); });
   }
-  const CATS = { church: ['Church events', ' church events '], aft: ['Sunday afternoons', ' Sunday afternoon '], bday: ['Birthdays', ' birthdays '], anniv: ['Wedding anniversaries', ' wedding anniversaries '] };
+  const CATS = { church: ['Church events', ' church events '], aft: ['Sunday afternoons', ' Sunday afternoon '], bday: ['Birthdays', ' birthdays '], anniv: ['Wedding anniversaries', ' wedding anniversaries '], all: ['Church calendar', ' church calendar '] };
   const sumName = () => safeName((settings.name || 'BHBC') + CATS[cat][1] + perRange().label.replace('–', 'to'));
   const sumJpg = async () => { const cv = await drawSummary(); return new Promise(res => cv.toBlob(res, 'image/jpeg', .92)); };
   $('clSum').onclick = () => { pAt = new Date(mon); sumPreview(); openModal('evsModal', 'evsClose'); };
