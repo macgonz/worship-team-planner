@@ -525,7 +525,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's23'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's24'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -1762,6 +1762,7 @@ function markAnnSeen_(me, ids, b) {
   ssNews_(b).forEach(function (x) { have[x.id] = 1; });
   ssAll_().work.forEach(function (w) { if (w.cat > Date.now() - 14 * 864e5) have['w' + w.cat] = 1; });
   ssAll_().les.forEach(function (l) { var id = l.hand ? ssRemId_(l) : ''; if (id) have[id] = 1; id = ssChkId_(l); if (id) have[id] = 1; });
+  have[occId_()] = 1;
   if (me.access !== 'student') { (surveysFor_(me, b).todo || []).forEach(function (s) { have['s.' + s.id] = 1; }); actFor_(me, b).forEach(function (x) { have[x.id] = 1; }); prnNotes_(me, b).forEach(function (x) { have[x.id] = 1; }); }
   var old = annSeen_(me.user), mineP = {}; myPosts_(me, b).forEach(function (p) { mineP[p.id] = 1; });
   // likes of a post are read up to a moment; that stays when the newest like is taken back
@@ -2947,16 +2948,47 @@ function minNew_(u, b, seen) {
   return (b.mins || []).filter(function (m) { return m.on && dateOf_(m.on) >= cut && m.by !== u.name && seen.indexOf(m.id) < 0; })
     .sort(function (x, y) { return dateOf_(y.on) - dateOf_(x.on); });
 }
+// Birthdays and wedding anniversaries of today, from the Calendar tab: everyone but the Junior students gets a notice at 7 AM.
+var OCC_HOUR = 7;
+function occId_() { return 'oc.' + Utilities.formatDate(new Date(), tz_(), 'yyyy-M-d'); }
+function occText_(b) {
+  var now = new Date(); if (+Utilities.formatDate(now, tz_(), 'H') < OCC_HOUR) return '';
+  var t = Utilities.formatDate(now, tz_(), 'yyyy-M-d').split('-').map(Number), bd = [], wd = [];
+  (b.cal || []).forEach(function (e) {
+    var m = e.s ? null : /^(.*?)(?:[’']s)?\s*(birthday|wedding anniversary)$/i.exec(e.t), k = String(e.k).split('-').map(Number); if (!m || !m[1].trim() || k[1] !== t[1] || k[2] !== t[2]) return;
+    if (e.rep === 'Yearly' ? k[0] > t[0] || (e.until && dateOf_(e.until) < dateOf_(t.join('-'))) : e.rep || k[0] !== t[0]) return;
+    (/^b/i.test(m[2]) ? bd : wd).push(m[1].trim());
+  });
+  var join = function (l) { l.sort(); return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }, out = [];
+  if (bd.length) out.push(bd.length > 1 ? 'Birthdays today: ' + join(bd) : 'Today is ' + bd[0] + '’s birthday');
+  if (wd.length) out.push(wd.length > 1 ? 'Wedding anniversaries today: ' + wd.sort().join('; ') : 'Today is ' + wd[0] + '’s wedding anniversary');
+  return out.join('. ');
+}
+// asked by the 30-minute timer: once a day, from 7 AM (not after noon, so an update in the evening wakes nobody)
+function occTick_() {
+  var pr = props_(), now = new Date(), day = Utilities.formatDate(now, tz_(), 'yyyy-MM-dd'), h = +Utilities.formatDate(now, tz_(), 'H');
+  if (h < OCC_HOUR || pr.getProperty('occDay') === day) return;
+  pr.setProperty('occDay', day);
+  var b = base_(), on = h < 12 && !!occText_(b), id = occId_(), to = [];
+  accessRows_().forEach(function (u) {
+    if (!subsOf_(u.user).length) return;
+    var n = notes_(u, b).n, was = +(pr.getProperty('pn_' + u.user) || 0), go = on && u.access !== 'student' && annSeen_(u.user).indexOf(id) < 0;
+    if (go || n < was) pr.setProperty('pn_' + u.user, String(n)); // yesterday's notice no longer counts, so the next new thing is noticed
+    if (go) to.push(u.user);
+  });
+  return pushSend_(to);
+}
 // what is new for a person. n: what a phone notice may be about; all: with the likes, the number on the app icon
 function notes_(u, b) {
   b = b || base_();
   var cls = ssNew_(u, b).map(function (x) { return x.k ? 'New lesson in ' + SS_NAME[x.c] + ': ' + x.title : SS_NAME[x.c] + ' class news: ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text); }).concat(ssMore_(u, b).map(ssMoreText_));
   if (u.access === 'student') return { n: cls.length, all: cls.length, text: cls.length ? cls[0] + (cls.length > 1 ? ' (and ' + (cls.length - 1) + ' more)' : '') : '' };
   var seen = annSeen_(u.user), act = actFor_(u, b).filter(function (x) { return !x.seen; }), likes = act.filter(function (x) { return x.k === 'like' && x.w !== 'lv'; }).length;
-  var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
+  var occ = occText_(b), mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
   var items = anns.map(function (a) { return [a.at, 'New announcement: ' + a.title]; }).concat(pcs.map(function (p) { return [p.at, 'New in Preacher’s Corner: ' + p.title]; }))
     .concat(act.filter(function (x) { return x.k === 'cm'; }).map(function (x) { return [x.at, x.by + ' commented on ' + x.title + ': ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text)]; }))
     .concat(act.filter(function (x) { return x.w === 'lv'; }).map(function (x) { return [x.at, x.k === 'lvnew' ? x.by + ' has a new life verse' + (x.title ? ': ' + x.title : '') : x.by + (x.n > 1 ? ' and ' + (x.n - 1) + (x.n === 2 ? ' other' : ' others') : '') + ' liked your life verse']; }))
+    .concat(occ && seen.indexOf(occId_()) < 0 ? [[dateOf_(occId_().slice(3)).getTime() + OCC_HOUR * 36e5, occ]] : [])
     .concat(prnNotes_(u, b).filter(function (x) { return x.live && seen.indexOf(x.id) < 0; }).map(function (x) { return [x.at, x.text]; }))
     .sort(function (x, y) { return y[0] - x[0]; }).map(function (x) { return x[1]; })
     .concat(mins.map(function (m) { return 'New minutes: ' + m.title + ' (' + Utilities.formatDate(dateOf_(m.k), tz_(), 'MMM d') + ')'; }))
@@ -3070,7 +3102,7 @@ function calFor_(me, b) {
   var keys = links.map(function (L) { return linkKey_(icsUrl_(L.url)); }), hits = {};
   if (keys.length) try { hits = CacheService.getScriptCache().getAll(keys); } catch (e) { hits = {}; }
   return {
-    can: can,
+    can: can, oc: annSeen_(me.user).indexOf(occId_()) >= 0 ? occId_() : '', // today's birthdays and weddings, when this person has read the notice
     events: b ? b.cal : calRead_().map(function (e) { delete e.row; return e; }),
     pm: Object.keys(pm).map(function (k) { return { k: k, note: pm[k].note }; }),
     feeds: links.map(function (L, i) {
@@ -3088,6 +3120,7 @@ function refreshFeeds() {
   if (pr.getProperty('feedHash') !== h) { pr.setProperty('feedHash', h); pr.setProperty('feedVer', String(Date.now())); }
   MEMO_ = {};
   try { annTick_(true); } catch (e) { console.error('announcements: ' + e); }
+  try { occTick_(); } catch (e) { console.error('birthdays: ' + e); }
   try { ssRemind_(); } catch (e) { console.error('reminders: ' + e); }
   try { base_(true); } catch (e) { console.error('warm: ' + e); } // a fresh copy of the data for the next half hour
 }

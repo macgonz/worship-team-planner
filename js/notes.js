@@ -14,6 +14,7 @@ window.BHBC_NOTE = (function () {
   }
   let html = '';
   const IC = {
+    occ: '<path d="M4 21h16v-8.500A1.5 1.5 0 0 0 18.500 11h-13A1.5 1.5 0 0 0 4 12.500zM4 16c1.300 1.300 2.700 1.300 4 0s2.700-1.300 4 0 2.700 1.300 4 0 2.700-1.300 4 0M12 11V7.500M12 4.500v-1"/>',
     prn: '<path d="M7 8V3h10v5M7 17H4V9.5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5V17h-3"/><path d="M7 14h10v7H7z"/>',
     ann: '<path d="M4 10v4h3l8 4V6l-8 4zM18.5 9a4 4 0 0 1 0 6"/>', pc: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM12 7v8M9 10h6"/>',
     min: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', surv: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8M15 9.5h2M8 15l1.5 1.5L12 14M15 15.5h2"/>',

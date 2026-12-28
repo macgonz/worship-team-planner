@@ -35,10 +35,26 @@
     const d = e.detail || {};
     if (!d.cal || busyNow) return;
     cal = d.cal; store(CKEY, { me: me(), cal });
-    render(); if (!$('clLinkModal').hidden) drawLinks();
+    render(); occNotes(); if (!$('clLinkModal').hidden) drawLinks();
     if (window.BHBC_HOME) BHBC_HOME.render();
   });
   const refresh = () => { if (typeof window.pull === 'function') window.pull(); };
+
+  /* ---------- Notifications: birthdays and weddings of today, from 7 AM; the last week's stay under Earlier ---------- */
+  const occSeen = new Set(((load('bhbc-occ') || {}).me === me() && load('bhbc-occ').ids) || []), occRead = ids => { ids.forEach(i => occSeen.add(i)); store('bhbc-occ', { me: me(), ids: [...occSeen].slice(-10) }); occNotes(); };
+  function occNotes() {
+    const out = [], now = new Date(), t0 = today0();
+    if (me() && cal.oc != null) for (let n = 0; n < 7; n++) { // an older script doesn't know these notices
+      const d = addDays(t0, -n), at = d.getTime() + 7 * 36e5; if (now < at) continue;
+      const l = k => yearlyIn(k, d, d).map(o => o.name.replace(/[’']s$/, '')), b = l('bday'), w = l('anniv'), k = kOf(d), id = 'oc.' + k; if (!b.length && !w.length) continue;
+      out.push({ id, at, ic: 'occ', fresh: !n && cal.oc !== id && !occSeen.has(id), t: [b.length ? (b.length > 1 ? 'Birthdays' : 'Birthday') : '', w.length ? (b.length ? 'wedding ' : 'Wedding ') + (w.length > 1 ? 'anniversaries' : 'anniversary') : ''].filter(Boolean).join(' and ') + (n ? '' : ' today'),
+        s: b.concat(w, fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })), go: () => { if (!n && cal.oc !== id && !occSeen.has(id)) { occRead([id]); if (BHBC.online && !BHBC.me.viewAs) BHBC.call('save', { ops: [{ t: 'annseen', ids: [id] }] }).catch(() => {}); } BHBC_CAL.goTo(k); } });
+    }
+    BHBC_NOTE.set('occ', out, occRead);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) occNotes(); });
+  document.addEventListener('viewchange', e => { if (e.detail === 'notes') occNotes(); });
+  if (window.BHBC && BHBC.online) BHBC.ready().then(() => occNotes());
 
   /* ---------- the events of a month ---------- */
   // church events that repeat: the start dates between a and b
