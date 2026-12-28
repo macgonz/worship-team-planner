@@ -125,9 +125,10 @@
       .map(x => Object.assign(x, { fresh: x.fresh && !seen.has(x.id) })).filter(x => all || x.fresh);
   }
   const remAt = id => { const s = id.slice(id.lastIndexOf('.') + 1); return /^\d{6,}$/.test(s) ? +s : day(s).getTime() - 7 * 36e5; };
+  // a new lesson is listed for the teacher of that Sunday only
   function renderMe() {
     const go = o => () => { const x = o.x || o.l; if (o.id) markSeen([o.id]); location.hash = o.x && !x.k ? href(x.c, 'news') : href(x.c, 'lessons', x.id, o.w); };
-    const old = Date.now() - 14 * 864e5, rows = !me() ? [] : extra(1).concat(d.les.filter(x => !x.draft && x.by !== me() && x.at > old).concat(d.news.filter(x => x.by !== me() && x.at > old)).map(x => ({ id: x.id, x, at: x.at, fresh: x.fresh && !seen.has(x.id), eye: (x.k ? 'New lesson in ' : 'News from ') + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : tn(x.by) })));
+    const old = Date.now() - 14 * 864e5, rows = !me() ? [] : extra(1).concat(d.les.filter(x => !x.draft && x.by !== me() && (x.at > old || x.fresh) && turn(x.c, x.k).includes(me())).concat(d.news.filter(x => x.by !== me() && x.at > old)).map(x => ({ id: x.id, x, at: x.at, fresh: x.fresh && !seen.has(x.id), eye: x.k ? 'New lesson for you to teach, ' + NAME[x.c] : 'News from ' + NAME[x.c], title: x.k ? x.title : cut(x.text, 90), sub: x.k ? long(x.k) : tn(x.by) })));
     BHBC_NOTE.set('ss', rows.map(o => ({ id: o.id, at: o.at, fresh: o.fresh, t: o.eye, s: [o.title, o.sub, when(o.at)], act: o.w ? 'Check' : '', go: go(o) })), read);
   }
   const cut = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };

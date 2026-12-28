@@ -523,7 +523,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's22'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's23'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2386,9 +2386,14 @@ function ssNews_(b) {
   var now = Date.now(); // what can still be new: this week's lesson and later ones, and news of two weeks
   return ssAll_().les.filter(function (l) { return !l.draft && l.at > now - MIN_NEW_DAYS * 864e5 && dateOf_(l.k).getTime() > now - 7 * 864e5; }).concat(ssAll_().news.filter(function (n) { return n.at > now - 14 * 864e5; }));
 }
-function ssNew_(u, b) {
-  var look = ssRole_(u, b).look, seen = null; if (!look.length) return [];
-  return ssNews_(b).filter(function (x) { if (look.indexOf(x.c) < 0 || x.byU === u.user) return false; seen = seen || annSeen_(u.user); return seen.indexOf(x.id) < 0; });
+// is this person on the schedule to teach this lesson (Teaching part of the Schedule tab)
+function ssTurn_(u, b, l) { return (((b.all.sched || {})[l.k] || {})[l.c] || []).indexOf(u.name) >= 0; }
+// page: true for the "new" dots on the class page, which parents and students see too. Without it, what a notice may be about:
+// a new lesson is only for the teacher of that Sunday, class news is for the parents and students.
+function ssNew_(u, b, page) {
+  var r = ssRole_(u, b), look = r.look, seen = null; if (!look.length && !r.teach.length) return [];
+  return ssNews_(b).filter(function (x) { if (x.byU === u.user) return false; var mine = look.indexOf(x.c) >= 0, turn = !!x.k && r.teach.indexOf(x.c) >= 0 && ssTurn_(u, b, x);
+    if (x.k ? !(turn || (page && mine)) : !mine) return false; seen = seen || annSeen_(u.user); return seen.indexOf(x.id) < 0; });
 }
 // a reminder of an activity: from 5 PM on the day before it is due, or when a teacher asked for one. The id changes with each reminder.
 function ssRemId_(l) {
@@ -2436,7 +2441,7 @@ function ssRemind_() {
 function ssFor_(me, b) {
   var r = ssRole_(me, b), cls = TEACH.filter(function (c) { return r.teach.indexOf(c) >= 0 || r.look.indexOf(c) >= 0; }); if (!cls.length) return false;
   var isNew = {}, t = {}, team = b.all.team || {}, inCls = function (x) { return cls.indexOf(x.c) >= 0 && (!x.draft || r.teach.indexOf(x.c) >= 0); };
-  ssNew_(me, b).forEach(function (x) { isNew[x.id] = 1; });
+  ssNew_(me, b, true).forEach(function (x) { isNew[x.id] = 1; });
   var out1 = function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k !== 'byU') o[k] = x[k]; }); if (isNew[x.id]) o.fresh = true; return o; };
   cls.forEach(function (c) { t[c] = (team[c] || []).filter(String); });
   var out = { cls: cls, teach: r.teach, t: t, mine: r.mine.map(function (c) { return c.u === me.user ? { id: c.id, n: c.n, c: c.c, own: true } : { id: c.id, n: c.n, c: c.c }; }), les: ssAll_().les.filter(inCls).map(out1), news: ssAll_().news.filter(inCls).map(out1) };
@@ -2928,7 +2933,7 @@ function minNew_(u, b, seen) {
 // what is new for a person. n: what a phone notice may be about; all: with the likes, the number on the app icon
 function notes_(u, b) {
   b = b || base_();
-  var cls = ssNew_(u, b).map(function (x) { return x.k ? 'New lesson in ' + SS_NAME[x.c] + ': ' + x.title : SS_NAME[x.c] + ' class news: ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text); }).concat(ssMore_(u, b).map(ssMoreText_));
+  var cls = ssNew_(u, b).map(function (x) { return x.k ? 'New lesson for you to teach on ' + Utilities.formatDate(dateOf_(x.k), tz_(), 'EEE, MMM d') + ' (' + SS_NAME[x.c] + '): ' + x.title : SS_NAME[x.c] + ' class news: ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text); }).concat(ssMore_(u, b).map(ssMoreText_));
   if (u.access === 'student') return { n: cls.length, all: cls.length, text: cls.length ? cls[0] + (cls.length > 1 ? ' (and ' + (cls.length - 1) + ' more)' : '') : '' };
   var seen = annSeen_(u.user), act = actFor_(u, b).filter(function (x) { return !x.seen; }), likes = act.filter(function (x) { return x.k === 'like' && x.w !== 'lv'; }).length;
   var mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
