@@ -529,10 +529,10 @@
   }
   let sTok = 0;
   function sumPreview() {
-    document.querySelectorAll('#evsCat [data-cat]').forEach(x => x.setAttribute('aria-pressed', x.dataset.cat === cat));
-    const yr = document.querySelector('#evsPer [data-per=y]'); yr.hidden = isEv(cat); if (yr.hidden && per === 'y') per = 'm';
+    if (isEv(cat) && per === 'y') per = 'm'; // a whole year is only for birthdays and weddings
+    $('evsCat').value = cat;
+    $('evsPer').innerHTML = [['m', 'Month'], ['q', 'Quarter']].concat(isEv(cat) ? [] : [['y', 'Year']]).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('evsPer').value = per;
     const t = ++sTok, { label } = perRange(); $('evsLbl').textContent = label;
-    document.querySelectorAll('#evsPer [data-per]').forEach(x => x.setAttribute('aria-pressed', x.dataset.per === per));
     drawSummary().then(cv => { if (t !== sTok) return; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', CATS[cat][0] + ', ' + label + ': ' + cv._n); $('evsPage').replaceChildren(cv); });
   }
   const CATS = { church: ['Church events', ' church events '], aft: ['Sunday afternoons', ' Sunday afternoon '], bday: ['Birthdays', ' birthdays '], anniv: ['Wedding anniversaries', ' wedding anniversaries '] };
@@ -540,8 +540,8 @@
   const sumJpg = async () => { const cv = await drawSummary(); return new Promise(res => cv.toBlob(res, 'image/jpeg', .92)); };
   $('clSum').onclick = () => { pAt = new Date(mon); sumPreview(); openModal('evsModal', 'evsClose'); };
   $('evsClose').onclick = () => closeModal('evsModal');
-  $('evsPer').addEventListener('click', e => { const x = e.target.closest('[data-per]'); if (!x) return; per = x.dataset.per; sumPreview(); });
-  $('evsCat').addEventListener('click', e => { const x = e.target.closest('[data-cat]'); if (!x) return; cat = x.dataset.cat; sumPreview(); });
+  $('evsPer').onchange = e => { per = e.target.value; sumPreview(); };
+  $('evsCat').onchange = e => { cat = e.target.value; sumPreview(); };
   const step = n => { pAt = new Date(pAt.getFullYear(), pAt.getMonth() + n * (per === 'y' ? 12 : per === 'q' ? 3 : 1), 1); sumPreview(); };
   $('evsPrev').onclick = () => step(-1); $('evsNext').onclick = () => step(1);
   $('evsJpg').onclick = e => busy(e.currentTarget, 'Making JPG…', async () => { saveFile(sumName() + '.jpg', await sumJpg()); toast('JPG downloaded.'); });

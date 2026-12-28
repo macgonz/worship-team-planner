@@ -482,5 +482,23 @@ html.getting{overflow:hidden}
  :root:root #clFilt .chip:nth-child(n+3){border-top:1px solid var(--line)}}
 @media(max-width:760px){:root:root #clFilt .chip[aria-pressed=false]{opacity:1}:root:root #clFilt .chip[aria-pressed=false]>*{opacity:.6}}
 @media(max-width:379px){:root:root #clFilt{gap:0 10px;padding:6px 14px}:root:root #clFilt .chip{gap:8px;font-size:14px}}
-/* the report's four choices, on phones: two and two */
-@media(max-width:480px){:root:root #evsCat{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 26px}:root:root #evsCat button{justify-self:start}}
+/* Download summary: the choices on one card, the report scrolls between it and the buttons */
+:root:root #evsModal .sheet{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden;padding-bottom:0}
+.evstop h2{margin:0}.evstop .sub{margin:2px 0 0}
+.evscard{flex:none;margin:14px 0 0;padding:0 16px;background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(23,27,38,.06)}
+.evsrow{position:relative;border-bottom:1px solid var(--line)}
+:root:root .evsrow label{position:absolute;left:0;top:0;margin:0;line-height:50px;font-size:15px;font-weight:400;color:var(--mute);pointer-events:none}
+:root:root .evsrow select{display:block;width:100%;height:50px;min-height:0;margin:0;padding:0 26px 0 90px;border:0;border-radius:0;background:none;box-shadow:none;appearance:none;-webkit-appearance:none;color:var(--ink);font-size:16px;font-weight:500;text-align:right;text-align-last:right;cursor:pointer}
+:root:root .evsrow select option{background:var(--card);color:var(--ink)}
+:root:root .evsrow select:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;box-shadow:none}
+.evsrow svg{position:absolute;right:1px;top:18px;width:14px;height:14px;fill:none;stroke:light-dark(#a84300,#ffb066);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.evsnav{display:flex;align-items:center;justify-content:space-between;min-height:50px}.evsnav span{flex:1;margin:0 -18px;pointer-events:none;text-align:center;font-size:16px;font-weight:500;white-space:nowrap}
+:root:root #evsModal .evsnav button{flex:none;width:44px;min-width:0;min-height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:light-dark(#a84300,#ffb066);font-size:19px;text-align:left}:root:root #evsModal .evsnav button:last-child{text-align:right}
+:root:root #evsModal .evswrap{flex:1;min-height:0;max-height:none;margin:14px 0 0;padding:12px;border-radius:8px;background:light-dark(#d9dce2,#0b1120)}
+:root:root #evsModal .sfoot{position:static;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0;padding:12px 0 14px;border:0;background:none;box-shadow:none}
+:root:root #evsModal .sfoot button{margin:0;padding:0 18px;white-space:nowrap}
+@media(max-width:760px){:root:root #evsModal .sfoot button{flex:1 1 0;padding:0 8px}:root:root #evsModal .sfoot #evsJpg{flex:0 0 auto;min-width:40%;padding:0 18px}}
+:root:root .evsrow #evsCat{padding-left:62px}
+@media(max-width:379px){.evsnav span{font-size:15px}}@media(max-width:339px){.evsnav span{font-size:13px}:root:root #evsModal .sfoot{gap:2px}:root:root #evsModal .sfoot button{padding:0 4px}:root:root #evsModal .sfoot #evsJpg{padding:0 12px}}
+@media(min-width:761px){.evscard{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.evsnav{grid-column:1/-1}}
+@media(max-height:520px){:root:root #evsModal .sheet{overflow:auto}:root:root #evsModal .evswrap{flex:none;overflow:visible}}
