@@ -18,9 +18,12 @@
   const t12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + ':' + pad2(m) + (h < 12 ? ' AM' : ' PM'); };
   const hm24 = t => { const m = String(t || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/); if (!m) return ''; let h = +m[1]; if (m[3]) { if (h === 12) h = 0; if (m[3] === 'pm') h += 12; } return pad2(h) + ':' + (m[2] || '00'); };
   const FEEDC = ['#7c4dff', '#0f8b8d', '#c2185b', '#8d6e63', '#5c6bc0', '#2e7d32'];
-  const KINDS = { sun: 'Sunday service', pm: 'Prayer meeting', church: 'Church event', bday: 'Birthday', anniv: 'Wedding anniversary' };
+  const KINDS = { sun: 'Sunday service', pm: 'Prayer meeting', church: 'Church event', aft: 'Sunday afternoon', bday: 'Birthday', anniv: 'Wedding anniversary' };
   // an all-day event named "…'s birthday" or "… wedding anniversary" gets its own colour and its own on/off button
-  const kindOf = e => e.s ? 'church' : /\bbirthday$/i.test(e.t) ? 'bday' : /\bwedding anniversary$/i.test(e.t) ? 'anniv' : 'church';
+  // one saved as "Sunday Afternoon: name" is a Sunday afternoon event; the app shows only its name
+  const AFT = 'Sunday Afternoon: ', AFTR = /^sunday afternoon\s*:\s*(?=\S)/i;
+  const titleOf = e => e.t.replace(AFTR, ''), isEv = k => k === 'church' || k === 'aft';
+  const kindOf = e => AFTR.test(e.t) ? 'aft' : e.s ? 'church' : /\bbirthday$/i.test(e.t) ? 'bday' : /\bwedding anniversary$/i.test(e.t) ? 'anniv' : 'church';
 
   let cal = { can: false, events: [], pm: [], feeds: [] };
   const c0 = load(CKEY);
@@ -70,7 +73,7 @@
     cal.events.forEach(e => {
       const { out: ss, span } = starts(e, a, b);
       const kind = kindOf(e);
-      ss.forEach(d => add({ kind, src: kind, id: e.id, ev: e, t: e.t, k0: kOf(d), k1: kOf(addDays(d, span)), s: e.s, e: e.e, p: e.p, n: e.n, rep: e.rep }));
+      ss.forEach(d => add({ kind, src: kind, id: e.id, ev: e, t: titleOf(e), k0: kOf(d), k1: kOf(addDays(d, span)), s: e.s, e: e.e, p: e.p, n: e.n, rep: e.rep }));
     });
     cal.feeds.forEach((f, i) => (f.ev || []).forEach(e => {
       const s = dOf(e.k), en = e.ek ? dOf(e.ek) : s; if (en < a || s > b) return;
@@ -96,7 +99,7 @@
 
   /* ---------- page ---------- */
   function drawFilters() {
-    const chips = [['sun', 'Sundays'], ['pm', 'Prayer meetings'], ['church', 'Church events']].concat([['bday', 'Birthdays'], ['anniv', 'Weddings']].filter(([v]) => cal.events.some(e => kindOf(e) === v)), cal.feeds.map((f, i) => ['f:' + f.id, f.name, FEEDC[i % FEEDC.length]]));
+    const chips = [['sun', 'Sundays'], ['pm', 'Prayer meetings'], ['church', 'Church events']].concat([['aft', 'Sunday afternoons'], ['bday', 'Birthdays'], ['anniv', 'Weddings']].filter(([v]) => cal.events.some(e => kindOf(e) === v)), cal.feeds.map((f, i) => ['f:' + f.id, f.name, FEEDC[i % FEEDC.length]]));
     $('clFilt').innerHTML = chips.map(([v, l, c]) => `<button class="chip clchip" data-src="${esc(v)}" aria-pressed="${!hidden.has(v)}"><i class="cldot k-${v.startsWith('f:') ? 'feed' : v}"${c ? ` style="background:${c}"` : ''}></i><span>${esc(l)}</span></button>`).join('');
   }
   $('clFilt').addEventListener('click', e => {
@@ -105,7 +108,7 @@
     store(FKEY, [...hidden]); render();
   });
   // a small picture for each kind: the initials for a birthday, an icon for the rest
-  const ICO = { sun: '<path d="M12 3v18M7 8h10"/>', pm: '<path d="M12 21c-5-3-8-6-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4-3 7-8 10z"/>', church: '<path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/>', anniv: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/>' };
+  const ICO = { sun: '<path d="M12 3v18M7 8h10"/>', pm: '<path d="M12 21c-5-3-8-6-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4-3 7-8 10z"/>', church: '<path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/>', aft: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 2M19.5 10.5l-2 2M8 21.5h8"/>', anniv: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/>' };
   const inits = n => { const w = n.split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : n.slice(0, 2)).toUpperCase(); };
   const faceOf = o => `<span class="clface k-${o.kind}"${colorOf(o) ? ` style="--tc:${colorOf(o)}"` : ''} aria-hidden="true">${o.kind === 'bday' ? esc(inits(nameOf(o.ev))) : `<svg viewBox="0 0 24 24">${ICO[o.kind] || ICO.church}</svg>`}</span>`;
   const away = d => { const n = days(today0(), d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n > 0 ? 'In ' + n + ' days' : -n + ' days ago'; };
@@ -130,7 +133,7 @@
     const a = new Date(mon), b = new Date(mon.getFullYear(), mon.getMonth() + 1, 0), map = byDay(a, b), t = kOf(today0());
     if (first && (map[t] || []).length) { sel = t; first = false; }
     const cnt = {}; eventsIn(a, b).forEach(o => { cnt[o.kind] = (cnt[o.kind] || 0) + 1; });
-    $('clCnt').textContent = [['bday', 'birthday', 'birthdays'], ['anniv', 'anniversary', 'anniversaries'], ['church', 'church event', 'church events']].filter(x => cnt[x[0]]).map(x => cnt[x[0]] + ' ' + x[cnt[x[0]] > 1 ? 2 : 1]).join(', ');
+    $('clCnt').textContent = [['bday', 'birthday', 'birthdays'], ['anniv', 'anniversary', 'anniversaries'], ['aft', 'Sunday afternoon', 'Sunday afternoons'], ['church', 'church event', 'church events']].filter(x => cnt[x[0]]).map(x => cnt[x[0]] + ' ' + x[cnt[x[0]] > 1 ? 2 : 1]).join(', ');
     // grid
     let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="clwd" aria-hidden="true">${d}</div>`).join('');
     let band = '', side = '';
@@ -292,16 +295,16 @@
 
   /* ---------- adding / changing an event ---------- */
   let E = null;
-  // the form's three kinds: an event, a birthday or a wedding anniversary (these two only ask for a name and a date)
+  // the form's four kinds: an event, a Sunday afternoon event, a birthday or a wedding anniversary (the last two only ask for a name and a date)
   const ENDS = { bday: ['’s birthday', /(?:[’']s)?\s*birthday$/i], anniv: [' wedding anniversary', /\s*wedding anniversary$/i] };
-  const nameOf = e => { const k = kindOf(e); return k === 'church' ? e.t : e.t.replace(ENDS[k][1], '').trim() || e.t; };
+  const nameOf = e => { const k = kindOf(e); return isEv(k) ? titleOf(e) : e.t.replace(ENDS[k][1], '').trim() || e.t; };
   let kind = 'church';
   function kindShown(k) {
-    kind = k; const ev = k === 'church';
+    kind = k; const ev = isEv(k);
     document.querySelectorAll('#clKind [data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
     document.querySelectorAll('#clEdit [data-ev]').forEach(x => { x.hidden = !ev; }); $('clYr').hidden = ev;
     $('clTL').textContent = ev ? 'Event' : k === 'bday' ? 'Name' : 'Couple or family name'; $('clT').placeholder = ev ? 'e.g. Youth fellowship' : k === 'bday' ? 'e.g. Anna' : 'e.g. Santos';
-    $('clETitle').textContent = (E ? 'Change ' : 'New ') + (ev ? 'event' : k === 'bday' ? 'birthday' : 'wedding anniversary');
+    $('clETitle').textContent = (E ? 'Change ' : 'New ') + (k === 'aft' ? 'Sunday afternoon' : ev ? 'event' : k === 'bday' ? 'birthday' : 'wedding anniversary');
     if (ev) { timesShown(); $('clUntilL').hidden = !$('clRep').value; } else { $('clS').closest('label').hidden = true; $('clE').closest('label').hidden = true; $('clUntilL').hidden = true; }
     $('clEMsg').textContent = '';
   }
@@ -326,19 +329,21 @@
   $('clECancel').onclick = () => closeModal('clEdit');
   $('clESave').onclick = async ev => {
     const msg = t => { $('clEMsg').textContent = t; };
-    if (kind !== 'church') return saveYearly(ev.currentTarget, msg);
-    const t = $('clT').value.trim(), d = $('clD').value, ed = $('clED').value, all = $('clAll').checked, s = all ? '' : $('clS').value, en = all ? '' : $('clE').value;
+    if (!isEv(kind)) return saveYearly(ev.currentTarget, msg);
+    const aft = kind === 'aft', t = $('clT').value.trim().replace(AFTR, ''), d = $('clD').value, ed = $('clED').value, all = $('clAll').checked, s = all ? '' : $('clS').value, en = all ? '' : $('clE').value;
     if (!t) { msg('Type the event’s name.'); $('clT').focus(); return; }
     if (!d) { msg('Pick the date.'); return; }
+    if (aft && dOf(d).getDay() !== 0) { msg('Pick a date that is a Sunday.'); return; }
     if (ed && ed < d) { msg('The end date is before the start date.'); return; }
     if (!all && !s) { msg('Pick a start time, or tick All day.'); return; }
     if (en && s && en <= s && (!ed || ed === d)) { msg('The end time is before the start time.'); return; }
     const rep = $('clRep').value, un = rep ? $('clUntil').value : '';
     if (un && un < d) { msg('“Until” is before the first date.'); return; }
-    const put = { id: E ? E.id : newId(), k: kIso(d), ek: ed && ed !== d ? kIso(ed) : '', s, e: en, t, p: $('clP').value.trim(), n: $('clN').value.trim(), rep, until: un ? kIso(un) : '' };
+    const put = { id: E ? E.id : newId(), k: kIso(d), ek: ed && ed !== d ? kIso(ed) : '', s, e: en, t: aft ? AFT + t.slice(0, 150 - AFT.length) : t, p: $('clP').value.trim(), n: $('clN').value.trim(), rep, until: un ? kIso(un) : '' };
     if (!(await op({ t: 'cal', put }, ev.currentTarget, 'Saving…'))) return;
     const was = cal.events.find(x => x.id === put.id);
     if (was) Object.assign(was, put); else cal.events.push(Object.assign({ by: me() }, put));
+    hidden.delete(kind); store(FKEY, [...hidden]);
     closeModal('clEdit'); mon = new Date(dOf(put.k).getFullYear(), dOf(put.k).getMonth(), 1); sel = put.k; saved();
     toast((was ? 'Saved ' : 'Added ') + t + '.');
   };
@@ -359,7 +364,7 @@
     toast((was ? 'Saved ' : 'Added ') + t + '.');
   }
   $('clEDel').onclick = async ev => {
-    if (!E || !confirm('Delete “' + E.t + '”' + (E.rep ? ' and all its repeats' : '') + '?')) return;
+    if (!E || !confirm('Delete “' + titleOf(E) + '”' + (E.rep ? ' and all its repeats' : '') + '?')) return;
     if (!(await op({ t: 'cal', del: E.id }, ev.currentTarget, 'Deleting…'))) return;
     cal.events = cal.events.filter(x => x.id !== E.id);
     closeModal('clEdit'); saved(); toast('Event deleted.');
@@ -422,7 +427,7 @@
   }
   function churchIn(a, b) {
     const out = [];
-    cal.events.filter(e => kindOf(e) === 'church').forEach(e => { const { out: ss, span } = starts(e, a, b); ss.forEach(d => out.push({ t: e.t || 'Church event', d0: d, d1: addDays(d, span), s: e.s, e: e.e, p: e.p })); });
+    cal.events.filter(e => isEv(kindOf(e))).forEach(e => { const { out: ss, span } = starts(e, a, b); ss.forEach(d => out.push({ t: titleOf(e) || 'Church event', d0: d, d1: addDays(d, span), s: e.s, e: e.e, p: e.p })); });
     return out.sort((x, y) => x.d0 - y.d0 || (x.s || '99').localeCompare(y.s || '99') || x.t.localeCompare(y.t));
   }
   const up = d => fmt(d, { month: 'short' }).toUpperCase(), wk = d => fmt(d, { weekday: 'short' }).toUpperCase();

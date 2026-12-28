@@ -365,7 +365,7 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 
 /* ---------- Calendar: the month under the waves; the open day is a band under its week ---------- */
 #p-calendar{--k-line:light-dark(#e4e7ec,#24324f);--k-band:light-dark(#171b26,#24385f)}
-.k-sun{--tc:light-dark(#c25a00,#ffa257)}.k-pm{--tc:light-dark(#2f4f8f,#9db9ff)}.k-church{--tc:light-dark(#1f7d45,#6fd398)}.k-bday{--tc:light-dark(#b8326f,#ff9bc7)}.k-anniv{--tc:light-dark(#08788a,#63d0de)}
+.k-sun{--tc:light-dark(#c25a00,#ffa257)}.k-pm{--tc:light-dark(#2f4f8f,#9db9ff)}.k-church{--tc:light-dark(#1f7d45,#6fd398)}.k-aft{--tc:light-dark(#7d6000,#e8c860)}.k-bday{--tc:light-dark(#b8326f,#ff9bc7)}.k-anniv{--tc:light-dark(#08788a,#63d0de)}
 .clcover{display:flex;align-items:flex-start;gap:12px;padding:24px 24px 56px;border-radius:18px 18px 0 0;background:linear-gradient(light-dark(#ffffff00,#2b1000a6),light-dark(#ffffff00,#1a0c0899)),#ffe2c6 url(../img/wave-top.svg) 0 0/100% 185%}
 .cltop{flex:1;min-width:0}.cltop .clmon{margin:0;min-width:0;text-align:left;font-size:42px;line-height:1.05;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
 .clmon small{display:block;margin-top:6px;font-size:16px;line-height:1.35;font-weight:400;letter-spacing:0;color:inherit}.cltop p{margin:0;font-size:15px;line-height:1.4;color:light-dark(#4a3a2c,#e9d9cb)}
@@ -389,7 +389,7 @@ body.viewas .mecover{top:auto!important}@media(max-width:760px){body.viewas .mec
 :root:root .clrow2,:root:root .clrow2:hover{display:flex;width:100%;gap:14px;align-items:flex-start;min-height:56px;padding:8px 0;border:0;border-radius:0;background:none;box-shadow:none;color:#fff;text-align:left}.clrow2:hover .clwhat b{text-decoration:underline;text-underline-offset:3px}
 .clrow2 .clwhat b{font-size:16px;font-weight:600}:root:root .clrow2 .clwhat small{font-size:14px;font-weight:400;color:#c8cfdb}
 .clface{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--fc,var(--tc,#5c6bc0));color:#fff;font-size:15px;font-weight:600}.clface svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.clface.k-sun{--fc:#c25a00}.clface.k-pm{--fc:#4467b0}.clface.k-church{--fc:#1f7d45}.clface.k-bday{--fc:#b8326f}.clface.k-anniv{--fc:#08788a}
+.clface.k-sun{--fc:#c25a00}.clface.k-pm{--fc:#4467b0}.clface.k-church{--fc:#1f7d45}.clface.k-aft{--fc:#7d6000}.clface.k-bday{--fc:#b8326f}.clface.k-anniv{--fc:#08788a}
 :root:root .clband #clAddDay{min-height:44px;padding:0;color:#ffb066!important}
 #p-calendar .clfilt{padding:12px 2px 4px}
 @media(min-width:761px){#p-calendar .clday:nth-child(7n+1 of .clday):not(.sel,.blank){background:light-dark(#fff6ee,#1b2338)}#p-calendar .clday+.clday:not(:nth-child(7n+1 of .clday)){border-left:1px solid var(--k-line)}#p-calendar .clday:not(.blank,.sel):hover{background:var(--soft)}
@@ -471,3 +471,8 @@ html.getting{overflow:hidden}
 @keyframes lgturn{0%,100%{transform:scaleX(1)}0%{animation-timing-function:cubic-bezier(.36,0,.64,.4)}50%{transform:scaleX(0);animation-timing-function:cubic-bezier(.36,.6,.64,1)}}
 @keyframes lgflash{0%,30%,70%,100%{opacity:.2}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.lgbeam{display:none}.login.going :is(.lgdisc i,.lgwin){animation:none}}
+/* the calendar form's four choices: closer together on small phones, two lines on the smallest */
+@media(max-width:409px){:root:root #clKind{gap:0 13px;flex-wrap:wrap}:root:root #clKind button{font-size:15px;flex:0 0 auto}}
+@media(max-width:379px){:root:root #clKind{gap:0 4px}:root:root #clKind button{font-size:14px;padding:0 2px}}
+/* your part, inside the opened day on phones: plain light words on the dark band */
+:root:root .clband .merole{background:none;border:0;box-shadow:none;padding:0;color:#ffc08a}

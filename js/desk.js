@@ -73,7 +73,7 @@
   function ann(rows) {
     if (rows) anns = rows; const el = $('anSide'); if (!wide.matches) { el.textContent = ''; return; }
     const t = today0(), to = new Date(t); to.setDate(to.getDate() + 60); const had = new Set();
-    const ev = window.BHBC_CAL ? BHBC_CAL.between(t, to).filter(o => (o.kind === 'church' || o.kind === 'feed') && dOf(o.k0) >= t).sort((a, b) => dOf(a.k0) - dOf(b.k0) || (a.s < b.s ? -1 : 1)).filter(o => !had.has(o.t) && had.add(o.t)).slice(0, 5) : [];
+    const ev = window.BHBC_CAL ? BHBC_CAL.between(t, to).filter(o => (o.kind === 'church' || o.kind === 'aft' || o.kind === 'feed') && dOf(o.k0) >= t).sort((a, b) => dOf(a.k0) - dOf(b.k0) || (a.s < b.s ? -1 : 1)).filter(o => !had.has(o.t) && had.add(o.t)).slice(0, 5) : [];
     put(el, (anns.length > 1 ? '<section class="card dann"><div class="dh"><h3>On this page</h3></div>' + anns.slice(0, 12).map(a => `<button type="button" data-ann="${esc(a.id)}" data-f="a${esc(a.id)}"><span><b>${esc(a.title)}</b><small>${esc(a.st === 'draft' ? 'Draft' : BHBC_POST.when(a.at))}</small></span></button>`).join('') + '</section>' : '') +
       (ev.length ? '<section class="card dturn"><div class="dh"><h3>Coming in the church</h3><a href="#calendar">Calendar</a></div>' + ev.map((o, i) => `<button type="button" data-day="${o.k0}" data-f="e${i}"><span class="dday"><b>${dOf(o.k0).getDate()}</b><small>${esc(fmt(dOf(o.k0), { month: 'short' }))}</small></span><span><b>${esc(o.t)}</b><small>${esc(soon(o.k0))}</small></span></button>`).join('') + '</section>' : ''));
   }
