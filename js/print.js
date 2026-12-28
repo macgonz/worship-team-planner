@@ -16,9 +16,9 @@
   window.PRINTS = { get on() { return !!me() && !!d; } };
 
   /* ---------- the page ---------- */
-  // Church related or personal. A personal request starts its note with "Personal: ", so the spreadsheet shows it too.
-  const PERS = /^Personal:\s*/, RATE = { bw: '1 baht per page', color: '2 baht per page' };
-  const paid = r => PERS.test(r.note || '') ? 'Personal, ' + RATE[r.p === 'color' ? 'color' : 'bw'] : '', said = r => { const n = String(r.note || '').replace(PERS, ''); return n ? '“' + n + '”' : ''; };
+  // Church related or personal. The note of a personal request starts with "Personal, 3 pages, 6 baht: ", so the spreadsheet shows it too.
+  const PERS = /^Personal, (\d+ pages?), (\d+ baht):\s*/, BAHT = { bw: 1, color: 2 }, RATE = { bw: '1 baht per page', color: '2 baht per page' };
+  const paid = r => { const m = PERS.exec(r.note || ''); return m ? 'Personal, ' + m[2] : ''; }, said = r => { const n = String(r.note || '').replace(PERS, ''); return n ? '“' + n + '”' : ''; };
   const specs = r => plural(r.c, 'copy', 'copies') + ', ' + (r.p === 'color' ? 'color' : 'black and white') + ', ' + r.z;
   const need = r => r.need ? 'Needed by ' + fmt(dOf(r.need), { weekday: 'short', month: 'short', day: 'numeric' }) : '';
   const day = t => fmt(new Date(t), { month: 'long', day: 'numeric' });
@@ -48,7 +48,7 @@
     else if (t === 'ready') h = list('Waiting to be picked up', at('ready').sort((a, b) => a.rat - b.rat), teamRow) + list('Done', done(all), teamRow) || '<div class="card pad"><p>Nothing is waiting to be picked up.</p></div>';
     else h = (d.none ? `<div class="card pad"><p>There is no Technical Team yet, so new requests go to the Super Users.</p><p class="sub">In Admin, Groups, make a group with the name Technical Team.</p>${BHBC.me.access === 'super' ? '<a class="linkb" href="#groups">Open Groups</a>' : ''}</div>` : '') +
       list('Printing now', at('printing').sort(soon), teamRow) + list('New requests', at('sent').sort(soon), teamRow) || '<div class="card pad"><p>Nothing to print.</p></div>';
-    $('prBody').innerHTML = h; ahead();
+    $('prBody').innerHTML = h + (t === 'todo' ? qrCard() : ''); ahead();
   }
   const go = t => { tab = t; if (location.hash !== '#print') location.hash = '#print'; draw(); };
   $('prTabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; go(b.dataset.t); const n = $('prTabs').querySelector(`[data-t="${b.dataset.t}"]`); if (n) n.focus({ preventScroll: true }); };
@@ -78,7 +78,7 @@
   function more() { while (busyN < 2 && wait.length) { const [r, i] = wait.shift(); busyN++; getFile(r, i).catch(() => {}).then(() => { busyN--; more(); }); } }
   // files of requests that are done or cancelled leave this phone
   async function tidy() {
-    const on = new Set(!d || !d.team ? [] : d.list.filter(r => r.st !== 'done').flatMap(r => r.files.map((f, i) => at(r, i)))), sig = [...on].join(); if (sig === tidied) return; tidied = sig;
+    const on = new Set((!d || !d.team ? [] : d.list.filter(r => r.st !== 'done').flatMap(r => r.files.map((f, i) => at(r, i)))).concat(d && d.qr ? '/prn-qr/' + d.qr : [])), sig = [...on].join(); if (sig === tidied) return; tidied = sig;
     for (const k of mem.keys()) if (!on.has(k)) mem.delete(k);
     try { const c = await shelf(); if (c) for (const q of await c.keys()) if (!on.has(new URL(q.url).pathname)) c.delete(q); } catch (e) { /* no storage */ }
   }
@@ -102,6 +102,62 @@
   });
   $('prdNo').onclick = () => closeModal('prdModal');
   $('prdGo').onclick = () => busy($('prdGo'), 'Saving…', async () => { $('prdErr').textContent = ''; const n = first(R.by); await send({ op: 'set', id: R.id, st: 'ready', msg: $('prdMsg').value.trim() }); closeModal('prdModal'); toast(n + ' will see that it’s ready.'); }, $('prdErr'));
+
+  /* ---------- the payment QR code: private like the files, set by a Super User ---------- */
+  let qrUp = false;
+  function qrFile() {
+    const k = '/prn-qr/' + d.qr; if (mem.has(k)) return mem.get(k);
+    const go = (async () => {
+      const c = await shelf(), hit = c && await c.match(k).catch(() => null); if (hit) return hit.blob();
+      const j = await BHBC.call('prnqr'); if (!j.ok) throw oops(j);
+      const s = atob(j.data), u = new Uint8Array(s.length); for (let n = 0; n < s.length; n++) u[n] = s.charCodeAt(n);
+      const b = new Blob([u], { type: j.mime }); if (c && me()) c.put(k, new Response(b, { headers: { 'Content-Type': j.mime } })).catch(() => {}); return b;
+    })();
+    mem.set(k, go); go.catch(() => mem.delete(k)); return go;
+  }
+  async function drawQr() {
+    const at = $('prQr'), form = F;
+    if (!d.qr) { at.innerHTML = '<p class="hint">The payment QR code is not here yet. Please pay the Technical Team when you pick up your printing.</p>'; return; }
+    at.innerHTML = '<p class="hint">Getting the QR code…</p>';
+    try {
+      const b = await qrFile(); if (F !== form) return; const u = URL.createObjectURL(b);
+      at.innerHTML = `<img class="prqr" src="${u}" alt="QR code for the payment"><button type="button" class="linkb" id="prQrSave">Save QR code</button><p class="hint">Save it, then open it in your bank app and type the amount.</p>`;
+      $('prQrSave').onclick = () => saveFile('Payment QR code.' + (b.type === 'image/png' ? 'png' : 'jpg'), b);
+    } catch (e) { if (F !== form) return; at.innerHTML = '<p class="hint">The QR code could not be shown.</p><button type="button" class="linkb" id="prQrAgain">Try again</button>'; $('prQrAgain').onclick = drawQr; }
+  }
+  const qrCard = () => BHBC.me.access === 'super' && !BHBC.me.viewAs && d.qr != null ? `<section><h3 class="nthd">Payment QR code</h3><div class="card pad prqrc"><p>${d.qr ? 'Shown to people who ask for personal printing.' : 'Add a QR code, so people can pay for personal printing.'}</p><label class="linkb">${qrUp ? 'Saving…' : d.qr ? 'Replace' : 'Add QR code'}<input type="file" id="prQrPick" accept="image/*" class="vh"></label></div></section>` : '';
+  $('prBody').addEventListener('change', async e => {
+    if (e.target.id !== 'prQrPick' || !e.target.files[0] || qrUp) return; const f = e.target.files[0]; qrUp = true; draw();
+    try {
+      const im = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => { throw oops({ error: 'Choose a picture of the QR code.' }); }), k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), j = await BHBC.call('prnqrset', { mime: 'image/jpeg', data: await BHBC_POST.to64(b) }); if (!j.ok) throw oops(j);
+      qrUp = false; take(j.prn); toast('The payment QR code is saved.');
+    } catch (x) { qrUp = false; draw(); say(x); }
+  });
+
+  /* ---------- how many pages: photos are one page, a PDF says it itself, for the rest the person types it ---------- */
+  async function pagesOf(f) {
+    if (/^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)) return 1; if (!/\.pdf$/i.test(f.name) && f.type !== EXT.pdf) return 0;
+    try {
+      const u = new Uint8Array(await f.arrayBuffer()), s = new TextDecoder('latin1').decode(u); let n = 0;
+      const look = o => { if (/\/Type\s*\/Pages\b/.test(o)) { const m = /\/Count\s+(\d+)/.exec(o); if (m) n = Math.max(n, +m[1]); } };
+      if (/\/Encrypt\b/.test(s)) return 0;
+      s.split('endobj').forEach(o => look(o.split('stream')[0]));
+      if (!n && window.DecompressionStream) for (const m of s.matchAll(/\/Type\s*\/ObjStm\b/g)) { // newer PDFs keep these lists packed
+        const a = s.lastIndexOf(' obj', m.index), b = s.indexOf('stream', m.index), h = s.slice(a, b), from = b + (s[b + 6] === '\r' ? 8 : 7), to = s.indexOf('endstream', from), first = +(/\/First\s+(\d+)/.exec(h) || [])[1], N = +(/\/N\s+(\d+)/.exec(h) || [])[1], len = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(h);
+        if (b < 0 || to < 0 || !first || !N) continue; let t = s.slice(from, to);
+        if (/FlateDecode/.test(h)) t = await inflate(u.subarray(from, len ? from + +len[1] : to)); const num = t.slice(0, first).trim().split(/\s+/).map(Number);
+        for (let i = 0; i < N; i++) look(t.slice(first + num[2 * i + 1], i + 1 < N ? first + num[2 * i + 3] : undefined));
+      }
+      return n;
+    } catch (e) { return 0; }
+  }
+  async function inflate(u) { // what was unpacked before a stray end byte still counts
+    const r = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), t = new TextDecoder('latin1'); let s = '';
+    try { for (;;) { const { done, value } = await r.read(); if (done) break; s += t.decode(value, { stream: true }); } } catch (e) { /* the rest is not needed */ }
+    return s;
+  }
 
   /* ---------- a new request ---------- */
   const iso = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
@@ -128,9 +184,9 @@
     } catch (e) { return f; }
   }
   // first what it is for, then (for personal printing) the rates, then the rest
-  function step(n, at) { [1, 2, 3].forEach(i => { $('prS' + i).hidden = i !== n; }); $('prModal').querySelector('.sheet').scrollTop = 0; if (at) $(at).focus({ preventScroll: true }); }
+  function step(n, at) { [1, 2, 3, 4].forEach(i => { $('prS' + i).hidden = i !== n; }); $('prModal').querySelector('.sheet').scrollTop = 0; if (at) $(at).focus({ preventScroll: true }); }
   const rate = () => { $('prKindT').textContent = F && F.pers ? 'Personal' : 'Church related'; $('prKindR').textContent = F && F.pers ? RATE[$('prColor').value] : ''; };
-  const form3 = pers => { F.pers = pers; rate(); step(3, 'prChange'); };
+  const form3 = pers => { F.pers = pers; rate(); $('prSend').textContent = pers ? 'Continue' : 'Send request'; if (pers && d.qr) qrFile().catch(() => {}); step(3, 'prChange'); };
   $('prChurch').onclick = () => form3(false);
   $('prPers').onclick = () => step(2, 'prOn');
   $('prBack').onclick = () => step(1, 'prPers');
@@ -150,20 +206,40 @@
       if (!mime) { $('prErr').textContent = f.name + ' is not a PDF, Word, Excel, PowerPoint file or a photo.'; continue; }
       if (/^image\//.test(mime)) f = await fit(f);
       if (f.size > MAX_MB * 1048576) { $('prErr').textContent = f.name + ' is over ' + MAX_MB + ' MB.'; continue; }
-      const x = { file: f, name: f.name, mime: /^image\//.test(mime) ? f.type || mime : mime, size: f.size, on() { if (F === form && form.files.includes(x)) { drawFiles(); if (form.tell) form.tell(); } } };
+      const x = { file: f, name: f.name, mime: /^image\//.test(mime) ? f.type || mime : mime, size: f.size, pages: pagesOf(f), on() { if (F === form && form.files.includes(x)) { drawFiles(); if (form.tell) form.tell(); } } };
       if (form.end) return; form.files.push(x); sendUp(x); if (form === F) drawFiles();
     }
   };
   const unused = form => { form.files.forEach(f => { f.off = true; }); const fids = form.files.filter(f => f.fid).map(f => f.fid); if (fids.length) BHBC.call('prndrop', { fids }).catch(() => {}); };
   $('prNo1').onclick = $('prNo').onclick = () => { F.end = true; unused(F); closeModal('prModal'); };
-  $('prSend').onclick = () => {
+  // personal printing: how much, and the QR code, before it is sent
+  const count = () => { const n = Math.round(+$('prPages').value); return n >= 1 && n <= 9999 ? n : 0; };
+  function sum() {
+    const n = count(), c = Math.round(+$('prCopies').value), p = $('prColor').value; F.baht = n * c * BAHT[p];
+    $('prSum').textContent = n ? F.baht.toLocaleString('en') + ' baht' : '–'; $('prHow').textContent = n ? plural(n, 'page') + ' × ' + plural(c, 'copy', 'copies') + ' × ' + BAHT[p] + ' baht' : 'Type the number of pages first.';
+  }
+  async function pay() {
+    const form = F, sig = F.files.map(f => f.name + f.size).join('|'); $('prPayErr').textContent = ''; step(4); $('prQr').innerHTML = '';
+    if (F.sig !== sig) {
+      F.sig = sig; F.typed = false; $('prPages').value = ''; $('prPagesH').textContent = 'Counting the pages…'; sum();
+      const l = await Promise.all(F.files.map(f => f.pages)); if (F !== form || F.sig !== sig) return; const all = l.every(n => n > 0);
+      if (!F.typed) $('prPages').value = all ? l.reduce((a, b) => a + b, 0) : ''; $('prPagesH').textContent = all ? 'Counted from your files. Please check it.' : 'All files together, for one copy.';
+    }
+    sum(); drawQr();
+  }
+  $('prPages').addEventListener('input', () => { F.typed = true; $('prPayErr').textContent = ''; sum(); });
+  $('prPayBack').onclick = () => { if (!F.sending) step(3, 'prSend'); };
+  $('prPay').onclick = () => { if (!count()) { $('prPayErr').textContent = 'Type the number of pages, from 1 to 9999.'; $('prPages').focus(); return; } submit($('prPay'), $('prPayErr')); };
+  $('prSend').onclick = () => submit($('prSend'), $('prErr'));
+  function submit(btn, err) {
     const c = Math.round(+$('prCopies').value), form = F, nd = $('prNeed').value; $('prErr').textContent = '';
     const bad = !F.files.length ? ['Add a file first.', 'prPick'] : !(c >= 1 && c <= 999) ? ['Copies: type a number from 1 to 999.', 'prCopies'] : nd && nd < iso(new Date()) ? ['Needed by: choose today or a later day.', 'prNeed'] : null;
     if (bad) { $('prErr').textContent = bad[0]; $(bad[1]).focus(); return; }
-    const req = { op: 'new', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), c, p: $('prColor').value, z: $('prPaper').value, need: nd, note: ((F.pers ? 'Personal: ' : '') + $('prNote').value.trim()).trim() };
-    busy($('prSend'), 'Uploading…', async () => {
+    if (F.pers && btn.id === 'prSend') { pay(); return; }
+    const req = { op: 'new', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), c, p: $('prColor').value, z: $('prPaper').value, need: nd, note: ((F.pers ? 'Personal, ' + plural(count(), 'page') + ', ' + F.baht + ' baht: ' : '') + $('prNote').value.trim()).trim() };
+    busy(btn, 'Uploading…', async () => {
       form.sending = true; form.files.filter(f => f.file && f.bad).forEach(sendUp); drawFiles();
-      form.tell = () => { const n = form.files.filter(f => !f.file).length, all = form.files.length; if (all > 1 && n < all) $('prSend').innerHTML = '<span class="spin" aria-hidden="true"></span>Uploading ' + (n + 1) + ' of ' + all + '…'; };
+      form.tell = () => { const n = form.files.filter(f => !f.file).length, all = form.files.length; if (all > 1 && n < all) btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Uploading ' + (n + 1) + ' of ' + all + '…'; };
       form.tell();
       try {
         await Promise.all(form.files.map(f => f.up)); if (form.end) return;
@@ -172,8 +248,8 @@
       // the files are there: the form closes now, the short request itself goes in the background
       const fs = form.files.map(f => ({ fid: f.fid, name: f.name, mime: f.mime, n: f.size })), t = fs[0].name.replace(/\.\w{2,5}$/, '') + (fs.length > 1 ? ' and ' + (fs.length - 1) + ' more' : '');
       const o = { n: Date.now(), files: form.files, r: Object.assign({ t }, req, { files: fs }) }; out.push(o); if (F === form) closeModal('prModal'); if (d.team) go('mine'); push(o);
-    }, $('prErr'));
-  };
+    }, err);
+  }
   async function push(o) {
     o.bad = ''; draw();
     try { await send(Object.assign({}, o.r)); out = out.filter(x => x !== o); draw(); toast('Sent. The Technical Team will see it.'); }

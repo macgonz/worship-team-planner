@@ -97,7 +97,7 @@ function props_() {
 function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService.getScriptLock(); }
 
 function handle_(req) {
-  if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|prnqr|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
   if (req.action === 'admin' && /^(list|logins)$/.test(req.op)) { MEMO_.quick = PropertiesService.getScriptProperties().getProperties(); MEMO_.grid = []; } // only reading: all settings in one go, each tab once
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -149,6 +149,8 @@ function handle_(req) {
     case 'prnfile': return prnFile_(me, req);
     case 'prnget': return prnGet_(me, req);
     case 'prndrop': return prnDrop_(me, req);
+    case 'prnqr': return prnQr_(req);
+    case 'prnqrset': return prnQrSet_(me, req);
     case 'picget': return picGet_(me, req);
     case 'pcget': return pcGet_(me, req);
     case 'ssfile': return ssFile_(me, req);
@@ -523,7 +525,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's22'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's23'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -2237,7 +2239,7 @@ function prnKeep_(l) { prnNew_(); cachePut_('prn_' + prnVer_(), l, 21600); MEMO_
 function prnGets_(u, b) { var t = prnTeam_(b); return t.length ? t.indexOf(u.user) >= 0 : u.access === 'super'; }
 function prnFor_(me, b) {
   var any = prnAny_(me, b), seen = annSeen_(me.user);
-  return { team: any, get: prnGets_(me, b), none: any && !prnTeam_(b).length, list: prnAll_().filter(function (r) { return any || r.byU === me.user; }).map(function (r) {
+  return { qr: prnQrIs_().v || '', team: any, get: prnGets_(me, b), none: any && !prnTeam_(b).length, list: prnAll_().filter(function (r) { return any || r.byU === me.user; }).map(function (r) {
     var own = r.byU === me.user, id = own && r.rat ? 'pr.' + r.id + '.' + r.rat : 'pn.' + r.id;
     return { id: r.id, t: r.t, c: r.c, p: r.p, z: r.z, need: r.need, note: r.note, by: r.by, own: own, st: r.st, at: r.at, rat: r.rat || 0, dat: r.dat || 0, msg: r.msg, seen: seen.indexOf(id) >= 0, files: r.files.map(function (f) { return { name: f.name, mime: f.mime, n: f.n || 0 }; }) };
   }) };
@@ -2265,6 +2267,26 @@ function prnDrop_(me, req) {
   var c = CacheService.getScriptCache();
   (req.fids || []).slice(0, 20).map(String).forEach(function (f) { if (c.get('prnup_' + f) === me.user) { c.remove('prnup_' + f); ssTrash_(f); } });
   return { ok: true };
+}
+// The payment QR code for personal printing: a picture in the same private folder, never in the app's own files. Property prnQr: { fid, v, mime }.
+function prnQrIs_() { return json_(props_().getProperty('prnQr'), {}); }
+function prnQr_() {
+  var q = prnQrIs_(); if (!q.fid) return { ok: false, error: 'There is no payment QR code yet.' };
+  try { return { ok: true, v: q.v, mime: q.mime, data: Utilities.base64Encode(DriveApp.getFileById(q.fid).getBlob().getBytes()) }; } catch (e) { return { ok: false, error: 'The QR code could not be opened.' }; }
+}
+// req: { mime, data (base64) }. Only a Super User: this is where people send money.
+function prnQrSet_(me, req) {
+  if (me.access !== 'super') return { ok: false, error: 'Only a Super User can change the payment QR code.' };
+  var bytes = Utilities.base64Decode(req.data || ''), mime = String(req.mime);
+  if (!bytes.length || bytes.length > 2 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(mime)) return { ok: false, error: 'Choose a picture of the QR code.' };
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var was = prnQrIs_(), f = DriveApp.getFolderById(PRINT_FOLDER_ID).createFile(Utilities.newBlob(bytes, mime, 'Payment QR code.' + (mime === 'image/png' ? 'png' : 'jpg')));
+    props_().setProperty('prnQr', JSON.stringify({ fid: f.getId(), v: Utilities.getUuid().slice(0, 8), mime: mime })); if (was.fid) ssTrash_(was.fid);
+    var ls = sheet_(T_LOG); ls.insertRowsAfter(1, 1); ls.getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Printing Request: ' + (was.fid ? 'changed' : 'added') + ' the payment QR code']]);
+    prnNew_();
+  } finally { lock.releaseLock(); }
+  return { ok: true, prn: prnFor_(me, base_()) };
 }
 // req: { id, i }. The file itself, for the person who asked and for those who print.
 function prnGet_(me, req) {

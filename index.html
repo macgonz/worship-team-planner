@@ -1029,9 +1029,18 @@
       <div><label for="prNeed">Needed by</label><input id="prNeed" type="date"></div></div>
     <div class="sl2"><div><label for="prColor">Color</label><select id="prColor"><option value="bw">Black and white</option><option value="color">Color</option></select></div>
       <div><label for="prPaper">Paper</label><select id="prPaper"><option>A4</option><option>A5</option><option>A3</option><option>Letter</option></select></div></div>
-    <label for="prNote">Note (optional)</label><input id="prNote" maxlength="190" placeholder="Print on both sides, then fold" autocomplete="off">
+    <label for="prNote">Note (optional)</label><input id="prNote" maxlength="150" placeholder="Print on both sides, then fold" autocomplete="off">
     <p class="fieldmsg" id="prErr" role="alert"></p>
     <div class="sfoot"><button id="prNo" type="button">Cancel</button><button class="dark" id="prSend" type="button">Send request</button></div>
+    </div>
+    <div id="prS4" hidden>
+      <p class="sub">Payment for personal printing</p>
+      <label for="prPages">Pages in your files</label><input id="prPages" type="number" inputmode="numeric" min="1" max="9999">
+      <p class="hint" id="prPagesH"></p>
+      <div class="prpay" aria-live="polite"><span>To pay</span><b id="prSum"></b><small id="prHow"></small></div>
+      <div id="prQr"></div>
+      <p class="fieldmsg" id="prPayErr" role="alert"></p>
+      <div class="sfoot"><button id="prPayBack" type="button">Back</button><button class="dark" id="prPay" type="button">Send request</button></div>
     </div>
   </div>
 </div>
