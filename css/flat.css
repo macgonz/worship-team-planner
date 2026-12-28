@@ -476,3 +476,9 @@ html.getting{overflow:hidden}
 @media(max-width:379px){:root:root #clKind{gap:0 4px}:root:root #clKind button{font-size:14px;padding:0 2px}}
 /* your part, inside the opened day on phones: plain light words on the dark band */
 :root:root .clband .merole{background:none;border:0;box-shadow:none;padding:0;color:#ffc08a}
+/* the names under the month, on phones: two even columns on a card */
+@media(max-width:760px){:root:root #clFilt{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1fr);gap:0 14px;margin:14px 0 0;padding:6px 16px;background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(23,27,38,.06)}
+ :root:root #clFilt .chip{width:100%;min-height:46px;margin:0;padding:4px 0;justify-content:flex-start;gap:10px;font-size:14.5px;line-height:1.2;text-align:left;white-space:normal}:root:root #clFilt .chip span{min-width:0;overflow-wrap:anywhere}
+ :root:root #clFilt .chip:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:760px){:root:root #clFilt .chip[aria-pressed=false]{opacity:1}:root:root #clFilt .chip[aria-pressed=false]>*{opacity:.6}}
+@media(max-width:379px){:root:root #clFilt{gap:0 10px;padding:6px 14px}:root:root #clFilt .chip{gap:8px;font-size:14px}}
