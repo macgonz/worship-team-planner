@@ -426,7 +426,7 @@ const TOPACT = {
   ssum: [['ssPv', 'ssShare'], ['ssShare']],
   prayer: [['pmShare'], ['pmAuto', 'pmN']]
 };
-['s', 't', 'u'].forEach(k => { TOPACT[k + 'month'] = [[k + 'mPv', k + 'mShare'], [k + 'mAuto', k + 'mShare']]; if (k !== 's') TOPACT[k + 'year'] = [[k + 'yShare'], [k + 'yAuto']]; });
+['s', 't', 'u'].forEach(k => { TOPACT[k + 'month'] = [[k + 'mPv', k + 'mShare'], [k + 'mAuto', k + 'mEmpty', k + 'mShare']]; if (k !== 's') TOPACT[k + 'year'] = [[k + 'yShare'], [k + 'yAuto']]; });
 const TOPNAME = { addPeople: '+ Add', mnAdd: '+ Upload', segDays: 'Show Sundays' };
 const topOf = h => TOPTABS.includes(tabOf(h)) ? TOPACT[PAGE[h] || h] : null;
 // allowed for this person: neither it nor anything around it on the page is switched off
@@ -531,7 +531,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.27';
+const APP_VERSION = '4.28';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'Version ' + APP_VERSION;

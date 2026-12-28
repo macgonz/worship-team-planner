@@ -839,7 +839,7 @@ function renderDMonth(D){if(tMon[D.k]==null)tMon[D.k]=DATES[nextIdx()].getMonth(
  E(D,'mPrev').disabled=m===0;E(D,'mNext').disabled=m===11;
  if(D.k==='s'){const c=tCount(D,idx,T);E(D,'mStat').className='hstat '+(c.open?'w':'ok');E(D,'mStat').textContent=c.open?plural(c.open,'Sunday')+' without a speaker':'All '+idx.length+' Sundays have a speaker'}
  else tStatus(E(D,'mStat'),tCount(D,idx,T),idx.length*slotsOf(D.rs));
- E(D,'mAuto').hidden=!ed;E(D,'mPv').hidden=!ed;E(D,'mNote').hidden=!ed;
+ E(D,'mAuto').hidden=!ed;if(E(D,'mEmpty'))E(D,'mEmpty').hidden=!ed;E(D,'mPv').hidden=!ed;E(D,'mNote').hidden=!ed;
  E(D,'mDays').innerHTML=idx.map(i=>{const d=DATES[i],k=key(d),day=ensure(k),bad=issues(d,T),past=d<today0(),pr=problems(i,T,D.rs).length;
   const rows=D.rs.map(r=>day[r.id].map((p,j)=>{const mine=p&&p===me,isb=adm&&p&&bad[p];
    const inner=p?`${av(p)}<span>${mine?'You':esc(p)}</span>${ed&&isPin(k,r.id,j)?'<span class="pinm" title="Set by hand">✎</span>':''}`:'<span>Open</span>';
@@ -878,6 +878,15 @@ Object.values(DUTIES).forEach(D=>{
  if(!D.noYear)E(D,'yShare').onclick=()=>shareText([D.title+' · '+year,...MON.flatMap((_,m)=>['','*'+fmt(new Date(year,m,1),{month:'long'})+'*',...tIdx(m).map(i=>dLine(D,i))])].join('\n'));
  E(D,'mPv').onclick=()=>openPv(D.k,tMon[D.k]);
  E(D,'mAuto').onclick=()=>openTA(D,'month');if(!D.noYear)E(D,'yAuto').onclick=()=>openTA(D,'year')});
+// Teaching, Empty month: every coming Sunday of the month on screen, also names set by hand. Past Sundays stay.
+$('tmEmpty').onclick=()=>{const D=DUTIES.t,m=tMon.t;if(!dutyEdit(D))return;
+ const mon=fmt(new Date(year,m,1),{month:'long',year:'numeric'}),idx=futureIdx(d=>d.getMonth()===m),sn=snap();
+ if(!idx.length){toast('All Sundays of '+mon+' have passed, so they stay as they are.');return}
+ const full=idx.flatMap(i=>{const k=key(DATES[i]),day=ensure(k);return D.ids.flatMap(r=>day[r].map((p,j)=>p?[k,r,j]:null).filter(Boolean))});
+ if(!full.length){toast(mon+' is already empty.');return}
+ const past=idx.length<tIdx(m).length;
+ if(!confirm('Empty '+mon+' in Teaching?\n\n'+plural(full.length,'teacher')+(full.length===1?' is':' are')+' taken off the schedule, also names you picked yourself.'+(past?' Past Sundays stay.':'')))return;
+ full.forEach(([k,r,j])=>{sched[k][r][j]='';delete pins[k+'|'+r+'|'+j]});save();all();withUndo('Emptied '+mon+'.',sn)};
 // auto assign: fill the coming Sundays of a month or the year with whoever served least and can make it
 function taRun(o){const D=o.D,ids=D.ids,idx=futureIdx(d=>o.scope==='year'||d.getMonth()===tMon[D.k]),before={},tmp=[];
  idx.forEach(i=>{const k=key(DATES[i]),day=ensure(k);before[k]=ROLES.map(r=>day[r.id].slice());
