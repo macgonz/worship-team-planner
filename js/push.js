@@ -3,7 +3,7 @@
    new minutes, a new survey) the script pushes to it, and sw.js shows the notice. Opening the Me tab clears the notices. */
 'use strict';
 (function () {
-  const EP = 'bhbc-push-ep', WHO = 'bhbc-push-who', KEY = 'bhbc-push-key';
+  const EP = 'bhbc-push-ep', WHO = 'bhbc-push-who', KEY = 'bhbc-push-key', OFF = 'bhbc-push-off'; // OFF: whoever turned them off on this device, in Settings
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -35,9 +35,28 @@
     if (localStorage.getItem(WHO) === who) return true;
     const j = await BHBC.call('pushsub', { endpoint: sub.endpoint });
     if (!j.ok) { if (loud) toast(j.error || 'Notices could not be turned on.'); return false; }
-    localStorage.setItem(EP, sub.endpoint); localStorage.setItem(WHO, who);
+    localStorage.setItem(EP, sub.endpoint); localStorage.setItem(WHO, who); changed();
     return true;
   }
+
+  const off = () => localStorage.getItem(OFF) === me(), changed = () => document.dispatchEvent(new CustomEvent('pushchange'));
+  // for Settings: on, off, blocked (in the phone's settings), home (iPhone: Home Screen first), wait (not known yet) or none (this browser can't)
+  function state() {
+    const k = kind(); if (k === 'blocked' || k === 'home') return k;
+    if (!can()) return 'none'; if (!vapid) return 'wait';
+    return Notification.permission === 'granted' && !off() && (localStorage.getItem(WHO) || '').startsWith(me() + '|') ? 'on' : 'off';
+  }
+  async function turnOn() {
+    const p = await Notification.requestPermission(); if (p !== 'granted') { changed(); return false; }
+    localStorage.removeItem(OFF); return ensure(true);
+  }
+  async function turnOff() {
+    const g = await navigator.serviceWorker.getRegistration(), sub = g && await g.pushManager.getSubscription(), ep = sub ? sub.endpoint : localStorage.getItem(EP);
+    if (ep) { const j = await BHBC.call('pushunsub', { endpoint: ep }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error || 'Notifications could not be turned off.' }); }
+    localStorage.setItem(OFF, me()); localStorage.removeItem(EP); localStorage.removeItem(WHO); changed();
+    if (sub) await sub.unsubscribe().catch(() => {});
+  }
+  window.BHBC_PUSH = { state, turnOn, turnOff, help: k => TEXT[k]() };
 
   /* The pop-up: every time the app is started, until notices are on. "Not now" closes it for this time only. */
   const ASK = 'bhbc-push-ask', AWAY = 30 * 60e3; // coming back after half an hour counts as starting the app again
@@ -69,6 +88,7 @@
     const p = await Notification.requestPermission();
     if (p === 'denied') { shut(); sessionStorage.removeItem(ASK); ask(); return; } // now with the way to allow them
     if (p !== 'granted') return;
+    localStorage.removeItem(OFF);
     if (await ensure(true)) { shut(); toast('Notifications are on for this device.'); }
   }, $('ntErr'));
   let left = 0;
@@ -94,6 +114,6 @@
     const d = e.detail || {};
     if (d.vapid && d.vapid !== vapid) { vapid = d.vapid; try { localStorage.setItem(KEY, vapid); } catch (e2) { /* storage off */ } }
     keepAuth(); ask(); clearShown();
-    if (vapid && can() && Notification.permission === 'granted') ensure(false).catch(() => {});
+    if (vapid && can() && !BHBC.me?.viewAs && !off() && Notification.permission === 'granted') ensure(false).catch(() => {});
   });
 })();

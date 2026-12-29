@@ -514,3 +514,32 @@ html.getting{overflow:hidden}
 .prpay{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 12px;margin:16px 0;padding:14px 16px;background:var(--card);border-radius:6px;box-shadow:0 1px 3px rgba(20,24,31,.1)}.prpay span{font-size:16px}.prpay b{font-size:26px;font-weight:600;line-height:1.2}.prpay small{grid-column:1/-1;margin-top:4px;font-size:15px;line-height:1.4;color:var(--mute)}
 .prqr{display:block;width:100%;max-width:340px;margin:0 auto;border-radius:6px;background:#fff}:root:root body #prQr .linkb{display:block;width:100%;min-height:48px;text-align:center;font-weight:600;color:var(--peachink)}#prQr .hint{text-align:center}
 .prqrc p{margin:0}:root:root body #prBody label.linkb{position:relative;display:inline-flex;align-items:center;cursor:pointer}.prqrc .vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;clip:auto;cursor:pointer}
+
+/* Settings: a short list whose items open their own page */
+:root:root #settings .sheet{max-width:520px}
+.sttop{display:flex;align-items:center;gap:4px;min-height:48px;margin:0 0 4px}:root:root .sttop h2{flex:1;min-width:0;margin:0;font-size:23px;outline:0}
+:root:root .sttop button{flex:none;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:16px;font-weight:600}
+:root:root .sttop .stback{display:grid;place-items:center;width:44px;margin-left:-14px}:root:root .sttop .stback[hidden]{display:none}
+:root:root #setMain h3{margin:18px 2px 8px;font-size:15px;font-weight:600;letter-spacing:0;color:var(--mute)}
+.stcard{overflow:hidden;border-radius:16px;background:var(--card)}
+:root:root .strow,.stwho{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;margin:0;padding:8px 16px;box-sizing:border-box;text-align:left}
+:root:root .strow{border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font-size:16.5px;font-weight:500;white-space:normal}
+:root:root .stcard>:not([hidden]):not(.nope)~*{border-top:1px solid var(--line)}
+@media(hover:hover){:root:root .strow:hover{background:var(--soft);text-decoration:none}}:root:root .strow:focus-visible{outline-offset:-3px}
+.strow svg{flex:none;width:24px;height:24px}.stt{flex:1;min-width:0}.stv{color:var(--mute);font-size:15.5px;font-weight:400;text-align:right}
+.stgo{flex:none;width:8px;height:8px;margin-right:2px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);transform:rotate(45deg)}
+:root:root .strow.stout{color:light-dark(#B3261E,#ff9d94)}
+#setAv .av{width:42px;height:42px;border-radius:50%}#setWho{min-width:0;overflow-wrap:anywhere}#setWho b{display:block;font-size:16.5px;font-weight:500;line-height:1.3}#setWho small{display:block;color:var(--mute);font-size:14px;line-height:1.35}
+.stver{margin:18px 2px 4px;color:var(--mute);font-size:14px;line-height:1.5;text-align:center}.stver span{display:block}
+.stpg{margin-top:6px;padding:18px 16px;border-radius:16px;background:var(--card)}
+:root:root .stpg label{display:block;margin:14px 0 6px;font-size:15px;font-weight:500}:root:root .stpg>label:first-child{margin-top:0}
+:root:root .stpg input:not([type=file]){background:var(--bg)!important;box-shadow:none!important}
+:root:root .stback:not([hidden])+h2{font-size:20px}
+.stpg .hint{margin:8px 0 0}.stpg .hint:first-child{margin-top:0}.stpg .hint:empty{display:none}
+:root:root .stpg .pri{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:18px 0 0}:root:root .stpg .pri[hidden]{display:none}
+.stpg p{margin:0 0 6px;font-size:15.5px;line-height:1.45;color:var(--mute)}:root:root .stpg .stlead{color:var(--ink);font-size:18px;font-weight:600}
+.stpg :is(ul,ol){margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.7}.stpg li{overflow-wrap:anywhere}
+:root:root .stpg .linkb{min-height:44px;margin:12px 0 -8px;padding:0;font-size:16px;font-weight:600}
+.stpg .thpick{margin:0 auto}:root:root .stpg .thpick button[aria-pressed=true]{background:none}
+@media(max-width:359px){:root:root .strow{gap:10px;padding:8px 12px;font-size:16px}.stv{font-size:14px}.stpg{padding:16px 12px}}
+:root:root body:has(#settings:not([hidden])) .toast{z-index:30}

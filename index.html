@@ -895,71 +895,92 @@
 </div>
 <div class="modal settings" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <div class="shead"><div><h2 id="setTitle">Settings</h2><p class="sub">Saved in this browser only.</p></div></div>
+    <div class="sttop"><button type="button" class="stback" id="setBack" aria-label="Back to Settings" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="setTitle" tabindex="-1">Settings</h2><button type="button" id="setClose">Close</button></div>
 
-    <div class="fset" data-need="super">
-      <h3>Your church</h3>
-      <div class="frow">
-        <div><label for="setName">Name shown at the top</label><input id="setName" placeholder="BHBC Portal"></div>
-        <div><label for="setTime">Sunday service time</label><input id="setTime" placeholder="9:00 AM"></div>
+    <div id="setMain">
+      <h3>For you</h3>
+      <div class="stcard">
+        <button type="button" class="strow" data-pg="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17a8.500 8.500 0 0 0 0-17z" fill="currentColor"/></svg><span class="stt">Theme</span><span class="stv" id="stTheme"></span><i class="stgo" aria-hidden="true"></i></button>
+        <div id="setCal" hidden><button type="button" class="strow" id="clLinks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg><span class="stt">Calendar</span><span class="stv">Linked calendars</span><i class="stgo" aria-hidden="true"></i></button></div>
+        <div data-need="online" id="stNt"><button type="button" class="strow" data-pg="notif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 8 2.500 8h-17S6 15 6 9"/><path d="M10.300 20.500a2 2 0 0 0 3.400 0"/></svg><span class="stt">Notifications</span><span class="stv" id="stNtV"></span><i class="stgo" aria-hidden="true"></i></button></div>
       </div>
-      <label for="setPm">Online link for prayer meetings</label>
-      <input id="setPm" type="url" inputmode="url" autocomplete="off" placeholder="https://meet.google.com/...">
-      <p class="hint" id="setPmHint"></p>
+      <div data-need="online">
+        <h3>Your account</h3>
+        <div class="stcard">
+          <div class="stwho"><span id="setAv"></span><span id="setWho"></span></div>
+          <button type="button" class="strow" data-pg="pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="stt">Change password</span><i class="stgo" aria-hidden="true"></i></button>
+          <button type="button" class="strow stout" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H6v16h8M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="stt">Log out</span></button>
+        </div>
+      </div>
+      <div data-need="super">
+        <h3>For Super Users</h3>
+        <div class="stcard">
+          <button type="button" class="strow" data-pg="church"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500v5M10 4.500h4M5 21v-9l7-4.500 7 4.500v9zM10 21v-4.500h4V21"/></svg><span class="stt">Church details</span><i class="stgo" aria-hidden="true"></i></button>
+          <button type="button" class="strow" data-pg="sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg><span class="stt">Spreadsheet connection</span><i class="stgo" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div data-need="local">
+        <h3>Files</h3>
+        <div class="stcard">
+          <button type="button" class="strow" data-pg="google"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 6.500A1.500 1.500 0 0 1 5 5h4.500l2 2.500H19A1.500 1.500 0 0 1 20.500 9v8.500A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500z"/></svg><span class="stt">Google Sheets and Drive</span><i class="stgo" aria-hidden="true"></i></button>
+          <button type="button" class="strow" data-pg="backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14"/></svg><span class="stt">Backup</span><i class="stgo" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <p class="stver"><span id="appVer"></span>Beacon of Hope Baptist Church, Bangkok<br>Created by Mark Gonzaga</p>
     </div>
 
-    <div class="fset">
-      <h3>Theme</h3>
+    <div class="stpg" data-page="theme" data-title="Theme" hidden>
       <div class="thpick" id="setTheme" role="group" aria-label="Theme"><button type="button" data-theme-is="light" aria-pressed="false"><span class="thp li" aria-hidden="true"><i></i><i></i><i></i></span><b>Light</b></button><button type="button" data-theme-is="dark" aria-pressed="false"><span class="thp dk" aria-hidden="true"><i></i><i></i><i></i></span><b>Dark</b></button><button type="button" data-theme-is="" aria-pressed="false"><span class="thp au" aria-hidden="true"><i></i><i></i><i></i></span><b>Same as device</b></button></div>
     </div>
 
-    <div class="fset" id="setCal" hidden>
-      <h3>Calendar</h3>
-      <div class="setacc"><p class="sub">Show other online calendars in the app.</p><button id="clLinks" type="button">Linked calendars</button></div>
+    <div class="stpg" data-page="notif" data-title="Notifications" hidden>
+      <div id="stNtBody"></div>
+      <button type="button" class="pri" id="stNtOn" hidden>Turn on notifications</button>
+      <button type="button" class="linkb" id="stNtOff" hidden>Turn off notifications</button>
+      <p class="hint" id="stNtMsg" role="status"></p>
     </div>
 
-    <div class="fset" data-need="online">
-      <h3>Your account</h3>
-      <div class="setacc"><p class="sub" id="setWho"></p><button class="ghostwarn" id="logout" type="button">Log out</button></div>
-      <div class="frow"><div><label for="setPwOld">Current password</label><input id="setPwOld" type="password" autocomplete="current-password"></div>
-        <div><label for="setPwNew">New password</label><input id="setPwNew" type="password" autocomplete="new-password"></div></div>
-      <div class="btns"><button id="setPwGo">Change password</button></div>
+    <div class="stpg" data-page="pass" data-title="Change password" hidden>
+      <label for="setPwOld">Current password</label><input id="setPwOld" type="password" autocomplete="current-password">
+      <label for="setPwNew">New password</label><input id="setPwNew" type="password" autocomplete="new-password">
       <p class="hint" id="setPwMsg" role="status"></p>
+      <button type="button" class="pri" id="setPwGo">Change password</button>
     </div>
 
-    <div class="fset" data-need="super">
-      <h3>Spreadsheet connection</h3>
+    <div class="stpg" data-page="church" data-title="Church details" hidden>
+      <p class="hint">Changes here are for everyone.</p>
+      <label for="setName">Name shown at the top</label><input id="setName" placeholder="BHBC Portal">
+      <label for="setTime">Sunday service time</label><input id="setTime" placeholder="9:00 AM">
+      <label for="setPm">Online link for prayer meetings</label>
+      <input id="setPm" type="url" inputmode="url" autocomplete="off" placeholder="https://meet.google.com/...">
+      <p class="hint" id="setPmHint"></p>
+      <button type="button" class="pri" id="setSave">Save</button>
+    </div>
+
+    <div class="stpg" data-page="sheet" data-title="Spreadsheet connection" hidden>
       <p class="hint">The address of the BHBC Portal web app from Apps Script (Deploy, Manage deployments). With an address, everyone logs in and the spreadsheet is the data. Leave it empty to use the app on its own, saved in this browser.</p>
       <label for="setApi">Web app address</label>
       <input id="setApi" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+      <p class="hint" id="setApiMsg" role="status"></p>
+      <button type="button" class="pri" id="setApiGo">Save</button>
     </div>
 
-    
-
-    <div class="fset" data-need="local">
-      <h3>Google Sheets and Drive</h3>
+    <div class="stpg" data-page="google" data-title="Google Sheets and Drive" hidden>
       <p class="hint">To save straight into Google Sheets or Google Drive, paste the OAuth client ID you made in Google Cloud. The README explains the setup. Without it, use the Excel / Sheets file or Copy.</p>
       <label for="setGid">Google OAuth client ID</label>
       <input id="setGid" autocomplete="off" placeholder="1234567890-abc.apps.googleusercontent.com">
       <label for="setFolder">Google Drive folder for saved schedules</label>
       <input id="setFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
       <p class="hint">Save to Google Drive puts a file here, and Open latest loads the newest file from here. Paste the folder's link from your browser.</p>
+      <p class="hint" id="setGMsg" role="status"></p>
+      <button type="button" class="pri" id="setGGo">Save</button>
     </div>
 
-    <div class="fset" data-need="local">
-      <h3>Backup</h3>
+    <div class="stpg" data-page="backup" data-title="Backup" hidden>
       <p class="hint">Download everything (team, limits, schedule, meetings, settings except the API key) to move it to another device, or restore a backup.</p>
-      <div class="btns"><button id="backup">Download backup</button><label class="check" style="margin:0"><span style="display:none">Restore</span></label><button id="restoreBtn">Restore from backup</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+      <div class="btns"><button type="button" id="backup">Download backup</button><button type="button" id="restoreBtn">Restore from backup</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
       <p class="hint" id="setMsg" role="status"></p>
     </div>
-
-    <div class="fset about">
-      <h3>About</h3>
-      <p><b>BHBC Portal</b> · Beacon of Hope Baptist Church, Bangkok<br>Created by <b>Mark Gonzaga</b></p>
-      <p class="hint" id="appVer"></p>
-    </div>
-
-    <div class="sfoot"><button class="pri" id="setSave">Save settings</button><button id="setClose">Close</button></div>
   </div>
 </div>
 <div class="modal bs" id="admodal" hidden>
@@ -1259,5 +1280,6 @@
 <script src="js/print.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/desk.js"></script>
+<script src="js/settings.js"></script>
 </body>
 </html>

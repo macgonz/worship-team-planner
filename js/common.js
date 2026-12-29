@@ -42,6 +42,7 @@ function applyTheme() {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   const d = isDark();
   document.querySelectorAll('#setTheme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeIs === t)));
+  $('stTheme').textContent = t ? t[0].toUpperCase() + t.slice(1) : 'Same as device';
   barColor();
 }
 // the phone's own bar at the top takes the color of the page under it: light gray, peach at the waves of Me and of a person's page, navy at the log-in
@@ -531,31 +532,35 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.30';
+const APP_VERSION = '4.31';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
-  $('appVer').textContent = 'Version ' + APP_VERSION;
+  $('appVer').textContent = 'BHBC Portal, version ' + APP_VERSION;
   $('setName').value = settings.name; $('setTime').value = settings.time; $('setGid').value = settings.gid; $('setFolder').value = settings.folder ? 'https://drive.google.com/drive/folders/' + folderId(settings.folder) : '';
   $('setApi').value = settings.api || window.BHBC_API || '';
   const pm = window.BHBC_JOIN && BHBC_JOIN.raw(); $('setPm').value = pm || ''; $('setPmHint').textContent = PM_HINT;
-  $('setMsg').textContent = '';
+  ['setMsg', 'setApiMsg', 'setGMsg', 'setPwMsg', 'setPwOld', 'setPwNew'].forEach(i => { const e = $(i); if (e.tagName === 'INPUT') e.value = ''; else e.textContent = ''; });
 }
 $('setPm').oninput = () => { $('setPmHint').textContent = PM_HINT; };
-$('openSettings').onclick = () => { fillSettings(); openModal('settings', 'setName'); };
+// the list and its pages are in settings.js; each page with typing boxes has its own Save
+$('openSettings').onclick = () => { fillSettings(); if (window.BHBC_SET) BHBC_SET.page(''); openModal('settings', 'setTitle'); };
 $('setClose').onclick = () => closeModal('settings');
+const setDone = () => { store(KEYS.settings, settings); applyName(); preloadGoogle(); document.dispatchEvent(new CustomEvent('settingschange')); BHBC_SET.page(''); toast('Saved.'); };
 $('setSave').onclick = () => {
   const pmv = $('setPm').value.trim(); if (pmv && !/^https:\/\/\S+$/i.test(pmv)) { $('setPmHint').textContent = 'That doesn’t look like a link. It starts with https://'; $('setPm').focus(); return; }
   if (window.BHBC_JOIN) BHBC_JOIN.want(!pmv && BHBC_JOIN.raw() === undefined ? null : pmv);
-  settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; settings.gid = $('setGid').value.trim();
-  const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; } settings.folder = folderId(fv);
+  settings.name = $('setName').value.trim(); settings.time = $('setTime').value.trim() || '9:00 AM'; setDone();
+};
+$('setGGo').onclick = () => {
+  const fv = $('setFolder').value.trim(); if (fv && !folderId(fv)) { $('setGMsg').textContent = 'That doesn’t look like a Google Drive folder link.'; $('setFolder').focus(); return; }
+  settings.gid = $('setGid').value.trim(); settings.folder = folderId(fv); setDone();
+};
+$('setApiGo').onclick = () => {
   const api = $('setApi').value.trim(), apiWas = settings.api || window.BHBC_API || '';
-  if (api && api !== apiWas && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
+  if (api && api !== apiWas && !/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) { $('setApiMsg').textContent = 'That doesn’t look like an Apps Script web app address. It starts with https://script.google.com/'; $('setApi').focus(); return; }
   settings.api = api === (window.BHBC_API || '') ? '' : api;
-  store(KEYS.settings, settings);
-  if (api !== apiWas) { toast('Connecting…'); setTimeout(() => location.reload(), 400); return; }
-  applyName(); preloadGoogle();
-  document.dispatchEvent(new CustomEvent('settingschange'));
-  closeModal('settings'); toast('Settings saved.');
+  if (api !== apiWas) { store(KEYS.settings, settings); toast('Connecting…'); setTimeout(() => location.reload(), 400); return; }
+  setDone();
 };
 $('backup').onclick = () => {
   const data = { app: 'worship-team-planner', version: 1, saved: new Date().toISOString(), schedule: load(KEYS.schedule), meetings: load(KEYS.meetings), settings: load(KEYS.settings) };
