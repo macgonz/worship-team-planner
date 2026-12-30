@@ -2760,7 +2760,7 @@ function songSave_(me, req) {
 // Claude searches the web for a song. A song that is free to copy (public domain: most old hymns) comes back whole, with chords. For a song
 // under copyright only the pages that have it come back: the person opens one, copies what the church may use and pastes it in the app.
 // The key stays here in the script (Script Properties, 'claudeKey'); it never goes out to a phone.
-var AI_MODEL = 'claude-opus-5-6', AI_DAY = 20; // searches a day for the whole church, so that the cost has a limit
+var AI_MODEL = 'claude-haiku-5-5', AI_DAY = 20; // searches a day for the whole church, so that the cost has a limit
 var AI_SONG = { type: 'object', additionalProperties: false, required: ['found', 'free', 'title', 'by', 'why', 'key', 'text', 'pages'], properties: {
   found: { type: 'boolean' }, free: { type: 'boolean' }, title: { type: 'string' }, by: { type: 'string' }, why: { type: 'string' }, key: { type: 'string' }, text: { type: 'string' },
   pages: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['url', 'name', 'has'], properties: { url: { type: 'string' }, name: { type: 'string' }, has: { type: 'string' } } } } } };
@@ -2785,7 +2785,7 @@ function songFind_(me, req) {
   return { ok: true, song: song };
 }
 function aiSong_(key, title, by, type) {
-  var body = { model: AI_MODEL, max_tokens: 16000, fallbacks: 'default', output_config: { effort: 'low', format: { type: 'json_schema', schema: AI_SONG } },
+  var body = { model: AI_MODEL, max_tokens: 16000, output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI_SONG } },
     tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] }],
     system: 'You help the worship team of a small Baptist church in Bangkok add songs to its song library. Search the web for the song you are given, in one to three searches, then answer.\n' +
       'free: true only when both the words and the tune are clearly in the public domain, as with most hymns first published before 1930. A modern arrangement, translation or added chorus is not free. When you are not sure, it is false.\n' +
@@ -2798,7 +2798,7 @@ function aiSong_(key, title, by, type) {
   for (var i = 0; i < 4; i++) {
     try {
       var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(body),
-        headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' } });
+        headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21' } });
       code = res.getResponseCode(); r = JSON.parse(res.getContentText());
     } catch (e) { console.error(e); return { error: 'The search took too long. Please try again, or paste the words.' }; }
     if (code !== 200) { console.error(code + ' ' + JSON.stringify(r).slice(0, 500));
