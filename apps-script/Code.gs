@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songfind|aikey|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -160,8 +160,6 @@ function handle_(req) {
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
-    case 'songfind': return songNoOr_(me, function () { return songFind_(me, req); });
-    case 'aikey': return aiKey_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
     case 'tsadd': return tsAdd_(me, req);
     case 'tsget': return tsGet_(me, req);
@@ -673,7 +671,7 @@ function save_(me, ops, bg) {
         else {
           var pr = props_(), kv = String(op.key || '').trim();
           if (kv) pr.setProperty('claudeKey', kv); else pr.deleteProperty('claudeKey');
-          log.push(kv ? 'Set the Claude key' : 'Removed the Claude key');
+          log.push(kv ? 'Set the Claude key for meeting summaries' : 'Removed the Claude key');
         }
       } else if (op.t === 'meeting') {
         if (!isFull_(me.access)) { rejected++; return; }
@@ -2711,7 +2709,7 @@ function songs_(type, fresh) {
 function songList_(me, req) {
   if (!canSong_(me)) return songNo_();
   var type = songType_(req);
-  return { ok: true, type: type, songs: songs_(type, !!req.fresh), ai: !!props_().getProperty('claudeKey') };
+  return { ok: true, type: type, songs: songs_(type, !!req.fresh) };
 }
 // req: { type, ids }. The Word files, as many as fit in one answer; the app asks again for the rest.
 function songFiles_(me, req) {
@@ -2754,64 +2752,6 @@ function songSave_(me, req) {
     cachePut_(songCache_(type), list, 21600);
     return { ok: true, song: s };
   } finally { lock.releaseLock(); }
-}
-
-/* ===================== Ministries: Tools, find a song on the web ===================== */
-// Claude searches the web for a song. A song that is free to copy (public domain: most old hymns) comes back whole, with chords. For a song
-// under copyright only the pages that have it come back: the person opens one, copies what the church may use and pastes it in the app.
-// The key stays here in the script (Script Properties, 'claudeKey'); it never goes out to a phone.
-var AI_MODEL = 'claude-haiku-5-5', AI_DAY = 20; // searches a day for the whole church, so that the cost has a limit
-var AI_SONG = { type: 'object', additionalProperties: false, required: ['found', 'free', 'title', 'by', 'why', 'key', 'text', 'pages'], properties: {
-  found: { type: 'boolean' }, free: { type: 'boolean' }, title: { type: 'string' }, by: { type: 'string' }, why: { type: 'string' }, key: { type: 'string' }, text: { type: 'string' },
-  pages: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['url', 'name', 'has'], properties: { url: { type: 'string' }, name: { type: 'string' }, has: { type: 'string' } } } } } };
-function aiKey_(me, req) {
-  if (me.access !== 'super') return { ok: false, error: 'Only a Super User can set the AI key.' };
-  var k = String(req.key || '').trim(), pr = props_();
-  if (k && !/^sk-ant-[\w-]{20,300}$/.test(k)) return { ok: false, error: 'That does not look like a Claude API key. It starts with sk-ant-.' };
-  if (k) pr.setProperty('claudeKey', k); else pr.deleteProperty('claudeKey');
-  sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, k ? 'Set the Claude key' : 'Removed the Claude key']]);
-  return { ok: true, ai: !!k };
-}
-function songFind_(me, req) {
-  var key = props_().getProperty('claudeKey'), type = songType_(req), title = str_(req.title, 100).trim(), by = str_(req.by, 80).trim();
-  if (!key) return { ok: false, nokey: true, error: 'Finding songs with AI is not switched on yet. A Super User adds the AI key first.' };
-  if (!title) return { ok: false, error: 'Type the song title.' };
-  var ck = 'aisong1' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, [type, title.toLowerCase(), by.toLowerCase()].join('|'), Utilities.Charset.UTF_8)), hit = cacheGet_(ck);
-  if (hit) return { ok: true, song: hit };
-  var lock = lock_(), pr = props_(), day = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), n; lock.waitLock(25000);
-  try { n = String(pr.getProperty('aiday') || '').split(':'); n = n[0] === day ? +n[1] || 0 : 0; if (n >= AI_DAY) return { ok: false, error: 'The church has used its ' + AI_DAY + ' song searches for today. Try again tomorrow, or paste the words.' }; pr.setProperty('aiday', day + ':' + (n + 1)); } finally { lock.releaseLock(); }
-  var song = aiSong_(key, title, by, type); if (song.error) return { ok: false, error: song.error };
-  if (song.found) cachePut_(ck, song, 21600);
-  return { ok: true, song: song };
-}
-function aiSong_(key, title, by, type) {
-  var body = { model: AI_MODEL, max_tokens: 16000, output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI_SONG } },
-    tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] }],
-    system: 'You help the worship team of a small Baptist church in Bangkok add songs to its song library. Search the web for the song you are given, in one to three searches, then answer.\n' +
-      'free: true only when both the words and the tune are clearly in the public domain, as with most hymns first published before 1930. A modern arrangement, translation or added chorus is not free. When you are not sure, it is false.\n' +
-      'When free is true: text is the whole song in its traditional words, ' + (type === 'l' ? 'without any chords' : 'with a simple chord arrangement in one major key that suits a congregation. Put chords on their own line above the words, each chord lined up with spaces over the syllable where it changes, as in a fixed-width font') + '. Start each part with its name on its own line (Verse 1, Chorus) and leave an empty line between parts. Do not put the title in the text.\n' +
-      'When free is false: text is an empty string. Do not quote any of the words, there or anywhere else.\n' +
-      'pages: up to four pages from your search results that have ' + (type === 'l' ? 'the words' : 'the chords with the words') + ', the official or licensed ones first (the writer\'s own site, SongSelect, PraiseCharts). name: the name of the site. has: what the page offers, in a few plain words.\n' +
-      'by: who wrote it. why: one short plain sentence on whether it is free to copy, with the year if you know it. key: the major key of the chords in text, such as G or Bb, or an empty string. found: false when you can\'t tell which song is meant; then say in why what would help.',
-    messages: [{ role: 'user', content: 'Song title: ' + title + (by ? '\nSinger or writer: ' + by : '') }] };
-  var seen = {}, r, code;
-  for (var i = 0; i < 4; i++) {
-    try {
-      var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(body),
-        headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21' } });
-      code = res.getResponseCode(); r = JSON.parse(res.getContentText());
-    } catch (e) { console.error(e); return { error: 'The search took too long. Please try again, or paste the words.' }; }
-    if (code !== 200) { console.error(code + ' ' + JSON.stringify(r).slice(0, 500));
-      return { error: code === 401 || code === 403 ? 'The AI key was refused. A Super User needs to add a new one.' : code === 429 || code >= 500 ? 'The AI is busy. Please try again in a minute.' : /credit|billing/i.test(JSON.stringify(r)) ? 'The AI account has no credit left.' : 'The search did not work. Please try again, or paste the words.' }; }
-    (r.content || []).forEach(function (b) { if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(function (x) { if (x.url) seen[x.url] = 1; }); });
-    if (r.stop_reason !== 'pause_turn') break;
-    body.messages.push({ role: 'assistant', content: r.content });
-  }
-  if (r.stop_reason !== 'end_turn') { console.error('stopped: ' + r.stop_reason); return { error: r.stop_reason === 'refusal' ? 'The AI did not answer for this song. You can paste the words instead.' : 'The search did not finish. Please try again, or paste the words.' }; }
-  var t = r.content.filter(function (b) { return b.type === 'text'; }).pop(), o; try { o = JSON.parse(t.text); } catch (e) { return { error: 'The search did not finish. Please try again, or paste the words.' }; }
-  // only pages that were really in the search results
-  var pages = (o.pages || []).filter(function (p) { return seen[p.url] && /^https:\/\//i.test(p.url); }).slice(0, 4).map(function (p) { return { url: p.url, name: str_(p.name, 60), has: str_(p.has, 90) }; });
-  return { found: !!o.found, free: !!(o.free && o.text), title: str_(o.title, 100) || title, by: str_(o.by, 120), why: str_(o.why, 240), key: SONG_KEY.test(o.key) ? o.key : '', text: o.free ? String(o.text).slice(0, 12000) : '', pages: pages };
 }
 
 /* ===================== Ministries: Tools, song files of a Sunday ===================== */

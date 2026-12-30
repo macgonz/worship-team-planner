@@ -38,7 +38,7 @@
       if (!j.ok) return end(/unknown action/i.test(j.error || '') ? 'old' : 'fail', j.error);
       if (t === 'l' && j.type !== 'l') return end('old', 'Lyrics are not switched on yet.'); // a script from before v3.57 answers with the chords
       if (by !== who) return '';
-      if ('ai' in j) ai = j.ai; all[t] = j.songs; store(LKEY, { me: by, songs: all });
+      all[t] = j.songs; store(LKEY, { me: by, songs: all });
       const ids = new Set(j.songs.map(s => s.id)), had = sets[t] || [], now = had.filter(id => ids.has(id)); sets[t] = now;
       if (t === type) use(); if (now.length !== had.length) store(PKEY, { me: by, type, picks: sets, keys: to });
       return end('', '');
@@ -288,7 +288,6 @@
   });
 
   /* ---------- add a song, or change a key ---------- */
-  let ai = null; // is the AI search switched on? known once the songs are loaded
   let F = null; // { id (an existing song), key, data, type, play: choosing the key to play it in }
   const MINOR = ['Am', 'Bbm', 'Bm', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m'];
   // the key to play a song in: its chords move, on this device only. A song without a key gets one first
@@ -301,43 +300,26 @@
     F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = true; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
     $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
-    ['tlBy', 'tlText', 'tlAiKey'].forEach(i => { $(i).value = ''; }); $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;
+    $('tlText').value = ''; $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;
     hint(); keys(); openModal('tlModal', 'tlCancel');
   }
-  /* find on the web: 'ask' (title, search), then 'text' (what was found, or a place to paste). '' = from a Word file */
+  /* from the web: the person looks the song up, copies the words and pastes them here. '' = from a Word file */
   function how(w) {
-    F.web = w; F.song = null; $('tlHowF').setAttribute('aria-pressed', String(!w)); $('tlHowW').setAttribute('aria-pressed', String(!!w)); $('tlFileBox').hidden = !!w; $('tlWeb').hidden = !w; $('tlSErr').textContent = '';
-    $('tlAsk').hidden = w !== 'ask'; $('tlRes').hidden = w !== 'text'; $('tlAi').hidden = !(w === 'ask' && ai === false && BHBC.me.access === 'super'); if (F.id) return;
-    $('tlKeyT').hidden = $('tlKey').hidden = F.type === 'l' || w === 'ask'; $('tlSave').textContent = w === 'ask' ? 'Search' : F.type === 'l' && w ? 'Add lyrics' : 'Add song';
-    hint(w === 'ask' ? ai === false ? BHBC.me.access === 'super' ? 'The search needs a Claude API key from platform.claude.com. It is kept in the script, not on phones. Pasting works without it.' : 'The AI search is not switched on yet. A Super User adds the key. You can already paste the words.' : 'AI looks for the song on the web. This can take up to a minute.' : w ? webHint() : '');
+    F.web = w; $('tlHowF').setAttribute('aria-pressed', String(!w)); $('tlHowW').setAttribute('aria-pressed', String(!!w)); $('tlFileBox').hidden = !!w; $('tlWeb').hidden = !w; $('tlSErr').textContent = ''; if (F.id) return;
+    const l = F.type === 'l'; $('tlFound').textContent = 'Type the title and search. Copy the ' + (l ? 'words' : 'words and chords') + ' from the page, then paste them here. Use only songs your church may copy.'; goo();
+    $('tlSave').textContent = l ? 'Add lyrics' : 'Add song'; hint(w ? webHint() : '');
   }
+  const goo = () => { $('tlGoo').href = 'https://www.google.com/search?q=' + encodeURIComponent(($('tlSong').value.trim() + (F && F.type === 'l' ? ' lyrics' : ' chords and lyrics')).trim()); };
+  $('tlSong').addEventListener('input', goo);
+  $('tlGoo').onclick = e => { goo(); if (!$('tlSong').value.trim()) { e.preventDefault(); $('tlSErr').textContent = 'Type the song title first.'; $('tlSong').focus(); } else $('tlSErr').textContent = ''; };
   const webHint = () => F.type === 'l' ? 'Saved in the Songs Lyrics folder in Drive.' : 'Saved in Drive, with a copy under Lyrics only. Tap its key in the list to play it in any of the 12 keys.';
-  $('tlHowF').onclick = () => { if (F.web) { F.key = ''; F.own = false; keys(); how(''); $('tlPickF').value = ''; F.data = null; $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; } };
-  $('tlHowW').onclick = () => { if (!F.web) { F.data = null; F.key = ''; F.own = false; keys(); how('ask'); } };
-  $('tlOwn').onclick = () => { how('text'); found(null); $('tlText').focus(); };
-  $('tlAgain').onclick = () => { how('ask'); $('tlText').value = ''; F.key = ''; F.own = false; keys(); $('tlSong').focus(); };
-  $('tlAiSave').onclick = e => busy(e.currentTarget, 'Saving…', async () => { const j = await BHBC.call('aikey', { key: $('tlAiKey').value.trim() }); if (!j.ok) throw fail(j.error); ai = j.ai; $('tlAiKey').value = ''; how('ask'); toast('The AI search is on.'); }, $('tlSErr'));
-  function found(s) {
-    F.song = s; const p = s ? s.pages || [] : [];
-    $('tlFound').innerHTML = !s ? `<p>Copy the ${F.type === 'l' ? 'words' : 'words and chords'} from a page or a file, then paste them here.</p>` :
-      (s.by ? `<p>By ${esc(s.by)}</p>` : '') + (s.why ? `<p>${esc(s.why)}</p>` : '') + (s.free ? '<p class="tlck">Please check the words' + (F.type === 'l' ? '' : ' and chords') + ' before you add it.</p>' :
-      p.length ? `<p class="tlck">Open a page, copy the ${F.type === 'l' ? 'words' : 'words and chords'}, then paste them below. Use only songs your church may copy.</p>` : '<p class="tlck">No page was found. You can paste the words below.</p>') +
-      (p.length ? '<ul>' + p.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name || x.url)}</a>${x.has ? `<small>${esc(x.has)}</small>` : ''}</li>`).join('') + '</ul>' : '');
-  }
-  async function search() {
-    const form = F, title = $('tlSong').value.trim(); await busy($('tlSave'), 'Searching…', async () => {
-      let j; try { j = await BHBC.call('songfind', { type: form.type, title, by: $('tlBy').value.trim() }); } catch (er) { throw fail('The search took too long or the connection was lost. Please try again.'); }
-      if (form !== F || F.web !== 'ask') return; if (j.nokey) { ai = false; return how('ask'); } if (!j.ok) throw fail(j.error);
-      const s = j.song; if (!s.found) throw fail(s.why || 'That song was not found. Add the singer or writer and try again.');
-      how('text'); $('tlSong').value = s.title.slice(0, 100); $('tlText').value = s.text; F.key = form.type === 'l' ? '' : s.key; found(s); F.own = !!F.key; keys(); if (s.text) readKey();
-    }, $('tlSErr'));
-    if (form === F && F.web === 'text') $('tlSave').textContent = F.type === 'l' ? 'Add lyrics' : 'Add song';
-  }
+  const swap = w => { if (!!F.web === !!w) return; F.data = null; F.key = ''; F.own = false; $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; keys(); how(w); if (w && $('tlText').value.trim()) readKey().catch(e => console.error(e)); };
+  $('tlHowF').onclick = () => swap(''); $('tlHowW').onclick = () => swap('text');
   // the key, from the chords, unless the person chose one
   let wait = 0;
   async function readKey() {
     const form = F; if (F.type === 'l' || F.own) return; await engine(); const t = $('tlText').value, g = t.trim() ? SONGFILE.guess(await SONGFILE.open(await SONGFILE.fromText(t, 'c')), $('tlSong').value.trim() + '.docx') : { key: '' };
-    if (form !== F || F.web !== 'text' || F.own || t !== $('tlText').value) return; F.key = g.key || ''; keys(); hint(t.trim() ? (g.key ? 'The key is worked out from the chords. Please check it. ' : 'No chords were found. ') + (g.key ? webHint() : 'Choose the key, or add this under Lyrics only.') : '');
+    if (form !== F || !F.web || F.own || t !== $('tlText').value) return; F.key = g.key || ''; keys(); hint(t.trim() ? (g.key ? 'The key is worked out from the chords. Please check it. ' : 'No chords were found. ') + (g.key ? webHint() : 'Choose the key, or add this under Lyrics only.') : '');
   }
   $('tlText').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => readKey().catch(e => console.error(e)), 400); });
   const hint = m => { $('tlHint').textContent = m || (F.id ? '' : 'Saved in the ' + (F.type === 'l' ? 'Songs Lyrics' : 'Worship Songs') + ' folder in Drive' + (F.type === 'l' ? '.' : ', with a copy under Lyrics only.')); };
@@ -374,7 +356,6 @@
   const to64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   $('tlSave').onclick = e => {
     const err = $('tlSErr'), title = $('tlSong').value.trim(); err.textContent = '';
-    if (F.web === 'ask') { if (!title) { err.textContent = 'Type the song title.'; $('tlSong').focus(); return; } return search(); }
     if (F.web && !$('tlText').value.trim()) { err.textContent = F.type === 'l' ? 'Paste the words first.' : 'Paste the words and chords first.'; $('tlText').focus(); return; }
     if (!F.id && !F.web && !F.data) { err.textContent = 'Choose the Word file.'; return; }
     if (!F.id && !title) { err.textContent = 'Give the song a title.'; $('tlSong').focus(); return; }
