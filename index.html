@@ -411,7 +411,7 @@
       <label for="tlName">File name</label>
       <input id="tlName" maxlength="90" autocomplete="off">
       <p class="lbl" id="tlOrdT">Order</p>
-      <p class="hint" id="tlOrdH">Hold a song and drag it, or tap it to choose its place. Tap × to remove it.</p>
+      <p class="hint" id="tlOrdH">Hold a song and drag it, or tap it to choose its place. Tap × to remove it.<span id="tlOrdK"> Tap its key to change the key.</span></p>
       <ol id="tlOrder" aria-labelledby="tlOrdT" aria-describedby="tlOrdH"></ol>
       <p class="vh" id="tlSay" aria-live="polite"></p>
       <button class="dark tlsee" id="tlSee" type="button">Preview</button>
@@ -1214,6 +1214,7 @@
     <p class="lbl" id="tlKeyT">Key</p>
     <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
     <p class="hint" id="tlHint"></p>
+    <button type="button" class="tlfix" id="tlFix" hidden></button>
     <p class="fieldmsg" id="tlSErr" role="alert"></p>
     <div class="sfoot"><button id="tlCancel" type="button">Cancel</button><button class="dark" id="tlSave" type="button">Add song</button></div>
   </div>

@@ -1,6 +1,6 @@
 /* Combines song files (Word .docx) into one Word file or one PDF, on this device.
-   Each song is laid out from its own spacing, tabs and fonts, so a chord stays above its word, then set in two columns:
-   short songs share a page. The Word file, the PDF and the preview all use the same pages.
+   Each song is read with its own spacing, tabs and fonts, to know which letter a chord stands over. Then every song is set in the same
+   font and size, with the chords over the same letters, in two columns: short songs share a page. The chords can be moved to another key. The Word file, the PDF and the preview all use the same pages.
    Used by the Tools page (js/tools.js). Loaded only when a file is made. */
 'use strict';
 window.SONGFILE = (function () {
@@ -50,7 +50,7 @@ window.SONGFILE = (function () {
     let key = said ? said[0].toUpperCase() + said.slice(1) : '';
     if (!key) {
       const ch = [];
-      l.forEach(t => { const w = t.replace(/^[A-Za-z][A-Za-z -]*\d*\s*:/, '').split(/[\s,|–()]+|-+/).filter(x => /[A-Za-z]/.test(x)); if (w.length && w.every(x => CHORD.test(x))) w.forEach(x => { const m = x.replace(/^[^A-G]+/, '').match(/^([A-G])([#b♯♭]?)(m(?!aj))?/); ch.push([(NOTE[m[1]] + (/[#♯]/.test(m[2]) ? 1 : m[2] ? 11 : 0)) % 12, !!m[3]]); }); });
+      l.forEach(t => { const w = t.replace(LABEL, '').split(/[\s,|–()]+|-+/).filter(x => CHORD.test(x)); if (isChords(t)) w.forEach(x => { const m = x.replace(/^[^A-G]+/, '').match(/^([A-G])([#b♯♭]?)(m(?!aj))?/); ch.push([(NOTE[m[1]] + (/[#♯]/.test(m[2]) ? 1 : m[2] ? 11 : 0)) % 12, !!m[3]]); }); });
       if (ch.length > 2) {
         const fit = KEYS.map((_, k) => { let n = 0; const is = (c, d, m) => c[0] === (k + d) % 12 && c[1] === !!m;
           ch.forEach(c => { if (is(c, 0)) n += 1.6; else if ([5, 7].some(d => is(c, d)) || [2, 4, 9].some(d => is(c, d, 1))) n++; else n -= .5; });
@@ -83,6 +83,14 @@ window.SONGFILE = (function () {
   // letters the PDF fonts don't have, as their nearest match
   const plain = s => s.replace(/♭/g, 'b').replace(/♯/g, '#').replace(/[‐‑‒]/g, '-').replace(/[\u2000-\u200a\u202f]/g, ' ').replace(/[\u200b-\u200f\ufeff\u00ad]/g, '').replace(/[^\t\x20-\x7e\xa0-\xff–—‘’“”…•]/g, '?');
 
+  // how wide some letters are, in points
+  function measure(pdf, t0, r, f) {
+    const t = t0.replace(/\xa0/g, ' '), more = (r.sp || 0) * t.length;
+    if (f.face === 'RobotoMono') return t.length * .6001 * r.size + more;
+    if (f.face === 'helvetica') { const n = (f.cal ? CALIBRI : ARIAL)[r.b ? 1 : 0]; let w = 0; for (const c of t) w += n[c] || 1139; return w * r.size * f.k / 2048 + more; }
+    pdf.setFont(f.face, r.b ? 'bold' : 'normal'); return pdf.getStringUnitWidth(t, { doKerning: false }) * r.size + more;
+  }
+
   /* ---------- laying out one song ---------- */
   function layout(s, pdf) {
     const byId = {}; let normal = null; kids(s.styles.documentElement, 'style').forEach(x => { byId[at(x, 'styleId')] = x; if (at(x, 'type') === 'paragraph' && on0(at(x, 'default'))) normal = x; });
@@ -99,12 +107,7 @@ window.SONGFILE = (function () {
       case 'tabs': { const t = new Map((o.tabs || []).map(x => [x[0], x[1]])); kids(n, 'tab').forEach(x => { const ps = num(x, 'pos', 0), v = at(x, 'val'); if (v === 'clear') t.delete(ps); else if (v !== 'bar') t.set(ps, v); }); o.tabs = [...t].sort((a, b) => a[0] - b[0]); break; }
       case 'numPr': o.num = at(kid(n, 'numId'), 'val') !== '0'; break; } }); return o; };
 
-    const wide = (t, r, f) => glyphs(t, r, f) + (r.sp || 0) * t.length;
-    const glyphs = (str0, r, f) => { const str = str0.replace(/\xa0/g, ' ');
-      if (f.face === 'RobotoMono') return str.length * .6001 * r.size;
-      if (f.face === 'helvetica') { const t = (f.cal ? CALIBRI : ARIAL)[r.b ? 1 : 0]; let w = 0; for (const c of str) w += t[c] || 1139; return w * r.size * f.k / 2048; }
-      pdf.setFont(f.face, r.b ? 'bold' : 'normal'); return pdf.getStringUnitWidth(str, { doKerning: false }) * r.size;
-    };
+    const wide = (t, r, f) => measure(pdf, t, r, f);
     const paras = [], secs = [];
     const walk = n => {
       if (n.localName === 'tbl') { [...n.getElementsByTagNameNS(W, 'p')].forEach(walk); return; }
@@ -172,29 +175,96 @@ window.SONGFILE = (function () {
     return { parts };
   }
   const CHORD = /^[(\[|:]*[A-G][#b♯♭]?(?:m|maj|min|M|sus|add|dim|aug|\+)*\d*(?:sus\d?|add\d+|maj\d|b\d|#\d)*(?:\/[A-G][#b]?)?[)\]|:,.]*$/;
-  const HEAD = /^[\[(]?(verse|chorus|refrain|koro|bridge|pre-?chorus|intro|interlude|instrumental|ending|outro|tag|coda|taludtod|stanza|unang|ikalawang|ikatlong)\b.{0,14}$/i, said = l => l.it.map(i => i.t).join('').trim();
-  // a line of chords only: it must stay with the words under it
-  const chords = l => { const w = l.it.map(i => i.t).join('').split(/[\s\xa0]+|-+/).filter(x => /[A-Za-z]/.test(x)); return w.length > 0 && w.every(x => CHORD.test(x)); };
+  const HEAD = /^[\[(]?(verse|chorus|refrain|koro|bridge|pre-?chorus|intro|interlude|instrumental|ending|outro|tag|coda|taludtod|stanza|unang|ikalawang|ikatlong)\b.{0,14}$|^end[\s:.]*$/i, said = l => l.it.map(i => i.t).join('').trim();
+  // a line of chords only: it must stay with the words under it. A label (Intro:), a repeat (2x) and a remark in brackets may stand beside the chords
+  const NOTCH = /^(?:\(?x?\d+x?\)?|\(.*\)|n\.?c\.?|[(\[]?(?:hold|end|ending|or|to|then|pause|repeat|last|interlude|intro|chorus|koro|refrain|verse|bridge)\d*[)\]]?|\/+|[|:.,()\[\]*%]+)$/i, LABEL = /^\s*(?:[A-Za-z][A-Za-z -]*\d*\s*:|(?:intro|interlude|instrumental|ending|outro|tag|coda|fade)\b[\s:.–-]*)/i;
+  function isChords(text) {
+    const t = text.replace(LABEL, '').replace(/\((?=[A-G][^()]*\))/g, ' ').replace(/\([^()]*[a-z]{3,}[^()]*\)/gi, m => /(?:sus|add|maj|dim|aug)\d*\)/.test(m) ? m : ' '), w = t.split(/[\s\xa0,|]+|[-–—]+/).filter(Boolean);
+    return w.some(x => CHORD.test(x)) && w.every(x => CHORD.test(x) || NOTCH.test(x));
+  }
+
+  /* ---------- another key ---------- */
+  // Every letter moves by the same steps as the key's own letter, so a chord keeps its sharp or flat; names like E# and Cb become the plain ones.
+  const LET = 'CDEFGAB', ACC = { '#': 1, '♯': 1, b: -1, '♭': -1 }, mod = (n, m) => (n % m + m) % m, pitch = k => NOTE[k[0]] + (ACC[k[1]] || 0);
+  function mover(from, to) {
+    const half = mod(pitch(to) - pitch(from), 12), step = mod(LET.indexOf(to[0]) - LET.indexOf(from[0]), 7), flat = /^(F(?!#)|.b|[CDG]m)/.test(to);
+    return (l, a) => {
+      const p = mod(NOTE[l] + (ACC[a] || 0) + half, 12), n = LET[mod(LET.indexOf(l) + step, 7)], d = mod(p - NOTE[n] + 6, 12) - 6;
+      if (Math.abs(d) < 2 && !(d === 1 && /[EB]/.test(n)) && !(d === -1 && /[CF]/.test(n))) return n + (d === 1 ? '#' : d ? 'b' : '');
+      return (flat ? ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] : ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[p];
+    };
+  }
+  const moveChords = (t, mv) => { const l = (t.match(LABEL) || [''])[0]; return l + t.slice(l.length).split(/([\s\xa0,|()\[\]]+|[-–—]+)/).map(x => CHORD.test(x) ? x.replace(/(^|[^A-Za-z#♯♭])([A-G])([#b♯♭]?)/g, (_, q, n, a) => q + mv(n, a)) : x).join(''); };
+  const moveKeyName = (t, mv) => t.replace(/(\bkey(?:\s+of)?\s*[:\-]?\s*)([A-G])([#b♯♭]?)(?![a-z])/gi, (_, q, n, a) => q + mv(n.toUpperCase(), a));
   /* ---------- two columns ---------- */
   // Every song is set to half a page wide. Short songs share a page; a song too long for one column goes on in the next.
   const PW = 595.3, PH = 841.9, SIDE = 34, TOP = 36, GAP = 26, CW = (PW - 2 * SIDE - GAP) / 2, H = PH - 2 * TOP, SEP = 30;
-  const SIZE = { l: [12.5, 10.5], c: [11.5, 9.5] }; // text size, usual and smallest: lyrics only, with chords
+  const SIZE = { l: 12, c: 10.5 }; // the one text size: lyrics only, with chords
+  // the one look: Arial, chords, section names and the title in bold, the title in capitals, everything from the left with the same room between verses. Songs are first set at 12 points and then brought to the size above
+  const STD = 12, ROOM = .278 * STD, FACE = fontOf('Arial'), look = (b, k) => ({ font: 'Arial', size: STD * (k || 1), b: !!b, color: '' });
   const endOf = l => l.it.length ? l.it[l.it.length - 1].x + l.it[l.it.length - 1].w : 0, ends = ls => Math.max(0, ...ls.map(endOf));
   const begins = ls => Math.min(...ls.filter(l => l.it.length).map(l => l.it[0].x));
   const shift = (l, d) => { l.it = l.it.map(i => Object.assign({}, i, { x: i.x + d })); };
-  // a song's lines as words with their places, in the file's own size
-  function read(s, pdf) {
-    const L = [], n = {};
+  // words of a line as the file has them: { t, a, b (from, to), at: [where each letter starts] }
+  function wordsOf(l, pdf) {
+    const w = [];
+    l.it.forEach(i => (i.cut || [{ t: i.t, dx: 0, w: i.w }]).forEach(c => { if (!c.t.trim()) return;
+      const t = c.t.replace(/\xa0/g, ' '), a = i.x + c.dx, at = [...t].map((_, n) => a + measure(pdf, t.slice(0, n), i.r, i.f)); let p = w[w.length - 1];
+      if (!p || a - p.b >= .6) w.push(p = { t: '', a, at: [], sp: measure(pdf, ' ', i.r, i.f), z: i.r.size }); p.t += t; p.at.push(...at); p.b = a + c.w; }));
+    return w;
+  }
+  const plainName = t => t.toLowerCase().normalize('NFD').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '');
+  // a song's lines in the one look; o: { name, from, to } (the keys, when the chords are to move)
+  function read(s, pdf, o) {
+    o = o || {}; const mv = o.from && o.to && o.from !== o.to ? mover(o.from, o.to) : null, raw = [], n = {}; let odd = false;
     layout(s, pdf).parts.forEach(p => p.L.forEach(l => {
-      const it = []; l.it.forEach(i => (i.cut || [{ t: i.t, dx: 0, w: i.w }]).forEach(c => { if (c.t.trim()) { it.push({ t: c.t, x: i.x + c.dx, w: c.w, r: i.r, f: i.f }); n[i.r.size] = (n[i.r.size] || 0) + c.t.length; } }));
-      if (!it.length && (!L.length || !L[L.length - 1].it.length)) return; // one empty line at most
-      L.push({ it, up: l.up, dn: l.dn, h: l.h, before: l.before, c: l.c, ch: it.length > 0 && chords(l), head: it.length > 0 && HEAD.test(said(l)) });
+      const w = wordsOf(l, pdf); if (!w.length && (!raw.length || !raw[raw.length - 1].w.length)) return; // one empty line at most
+      const t = w.map(x => x.t).join(' '); w.forEach(x => { n[x.z] = (n[x.z] || 0) + x.t.length; });
+      raw.push({ l, w, t, ch: w.length > 0 && isChords(t), head: w.length > 0 && HEAD.test(t) });
     }));
-    while (L.length && !L[L.length - 1].it.length) L.pop();
-    const left = L.filter(l => l.it.length && !l.c), x0 = left.length ? begins(left) : 0; left.forEach(l => shift(l, -x0));
-    // chords over a font this app can't measure may sit a little off their words
-    const odd = L.some((l, i) => l.ch && [l, L[i + 1]].some(x => x && x.it.some(z => !z.f.exact)));
-    return { L, odd, size: +((Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [12])[0]) };
+    while (raw.length && !raw[raw.length - 1].w.length) raw.pop();
+    const own = +((Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [STD])[0]), left = raw.filter(q => q.w.length && !q.l.c), x0 = left.length ? Math.min(...left.map(q => q.w[0].a)) : 0;
+    const nm = plainName(o.name || ''), first = raw.find(q => q.w.length), ft = first ? plainName(first.t) : ''; if (first && !first.ch && !first.head && ft && nm && (nm.startsWith(ft) || ft.startsWith(nm))) first.title = true;
+    if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
+    // a section starts after the same room everywhere; no empty line under its name or the title
+    for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
+    raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length ? 1e3 : 0 : q.l.before * STD / own; });
+    const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
+    // the words of a line that isn't chords: "Key of D" follows the new key, and the title says the key when it was changed
+    const moved = (q, top) => {
+      let t = q.w.map(y => y.t); if (mv) { const c = moveKeyName(t.join('\n'), mv).split('\n'); if (c.length === t.length) t = c; }
+      if (!q.title) return t; t = t.map(y => y.toUpperCase().replace(/(KEY(?: OF)?:? [A-G])B\b/g, '$1b')); if (mv && top && !/\bkey\b/i.test(t.join(' '))) t[t.length - 1] += ' (Key of ' + o.to + ')'; return t;
+    };
+    const L = raw.map((q, i) => {
+      const r = look(q.ch || q.head || q.title, q.title ? 1.15 : 1), base = q.l.c && q.w.length ? q.w[0].a : x0; let it = [];
+      const under = q.ch && raw[i + 1] && raw[i + 1].w.length && !raw[i + 1].ch && !raw[i + 1].head ? raw[i + 1] : null;
+      if (q.ch && [q, under].some(z => z && z.l.it.some(y => y.t.trim() && !y.f.exact))) odd = true;
+      const say = t => mv ? moveChords(t, mv) : t;
+      // how much narrower or wider the one font is here
+      const K = z => { const a = z.w.reduce((m, y) => m + y.b - y.a, 0); return a ? z.w.reduce((m, y) => m + measure(pdf, y.t, look(), FACE), 0) / a : 1; }, k = q.w.length ? K(under || q) : 1;
+      if (q.w.length && !under) {
+        let x = q.title || q.head ? 0 : (q.w[0].a - base) * k;
+        const w = q.ch ? q.w.map(y => say(y.t)) : moved(q, i === 0);
+        q.w.forEach((y, m) => { if (m) { const g = y.a - q.w[m - 1].b, gap = g < y.sp * 1.9 ? ROOM * (q.ch ? 1.5 : 1) : Math.max(ROOM * 1.5, g * k); x += gap; } const z = item(w[m], x, r); y.x = x; y.k = r; it.push(z); x += z.w; });
+      }
+      return { q, it, r, under };
+    });
+    // the chords, over the letters they stood over
+    L.forEach(z => {
+      if (!z.under) return; const low = z.under.w, sum = low.reduce((m, y) => m + y.b - y.a, 0), k = sum ? low.reduce((m, y) => m + measure(pdf, y.t, y.k, FACE), 0) / sum : 1, W = y => measure(pdf, y.t, y.k, FACE);
+      const place = x => {
+        if (x <= low[0].a) return Math.max(0, low[0].x + (x - low[0].a) * k);
+        for (let i = 0; i < low.length; i++) {
+          const y = low[i], nx = low[i + 1];
+          if (x < y.b - .5) { let m = 0; y.at.forEach((a, c) => { if (Math.abs(a - x) < Math.abs(y.at[m] - x)) m = c; }); if (nx && nx.a - y.b < y.sp * 1.9 && nx.a - x < Math.abs(y.at[m] - x)) return nx.x; return y.x + measure(pdf, y.t.slice(0, m), y.k, FACE); }
+          if (nx && x < nx.a) { const g = nx.a - y.b; return g < y.sp * 1.9 ? nx.x : y.x + W(y) + (x - y.b) / g * (nx.x - y.x - W(y)); }
+        }
+        const e = low[low.length - 1]; return e.x + W(e) + Math.max(ROOM * .6, (x - e.b) * k);
+      };
+      let end = -1e4; z.q.w.forEach(y => { const it = item(mv ? moveChords(y.t, mv) : y.t, Math.max(place(y.a), end + ROOM * 1.1), z.r); z.it.push(it); end = it.x + it.w; });
+    });
+    return { odd, size: STD, L: L.map(({ q, it, r }) => { const up = FACE.up * r.size, dn = FACE.dn * r.size;
+      return { it, up, dn, h: (up + dn) * 1.08, before: q.room, c: false, ch: q.ch, head: q.head, title: q.title }; }) };
   }
   const words = l => { const w = []; l.it.forEach(i => { const p = w[w.length - 1]; if (p && i.x - p.b < .6) { p.b = i.x + i.w; p.t += i.t; } else w.push({ a: i.x, b: i.x + i.w, t: i.t }); }); return w; };
   // a line too wide for the column (with the chords over it) is turned at one word, best after a comma and near the middle
@@ -216,7 +286,7 @@ window.SONGFILE = (function () {
       return Object.assign({}, l, { up, dn, h: Math.min(l.h * k, (up + dn) * (l.it.length ? 1.08 : .75)), before: Math.min(l.before * k, size * (l.head ? .9 : .6)),
         it: l.it.map(i => ({ t: i.t, x: i.x * k, w: i.w * k, f: i.f, r: Object.assign({}, i.r, { size: i.r.size * k, pos: (i.r.pos || 0) * k, sp: (i.r.sp || 0) * k }) })) }); }), out = [];
     for (let i = 0; i < L.length; i++) {
-      const g = [L[i]], n = L[i + 1]; if (L[i].ch && n && n.it.length && !n.ch) { g.push(n); i++; }
+      const g = [L[i]], n = L[i + 1]; if (L[i].ch && n && n.it.length && !n.ch && !n.head) { g.push(n); i++; }
       if (!g[0].it.length) { out.push(g[0]); continue; }
       const in0 = begins(g); if (!g[0].c && in0 > 40 && ends(g) > CW) g.forEach(l => shift(l, 16 - in0)); // a deep indent is given up first
       fold(g).forEach(q => q.forEach((l, m) => { l.tie = m < q.length - 1 || l.head; out.push(l); }));
@@ -224,8 +294,6 @@ window.SONGFILE = (function () {
     out.forEach((l, i) => { l.base = l.h - l.dn; if (l.head && out[i + 1] && !out[i + 1].it.length) out[i + 1].tie = true; if (l.c && l.it.length) shift(l, (CW - endOf(l) - l.it[0].x) / 2); });
     return { L: out, h: out.reduce((a, l, i) => a + (i ? l.before : 0) + l.h, 0) };
   }
-  // the largest size that keeps the song in one column, or the usual size over more
-  function best(song, type) { const [max, min] = SIZE[type]; for (let z = max; z >= min; z -= .5) { const r = fitted(song, z); if (r.h <= H) return r; } return fitted(song, max - .5); }
   // where everything goes: pages of { w, h, put: [line, x, y, column], rules: [x, y], sep }; tie: a line stays with the next one
   function plan(songs, pdf, type) {
     const pages = [], starts = [], odd = []; let c = 1, y = H;
@@ -244,7 +312,7 @@ window.SONGFILE = (function () {
       return [col, at];
     };
     songs.forEach((s, n) => {
-      const r = best(s, type), under = pages.length && y + SEP + (r.h <= H ? r.h : 0) <= H && (r.h <= H || (!c && put(r.L, 0, y + SEP, true)));
+      const r = fitted(s, SIZE[type]), under = pages.length && y + SEP + (r.h <= H ? r.h : 0) <= H && (r.h <= H || (!c && put(r.L, 0, y + SEP, true)));
       if (under) { pages[pages.length - 1].rules.push([SIDE + c * (CW + GAP), TOP + y + SEP / 2, c]); y += SEP; } else { if (r.h > H) c = 1; next(); }
       starts[n] = pages.length; odd.push(s.odd); [c, y] = put(r.L, c, y);
     });
@@ -252,7 +320,7 @@ window.SONGFILE = (function () {
   }
 
   /* ---------- Word: a page is a table row with two cells, so it opens the same in Word, Google Docs and on phones ---------- */
-  const SPACE = f => f.face === 'RobotoMono' ? .6001 : f.face === 'times' ? .25 : f.cal ? .226 : .278 * f.k;
+  const SPACE = f => f.face === 'times' ? .25 : f.cal ? .226 : .278 * f.k;
   const X = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const tw = v => Math.round(v * 20), near = (a, b) => Math.abs(a - b) < b * .4 + .2;
   function para(l, before) {
@@ -291,9 +359,7 @@ window.SONGFILE = (function () {
     const parts = {
       document: `<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`,
       styles: `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
-      settings: `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
-      // a computer without Roboto Mono uses Courier New, whose letters are as wide
-      fontTable: `<w:fonts xmlns:w="${W}"><w:font w:name="Roboto Mono"><w:altName w:val="Courier New"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font></w:fonts>`
+      settings: `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`
     }, names = Object.keys(parts), kind = n => n === 'document' ? 'document.main' : n;
     z.file('[Content_Types].xml', HD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${names.map(n => `<Override PartName="/word/${n}.xml" ContentType="${CT}${kind(n)}+xml"/>`).join('')}</Types>`);
     z.file('_rels/.rels', HD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
@@ -303,14 +369,7 @@ window.SONGFILE = (function () {
   }
 
   /* ---------- PDF ---------- */
-  let mono = null;
-  const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
-  async function blankPdf() {
-    mono = mono || await Promise.all(['regular', 'bold'].map(n => fetch('vendor/fonts/roboto-mono-' + n + '.ttf').then(r => { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); }).then(b64)));
-    const pdf = new jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
-    [['regular', 'normal'], ['bold', 'bold']].forEach(([n, st], i) => { pdf.addFileToVFS('rm-' + n + '.ttf', mono[i]); pdf.addFont('rm-' + n + '.ttf', 'RobotoMono', st); });
-    return pdf;
-  }
+  const blankPdf = async () => new jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
   // the thin lines between columns and between songs
   const lined = p => p.rules.map(([x, y]) => [x, y, x + CW, y]).concat(p.sep ? [[PW / 2, TOP, PW / 2, PH - TOP]] : []);
   function draw(pdf, pages) {
@@ -318,7 +377,7 @@ window.SONGFILE = (function () {
       if (i) pdf.addPage([p.w, p.h], p.w > p.h ? 'l' : 'p'); else { pdf.addPage([p.w, p.h], p.w > p.h ? 'l' : 'p'); pdf.deletePage(1); }
       p.put.forEach(([l, x, y]) => l.it.forEach(it => {
         if (!it.t.trim()) return;
-        const r = it.r, st = it.f.face === 'RobotoMono' ? (r.b ? 'bold' : 'normal') : r.b ? (r.i ? 'bolditalic' : 'bold') : r.i ? 'italic' : 'normal', base = y + l.base - (r.pos || 0);
+        const r = it.r, st = r.b ? (r.i ? 'bolditalic' : 'bold') : r.i ? 'italic' : 'normal', base = y + l.base - (r.pos || 0);
         pdf.setFont(it.f.face, st); pdf.setFontSize(r.size); const c = r.color || '000000'; pdf.setTextColor('#' + c);
         const o = { charSpace: r.sp || 0, horizontalScale: 1 }, sp = o.charSpace * it.t.length; // both carry over to the next words, so they are always given
         if (it.f.cal || it.f.k !== 1) { const real = pdf.getStringUnitWidth(it.t, { doKerning: false }) * r.size; if (real) { o.horizontalScale = (it.w - sp) / real; o.charSpace /= o.horizontalScale; } }
@@ -329,15 +388,13 @@ window.SONGFILE = (function () {
     });
   }
   /* ---------- preview: the same pages, drawn on the screen ---------- */
-  let screenFont = null;
-  const monoFont = () => screenFont || (screenFont = Promise.all([['regular', '400'], ['bold', '700']].map(([n, weight]) => new FontFace('Song Mono', `url(vendor/fonts/roboto-mono-${n}.ttf)`, { weight }).load().then(f => document.fonts.add(f)))).catch(() => { screenFont = null; }));
   // every word is put at its own place and made exactly as wide as in the PDF, whatever font this phone has
   function paint(canvas, p, px) {
     canvas.width = Math.round(px); canvas.height = Math.round(px * p.h / p.w); const g = canvas.getContext('2d'), z = canvas.width / p.w;
     g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.textBaseline = 'alphabetic';
     p.put.forEach(([l, x, y]) => l.it.forEach(it => {
       if (!it.t.trim()) return;
-      const r = it.r, base = y + l.base - (r.pos || 0), face = it.f.face === 'RobotoMono' ? '"Song Mono",monospace' : it.f.face === 'times' ? '"Times New Roman",Times,serif' : 'Arial,Helvetica,"Liberation Sans",Roboto,sans-serif';
+      const r = it.r, base = y + l.base - (r.pos || 0), face = it.f.face === 'times' ? '"Times New Roman",Times,serif' : 'Arial,Helvetica,"Liberation Sans",Roboto,sans-serif';
       g.font = `${r.i ? 'italic ' : ''}${r.b ? 700 : 400} 100px ${face}`; g.fillStyle = '#' + (r.color || '000000');
       (it.cut || [{ t: it.t, dx: 0, w: it.w }]).forEach(c => {
         const real = g.measureText(c.t).width; if (!c.t.trim() || !real) return;
@@ -348,11 +405,11 @@ window.SONGFILE = (function () {
     g.fillStyle = '#C9CDD6'; lined(p).forEach(([a, b, c, d]) => g.fillRect(a - .3, b - .3, Math.max(.6, c - a), Math.max(.6, d - b)));
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  // files: [bytes]; type: 'l' lyrics only, 'c' with chords
-  async function set(files, type) { const pdf = await blankPdf(), songs = []; for (const f of files) songs.push(read(await open(f), pdf)); return [pdf, plan(songs, pdf, type)]; }
+  // files: [{ bytes, name, from, to }], from and to only when the chords are to move to another key; type: 'l' lyrics only, 'c' with chords
+  async function set(files, type) { const pdf = await blankPdf(), songs = []; for (const f of files) songs.push(read(await open(f.bytes), pdf, f)); return [pdf, plan(songs, pdf, type)]; }
   // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose: [true where chords may sit a little off] }
   async function preview(files, type) {
-    const [[, p]] = await Promise.all([set(files, type), monoFont()]);
+    const [, p] = await set(files, type);
     return { pages: p.pages.map(q => ({ w: q.w, h: q.h, paint: (c, px) => paint(c, q, px) })), starts: p.starts, loose: p.loose };
   }
   // kind: 'pdf' or 'docx'; returns { blob, pages, starts, loose }
