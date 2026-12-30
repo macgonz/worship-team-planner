@@ -1229,10 +1229,19 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tlTitle">
     <div class="grab" aria-hidden="true"></div>
     <h2 id="tlTitle">Add a song</h2>
+    <div class="seg" id="tlHow" role="group" aria-label="Add from"><button type="button" id="tlHowF" aria-pressed="true">Word file</button><button type="button" id="tlHowW" aria-pressed="false">Find on the web</button></div>
     <div id="tlFileBox"><p class="lbl">Word file (.docx)</p><div class="mnfl" id="tlFileRow" hidden><span class="mnf doc" id="tlFile"></span></div>
       <label class="mnup"><input type="file" id="tlPickF" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><span id="tlPickT">Choose file</span></label></div>
     <div id="tlSongBox"><label for="tlSong">Song title</label>
       <input id="tlSong" maxlength="100" autocomplete="off"></div>
+    <div id="tlWeb" hidden>
+      <div id="tlAsk"><label for="tlBy">Singer or writer (if you know it)</label><input id="tlBy" maxlength="80" autocomplete="off">
+        <button type="button" class="tlfix" id="tlOwn">I have the words. Paste them</button></div>
+      <div id="tlAi" hidden><label for="tlAiKey">Claude API key</label><input id="tlAiKey" type="password" autocomplete="off" placeholder="sk-ant-"><button type="button" class="tlfix" id="tlAiSave">Save the key</button></div>
+      <div id="tlRes" hidden><div id="tlFound" role="status"></div>
+        <label for="tlText" id="tlTextL">Words and chords</label><textarea id="tlText" rows="9" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <button type="button" class="tlfix" id="tlAgain">Search again</button></div>
+    </div>
     <p class="lbl" id="tlKeyT">Key</p>
     <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
     <p class="hint" id="tlHint"></p>

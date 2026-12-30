@@ -418,6 +418,30 @@ window.SONGFILE = (function () {
     if (kind === 'docx') blob = await word(p.pages); else { draw(pdf, p.pages); blob = pdf.output('blob'); }
     return { blob, pages: p.pages.length, starts: p.starts, loose: p.loose };
   }
+  // words typed or pasted (or found on the web), as a Word file. Chords stand over the words, or in the words in brackets: [G]Amazing [C]grace
+  function tidyText(text, type) {
+    const out = [], plainLine = t => t.replace(/\s+$/, '');
+    String(text).replace(/\r\n?/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b\ufeff]/g, '').replace(/\t/g, '    ').split('\n').forEach(l => {
+      const d = l.match(/^\s*\{\s*([\w ]+?)\s*(?::\s*(.*?))?\s*\}\s*$/);
+      if (d) { if (/^(c|comment|start_of_\w+|so[cvb])$/i.test(d[1])) out.push(d[2] || (/v/i.test(d[1].slice(-5)) ? 'Verse' : /b/i.test(d[1]) ? 'Bridge' : /cho|soc/i.test(d[1]) ? 'Chorus' : '')); return; }
+      const h = l.match(/^\s*\[([^\]]+)\]\s*$/); if (h && !CHORD.test(h[1])) { out.push(h[1].trim()); return; }
+      if (/\[[^\]]+\]/.test(l) && [...l.matchAll(/\[([^\]]+)\]/g)].every(m => CHORD.test(m[1]))) {
+        let c = '', w = ''; l.split(/(\[[^\]]+\])/).forEach((x, i) => { if (i % 2) { if (c.length > w.length) { if (/\S$/.test(w)) w += ' '; c = c.padEnd(c.length + 1); w = w.padEnd(c.length); } c = c.padEnd(w.length) + x.slice(1, -1); } else w += x; });
+        out.push(c); if (w.trim()) out.push(plainLine(w)); return;
+      }
+      out.push(plainLine(l));
+    });
+    return out.filter(l => type !== 'l' || !l.trim() || !isChords(l)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+  }
+  async function fromText(text, type) {
+    const z = new JSZip(), x = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\u0000-\u0008\u000b-\u001f]/g, ''), H0 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', T = 'application/vnd.openxmlformats-';
+    const f = type === 'l' ? 'Arial' : 'Courier New', b = l => type !== 'l' && isChords(l) || HEAD.test(l.trim()) ? '<w:b/>' : '';
+    z.file('[Content_Types].xml', `${H0}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="${T}package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="${T}officedocument.wordprocessingml.document.main+xml"/></Types>`);
+    z.file('_rels/.rels', `${H0}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+    z.file('word/document.xml', `${H0}<w:document xmlns:w="${W}"><w:body>` + tidyText(text, type).split('\n').map(l => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${l ? `<w:r><w:rPr><w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}"/>${b(l)}<w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${x(l)}</w:t></w:r>` : ''}</w:p>`).join('') +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="567" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>');
+    return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make, preview };
+  return { load, open, guess, make, preview, tidyText, fromText };
 })();
