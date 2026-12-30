@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songdel|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -161,6 +161,7 @@ function handle_(req) {
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
+    case 'songdel': return songDel_(me, req);
     case 'tsadd': return tsAdd_(me, req);
     case 'tsget': return tsGet_(me, req);
     case 'tsdel': return tsDel_(me, req);
@@ -2697,7 +2698,7 @@ function songs_(type, fresh) {
   var it = songFolder_(type).getFiles();
   while (it.hasNext()) {
     var f = it.next(), name = f.getName();
-    if (!/\.docx$/i.test(name)) continue;
+    if (!/\.docx$/i.test(name) || f.isTrashed()) continue;
     name = name.replace(/\.docx$/i, '');
     var said = type === 'l' ? null : /^Key:\s*(\S*)/.exec(f.getDescription() || ''), k = type === 'l' ? '' : said ? said[1] : seed[name] || '';
     list.push({ id: f.getId(), n: name, k: SONG_KEY.test(k) ? k : '', m: f.getLastUpdated().getTime() });
@@ -2751,6 +2752,19 @@ function songSave_(me, req) {
     }
     cachePut_(songCache_(type), list, 21600);
     return { ok: true, song: s };
+  } finally { lock.releaseLock(); }
+}
+// req: { type, id }: a song that is no longer needed goes to the trash in Drive, where it can be put back for 30 days
+function songDel_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var type = songType_(req), lock = lock_(); lock.waitLock(25000);
+  try {
+    var id = String(req.id || ''), list = songs_(type), s = list.filter(function (x) { return x.id === id; })[0]; // only files from the songs folders
+    if (!s) return { ok: true, gone: true };
+    try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { return { ok: false, error: 'Google Drive did not allow this song to be deleted. The owner of the file can delete it in Drive.' }; }
+    cachePut_(songCache_(type), list.filter(function (x) { return x.id !== id; }), 21600);
+    sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Deleted the ' + (type === 'l' ? 'lyrics ' : 'song ') + s.n]]);
+    return { ok: true };
   } finally { lock.releaseLock(); }
 }
 

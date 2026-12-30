@@ -299,13 +299,25 @@
   function askKey(s) {
     if (!s) return; openSong(s); F.play = true; F.key = type === 'c' ? keyOf(s) : ''; $('tlSave').textContent = 'Save'; hint('');
     if (type === 'c') { $('tlKeyT').textContent = 'Play it in'; $('tlKeyT').hidden = $('tlKey').hidden = !s.k; $('tlFix').hidden = false; $('tlFix').textContent = s.k ? 'Not written in ' + s.k + '? Correct it' : 'Set the key it is written in'; keys(); if (s.k) say(); else hint('This song has no key yet.'); }
-    $('tlParts').hidden = false; verses(s);
+    $('tlParts').hidden = $('tlDel').hidden = false; verses(s);
   }
   // what each part is called: a second Chorus is Chorus (2nd); a part without a name goes by its first words
   function names(l) {
     const seen = {}, one = p => { const w = p.w.split(' '), m = p.w.match(/^((?:verse|chorus|refrain|koro|bridge|tag|coda|end|ending|outro)(?: \d)?)\s*:/i), t = p.w.match(/^\d+\s*[|/]\s*\d+/); return p.n || (m && m[1]) || (t && 'Time ' + t[0]) || (p.w ? '“' + w.slice(0, 3).join(' ').replace(/[,;:.]$/, '') + (w.length > 3 ? '…' : '') + '”' : 'Chords'); }, k = l.map(one);
     return k.map(n => { const q = n.toLowerCase(), i = seen[q] = (seen[q] || 0) + 1; return i > 1 ? n + ' (' + i + (i === 2 ? 'nd' : i === 3 ? 'rd' : 'th') + ')' : n; });
   }
+  // a song no longer needed: out of the folder in Drive, for everyone
+  $('tlDel').onclick = e => {
+    const s = byId(F.id), t = type, by = me(), form = F; $('tlSErr').textContent = ''; if (!s) return;
+    if (!confirm('Delete “' + s.n + '” from ' + (t === 'l' ? 'Lyrics only' : 'With chords') + '? It is deleted for everyone. It stays in the Google Drive trash for 30 days.')) return;
+    return busy(e.currentTarget, 'Deleting…', async () => {
+      const j = await BHBC.call('songdel', { type: t, id: s.id }); if (!j.ok) throw fail(/unknown action/i.test(j.error || '') ? 'Deleting needs the new script. Ask the administrator to install it.' : j.error);
+      if (by !== me()) return;
+      all[t] = (all[t] || []).filter(x => x.id !== s.id); sets[t] = (sets[t] || []).filter(x => x !== s.id); delete to[s.id]; delete cuts[s.id]; files.delete(s.id); store(LKEY, { me: by, songs: all });
+      if (t === type) { songs = all[t]; picks = sets[t]; stale(); } keepPicks(); if (form === F) closeModal('tlModal');
+      if (t === type) { if (!picks.length && !$('tlMake').hidden) step(false); draw(); } toast(s.n + ' was deleted.');
+    }, $('tlSErr'));
+  };
   async function verses(s) {
     const form = F, box = $('tlPartL'); box.innerHTML = '<p class="hint" role="status">Getting the verses…</p>';
     try {
@@ -319,7 +331,7 @@
   $('tlPartL').addEventListener('click', e => { if (e.target.dataset.again) verses(byId(F.id)); });
   const say = () => { const s = byId(F.id); hint(F.key === s.k ? 'Written in ' + s.k + '. No chords are changed.' : 'All chords move from ' + s.k + ' to ' + F.key + ' in the files you make. The song in Drive stays in ' + s.k + '.'); };
   function openSong(s) {
-    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = true; $('tlPartL').innerHTML = ''; $('tlPartH').textContent = 'Untick a verse to leave it out of the files you make.'; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
+    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlPartH').textContent = 'Untick a verse to leave it out of the files you make.'; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
     $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
     $('tlText').value = ''; $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;
