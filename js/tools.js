@@ -311,7 +311,7 @@
     $('tlKeyT').hidden = $('tlKey').hidden = F.type === 'l' || w === 'ask'; $('tlSave').textContent = w === 'ask' ? 'Search' : F.type === 'l' && w ? 'Add lyrics' : 'Add song';
     hint(w === 'ask' ? ai === false ? BHBC.me.access === 'super' ? 'The search needs a Claude API key from platform.claude.com. It is kept in the script, not on phones. Pasting works without it.' : 'The AI search is not switched on yet. A Super User adds the key. You can already paste the words.' : 'AI looks for the song on the web. This can take up to a minute.' : w ? webHint() : '');
   }
-  const webHint = () => F.type === 'l' ? 'Saved in the Songs Lyrics folder in Drive.' : 'Saved once in Drive. Tap its key in the list to play it in any of the 12 keys.';
+  const webHint = () => F.type === 'l' ? 'Saved in the Songs Lyrics folder in Drive.' : 'Saved in Drive, with a copy under Lyrics only. Tap its key in the list to play it in any of the 12 keys.';
   $('tlHowF').onclick = () => { if (F.web) { F.key = ''; F.own = false; keys(); how(''); $('tlPickF').value = ''; F.data = null; $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; } };
   $('tlHowW').onclick = () => { if (!F.web) { F.data = null; F.key = ''; F.own = false; keys(); how('ask'); } };
   $('tlOwn').onclick = () => { how('text'); found(null); $('tlText').focus(); };
@@ -340,7 +340,7 @@
     if (form !== F || F.web !== 'text' || F.own || t !== $('tlText').value) return; F.key = g.key || ''; keys(); hint(t.trim() ? (g.key ? 'The key is worked out from the chords. Please check it. ' : 'No chords were found. ') + (g.key ? webHint() : 'Choose the key, or add this under Lyrics only.') : '');
   }
   $('tlText').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => readKey().catch(e => console.error(e)), 400); });
-  const hint = m => { $('tlHint').textContent = m || (F.id ? '' : 'Saved in the ' + (F.type === 'l' ? 'Songs Lyrics' : 'Worship Songs') + ' folder in Drive.'); };
+  const hint = m => { $('tlHint').textContent = m || (F.id ? '' : 'Saved in the ' + (F.type === 'l' ? 'Songs Lyrics' : 'Worship Songs') + ' folder in Drive' + (F.type === 'l' ? '.' : ', with a copy under Lyrics only.')); };
   function keys() { const s = F.play && byId(F.id), base = s && minor(s.k) ? MINOR : KEYS, l = [...new Set(base.concat(s ? s.k : [], F.key || []))]; $('tlKey').innerHTML = l.map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === F.key}">${esc(k)}</button>`).join(''); }
   $('tlAdd').onclick = () => openSong(null);
   $('tlCancel').onclick = () => closeModal('tlModal');
@@ -356,9 +356,21 @@
       if (form !== F) return;
       F.data = bytes; F.key = g.key || ''; $('tlSong').value = g.title.slice(0, 100); $('tlFile').textContent = f.name; $('tlFileRow').hidden = false; $('tlPickT').textContent = 'Change file';
       const l = F.type === 'l'; if (l) F.key = '';
-      hint((l ? g.key ? 'This file seems to have chords. Add it under With chords if it does.' : 'Saved in the Songs Lyrics folder in Drive.' : g.key ? 'The key is worked out from the chords. Please check it.' : 'No key was found. Choose one.') + (s.pictures ? ' Pictures in this file are left out when songs are combined.' : '')); keys();
+      hint((l ? g.key ? 'This file seems to have chords. Add it under With chords if it does.' : 'Saved in the Songs Lyrics folder in Drive.' : (g.key ? 'The key is worked out from the chords. Please check it.' : 'No key was found. Choose one.') + ' A copy without chords goes under Lyrics only.') + (s.pictures ? ' Pictures in this file are left out when songs are combined.' : '')); keys();
     } catch (er) { no(er.userMessage || 'That file could not be read. Please try again.'); }
   });
+  // a song added with chords also goes under Lyrics only. Returns what to say; lyrics that are there already are left as they are
+  async function alsoLyrics(bytes, title) {
+    const name = title.replace(/\s*[([]\s*key of [A-G][#b]?m?\s*[)\]]/i, '').trim() || title, by = me();
+    try {
+      await engine(); const text = await SONGFILE.lyricsOf(bytes, title); if (!text) return 'Song added. It has no words for Lyrics only.';
+      const data = await SONGFILE.fromText(text, 'l'), j = await BHBC.call('songsave', { type: 'l', name, key: '', data: to64(data) });
+      if (!j.ok) { if (/already a song/i.test(j.error || '')) return 'Song added. Its lyrics were already there.'; throw fail(j.error); }
+      if (by === me()) { files.set(j.song.id, { m: j.song.m, bytes: data }); if (all.l) { all.l = all.l.filter(s => s.id !== j.song.id).concat(j.song).sort((a, b) => a.n.localeCompare(b.n)); if (type === 'l') songs = all.l; store(LKEY, { me: by, songs: all }); } }
+      return 'Song added, with chords and as lyrics only.';
+    } catch (er) { console.error(er); return ''; }
+  }
+  const sayLyrics = (m, bytes, title) => m ? toast(m) : toastAction('Song added with chords. The lyrics were not saved.', 'Try again', async () => sayLyrics(await alsoLyrics(bytes, title), bytes, title), 12000);
   const to64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   $('tlSave').onclick = e => {
     const err = $('tlSErr'), title = $('tlSong').value.trim(); err.textContent = '';
@@ -378,7 +390,8 @@
       if (!j.ok) throw fail(j.error || 'Not saved. Please try again.');
       if (form.data) files.set(j.song.id, { m: j.song.m, bytes: form.data });
       songs = songs.filter(s => s.id !== j.song.id).concat(j.song).sort((a, b) => a.n.localeCompare(b.n)); keepSongs();
-      closeModal('tlModal'); if (!form.id) { fil = ''; $('tlSearch').value = ''; } if (to[j.song.id] === j.song.k) delete to[j.song.id]; keepPicks(); stale(); draw(); toast(form.id ? 'Key saved.' : 'Song added.');
+      const more = !form.id && form.type === 'c' ? await alsoLyrics(form.data, title) : null;
+      closeModal('tlModal'); if (!form.id) { fil = ''; $('tlSearch').value = ''; } if (to[j.song.id] === j.song.k) delete to[j.song.id]; keepPicks(); stale(); draw(); if (more === null) toast(form.id ? 'Key saved.' : 'Song added.'); else sayLyrics(more, form.data, title);
       if (!form.id) { const r = [...$('tlList').querySelectorAll('input')].find(x => x.value === j.song.id); if (r) r.closest('.tlrow').scrollIntoView({ block: 'center' }); }
     }, err);
   };

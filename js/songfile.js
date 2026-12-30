@@ -433,6 +433,20 @@ window.SONGFILE = (function () {
     });
     return out.filter(l => type !== 'l' || !l.trim() || !isChords(l)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
   }
+  // the words of a song file, without its chords: section names stay when there are words under them, the title and its key are left out
+  async function lyricsOf(bytes, name) {
+    const s = await open(bytes), ps = kids(s.body).flatMap(n => n.localName === 'p' ? [n] : [...n.getElementsByTagNameNS(W, 'p')]);
+    const l = ps.flatMap(p => [...p.getElementsByTagNameNS(W, '*')].map(n => n.parentNode.localName !== 'r' ? '' : n.localName === 't' ? n.textContent : n.localName === 'tab' ? ' ' : n.localName === 'br' || n.localName === 'cr' ? '\n' : n.localName === 'noBreakHyphen' ? '-' : '').join('').split('\n'));
+    let t = tidyText(l.join('\n'), 'l').split('\n').map(x => x.replace(/\s+/g, ' ').trim());
+    const same = x => { const a = plainName(x.replace(/\W*\bkey(?:\s+of)?\s*[:\-]?\s*[A-G][#b♯♭]?m?\b\W*/i, ' ')), b = plainName(name || ''); return !a || a === b; };
+    const at = t.findIndex(Boolean); if (at >= 0 && same(t[at])) t[at] = ''; t = t.filter(x => !/^\W*key(\s+of)?\s*[:\-]?\s*[A-G][#b♯♭]?m?\W*$/i.test(x));
+    // a time signature on its own, and a key or time beside a section name, say nothing without the chords
+    t = t.map(x => x.replace(/\s*[([]\s*key(\s+of)?\s*[:\-]?\s*[A-G][#b♯♭]?m?\s*[)\]]/gi, '').replace(/^\W*\d{1,2}\s*[|\/]\s*\d{1,2}(?=\W|$)[\s,.;)]*/, '').trim());
+    const next = i => { for (i++; i < t.length; i++) if (t[i]) return t[i]; return ''; };
+    // Intro, Interlude and the like had only chords. A bare Chorus means: sing it again
+    t = t.map((x, i) => /^\W*(intro|interlude|instrumental|outro|ending)\b.{0,12}$/i.test(x) && (!next(i) || HEAD.test(next(i)) || !t[i + 1]) ? '' : x);
+    const text = t.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, ''); return text.split('\n').some(x => x && !HEAD.test(x)) ? text : '';
+  }
   async function fromText(text, type) {
     const z = new JSZip(), x = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\u0000-\u0008\u000b-\u001f]/g, ''), H0 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', T = 'application/vnd.openxmlformats-';
     const f = type === 'l' ? 'Arial' : 'Courier New', b = l => type !== 'l' && isChords(l) || HEAD.test(l.trim()) ? '<w:b/>' : '';
@@ -443,5 +457,5 @@ window.SONGFILE = (function () {
     return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make, preview, tidyText, fromText };
+  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf };
 })();
