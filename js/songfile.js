@@ -214,16 +214,52 @@ window.SONGFILE = (function () {
     return w;
   }
   const plainName = t => t.toLowerCase().normalize('NFD').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '');
-  // the parts of a song (verses, chorus and so on): one starts at each name, or after an empty line. raw.parts: [{ n: its name, w: its first words }]
+  // the parts of a song, for leaving some out: only Verse, Chorus, Pre-Chorus, Bridge and the like. raw.parts: their names; q.part: the part of a line,
+  // or -1 for what always stays (the title, a time signature, ***)
+  const KIND = '(pre-?\\s?chorus|chorus|koro|refrain|(?:(?:una|ikalawa|ikatlo|ikaapat)ng\\s+)?taludtod|verse|stanza|bridge|intro|instrumental|interlude|outro|coda|tag|ending|end|fade|wakas)';
+  const NAMED = new RegExp('^[\\s\\[(]*(?:last |final )?' + KIND + '\\s*(\\d+(?!\\d*\\s*x))?(?![a-z])(?=$|\\s*(?:[\\s\\])]*$|[(\\[,:.–-]|\\d|x\\s*\\d|verse|chorus|emphatic|soft|loud|slow|solemn))', 'i');
+  const ASIDE = /^\W*(?:repeat|ulitin|gamitin|(?:\w+) verses\W*$|\d+\s*[|\/]\s*\d+|first (?:chorus|verse)|last verse|medley|benediction|(?:loud|soft|slow|solemn)(?:er|ly)?\W*$)/i;
+  function partName(t) {
+    const m = ASIDE.test(t) ? null : t.match(NAMED); if (!m) return ''; const k = m[1].toLowerCase().replace(/\s+/g, ' ');
+    return (/^pre/.test(k) ? 'Pre-Chorus' : k === 'fade' ? 'End' : k.replace(/(^|\s)[a-z]/g, c => c.toUpperCase())) + (m[2] ? ' ' + m[2] : '');
+  }
+  const LEAD = /^(Intro|Instrumental|Interlude)/;
+  const partKey = n => n.replace(/\((?!\d+(?:st|nd|rd|th)\)).*?\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); // Verse 3 (Soft), from before, is Verse 3
   function split(raw) {
-    const P = []; let gap = true;
+    // the blocks: one starts at a name, or after an empty line
+    const B = []; let gap = true;
     raw.forEach(q => {
       if (q.title) { gap = true; return; }
-      if (!q.w.length) { q.part = P.length - 1; gap = true; return; }
-      const nm = q.head ? q.t : q.ch && (q.t.match(LABEL) || [''])[0]; if (gap || q.head || nm) P.push({ n: nm ? (/^\W*(intro|interlude|instrumental|outro|ending|coda|fade)\b/i.exec(nm) || [0, nm.replace(/^\s*[[(](.*?)[\])]\s*$/, '$1')])[1].replace(/[\s:.–-]+$/, '').replace(/^./, c => c.toUpperCase()) : '', w: '' });
-      const p = P[P.length - 1]; q.part = P.length - 1; gap = false; if (!q.head && !q.ch && !p.w) { if (!p.n && /^\(.*\)$/.test(q.t)) p.n = q.t; else p.w = q.t; }
+      if (!q.w.length) { q.b = B[B.length - 1]; gap = true; return; }
+      const n = q.ch ? partName((q.t.match(LABEL) || [''])[0]) : partName(q.t); 
+      const top = B[B.length - 1], word = !q.ch && !n && !ASIDE.test(q.t); // words right under an Intro, or after a number, start a verse of their own
+      if (!gap && word && top.n && LEAD.test(top.n) && top.L[0].ch) { const c = top.L.length > 1 && top.L[top.L.length - 1].ch ? [top.L.pop()] : []; B.push({ n: '', w: [], L: c }); c.forEach(x => { x.b = B[B.length - 1]; }); }
+      else if (gap || n || /^\W*\d+\s*(?:[.)]\s|$)/.test(q.t)) B.push({ n, w: [], L: [] });
+      const b = B[B.length - 1]; q.b = b; gap = false; b.L.push(q);
+      if (/^\s*\*{3}\s*$/.test(q.t)) b.cut = true; else if (!q.ch && !(n && !/:\s*\S/.test(q.t)) && !ASIDE.test(q.t)) b.w.push(q.t);
     });
-    raw.parts = P;
+    const key = (t, n) => plainName(t.replace(/^\W*\d+\s*[.)]?\s*/, '')).slice(0, n), same = (a, b) => a.w.length && b.w.length && key(a.w[0], 18) === key(b.w[0], 18) && (!a.w[1] || !b.w[1] || key(a.w[1], 9) === key(b.w[1], 9));
+    const heads = B.some(b => b.n), out = []; let last = null, song = 0; // last: the part before, in this song of the file
+    B.forEach((b, i) => {
+      if (b.cut) { last = null; song++; if (!b.w.length) return; }
+      b.song = song; if (b.n) { b.p = b; out.push(b); last = b; return; }
+      const one = b.L.length === 1 && b.w.length === 1 && b.w[0] === b.w[0].toUpperCase();
+      if (!b.w.length || !out.length && one) { // no words: a note for the part after it (First chorus), or for the one before
+        const nx = B[i + 1]; if (b.L.some(q => /^\W*first /i.test(q.t)) && nx) b.to = nx; else b.p = last; return;
+      }
+      const num = b.L.find(q => !q.ch).t.match(/^\W*(\d+)(?:\s*[.)]|\s|$)/), was = out.find(x => same(x, b)), L = b.L;
+      if (num) b.n = 'Verse ' + num[1];
+      else if (was) { b.was = was; }
+      else if (last && last.n && heads && !LEAD.test(last.n) && !(L[2] && !L[0].ch && L[1].ch && !L[2].ch && !ASIDE.test(L[0].t) && !/^\W*\(/.test(L[0].t))) { b.p = last; return; } // it goes on after an empty line; a line without chords on top is the title of the next song
+      else if (last && last.n && heads && !LEAD.test(last.n)) b.song = ++song;
+      b.p = b; out.push(b); last = b;
+    });
+    // names for the parts that have none: said twice, or again at the end (and not the first) is a Chorus, the others are verses
+    out.forEach(b => { if (!b.n && !b.was) { const mine = out.filter(x => x.song === b.song); b.guess = mine[0] !== b && out.some(x => x.was === b || /^(End|Outro|Tag)/.test(x.n) && x.w.length && key(x.w[0], 18) === key(b.w[0], 18)) ? 'Chorus' : 'Verse'; } });
+    out.forEach(b => { if (!b.guess) return; const v = out.filter(x => x.song === b.song && x.guess === 'Verse'); b.n = b.guess === 'Verse' && (v.length > 1 || out.some(x => x.song === b.song && x.n === 'Verse 2')) ? 'Verse ' + (v.indexOf(b) + 1) : b.guess; });
+    out.forEach(b => { if (b.was) b.n = b.was.n; });
+    const seen = {}; raw.parts = out.map((b, i) => { b.i = i; const c = seen[b.n] = (seen[b.n] || 0) + 1; return c < 2 ? b.n : b.n + ' (' + c + (c === 2 ? 'nd' : c === 3 ? 'rd' : 'th') + ')'; });
+    raw.forEach(q => { let b = q.b; while (b && b.to) b = b.to; q.part = b && b.p ? b.p.i : -1; });
   }
   // a song's lines in the one look; o: { name, from, to } (the keys, when the chords are to move)
   function read(s, pdf, o) {
@@ -239,7 +275,7 @@ window.SONGFILE = (function () {
     if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
-    split(raw); if (o.parts) return raw.parts; if (o.skip && o.skip.length) { const l = raw.filter(q => q.title || !o.skip.includes(q.part)); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
+    split(raw); if (o.parts) return raw.parts; if (o.skip && o.skip.length) { const no = o.skip.map(partKey), l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
     raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length ? 1e3 : 0 : q.l.before * STD / own; });
     const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
     // the words of a line that isn't chords: "Key of D" follows the new key, and the title says the key when it was changed

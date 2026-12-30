@@ -13,7 +13,7 @@
   let type = 'c', all = {}, sets = {}, states = {}, asked = {};
   let songs = null, state = '', fil = ''; // of the type on screen; state: '' ok, 'old' script, 'fail'
   let to = {}; // song id -> the key it is played in, when that isn't the key it is written in; kept on this device
-  let cuts = {}; // song id -> { m, x: numbers of the parts left out, n: their names }, for the file as it was then; on this device too
+  let cuts = {}; // song id -> { m, n: names of the parts left out, x: their numbers }, for the file as it was then; on this device too
   let picks = [], name = '', named = false, who = null, made = null;
   const files = new Map(); // song id -> { m, bytes }, kept while the app is open
   // another person on this phone starts with an empty list
@@ -22,9 +22,11 @@
     who = me(); asked = {}; states = {}; files.clear(); made = null; fil = '';
     // before v3.57 there was one list, with chords
     const c = load(LKEY), p = load(PKEY), was = (o, k) => o && o.me === who && o[k] ? Array.isArray(o[k]) ? { c: o[k] } : o[k] : {};
-    all = was(c, 'songs'); sets = was(p, 'picks'); type = p && p.me === who && p.type === 'l' ? 'l' : 'c'; to = p && p.me === who && p.keys || {}; cuts = p && p.me === who && p.cuts || {}; use();
+    all = was(c, 'songs'); sets = was(p, 'picks'); type = p && p.me === who && p.type === 'l' ? 'l' : 'c'; to = p && p.me === who && p.keys || {}; cuts = p && p.me === who && p.cuts || {}; oldCuts(); use();
   }
   const use = () => { songs = all[type] || null; picks = sets[type] || []; state = states[type] || ''; };
+  // before v4.39 a part could be called Verse 3 (Soft), (Loud) or by its first words
+  const oldCuts = () => Object.keys(cuts).forEach(id => { const c = cuts[id], n = [...new Set((c.n || []).map(x => x.replace(/\s*\((?!\d+(?:st|nd|rd|th)\)).*?\)/g, '').trim()).filter(x => /^[A-Z]/.test(x) && !/^(Time|Chords)\b/.test(x)))]; if (!n.length) delete cuts[id]; else Object.assign(c, { n, x: n.map((_, i) => i) }); });
   const keepPicks = () => { sets[type] = picks; store(PKEY, { me: me(), type, picks: sets, keys: to, cuts }); };
   const minor = k => /m$/.test(k), keyOf = s => { const k = to[s.id]; return k && s.k && minor(k) === minor(s.k) ? k : s.k; };
   const PEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 20H21"/><path d="M16.6 3.9a2.1 2.1 0 0 1 3 3L7.5 19 3.5 20l1-4z"/></svg>';
@@ -212,8 +214,8 @@
     return list.map(s => files.get(s.id).bytes);
   }
   // what the file maker needs for each song
-  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).x }; });
-  const mix = () => picks.map(id => { const s = byId(id); return id + (s ? (type === 'c' ? keyOf(s) : '') + '/' + cutOf(s).x.join('.') : ''); }).join();
+  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).n }; });
+  const mix = () => picks.map(id => { const s = byId(id); return id + (s ? (type === 'c' ? keyOf(s) : '') + '/' + cutOf(s).n.join() : ''); }).join();
   const canShare = f => !!(navigator.canShare && navigator.canShare({ files: [f] }));
   async function make(kind, btn) {
     stale(); const list = picks.map(byId).filter(Boolean), sort = type, now = () => [type, mix(), name].join('|'), mark = now();
@@ -301,11 +303,6 @@
     if (type === 'c') { $('tlKeyT').textContent = 'Play it in'; $('tlKeyT').hidden = $('tlKey').hidden = !s.k; $('tlFix').hidden = false; $('tlFix').textContent = s.k ? 'Not written in ' + s.k + '? Correct it' : 'Set the key it is written in'; keys(); if (s.k) say(); else hint('This song has no key yet.'); }
     $('tlParts').hidden = $('tlDel').hidden = false; verses(s);
   }
-  // what each part is called: a second Chorus is Chorus (2nd); a part without a name goes by its first words
-  function names(l) {
-    const seen = {}, one = p => { const w = p.w.split(' '), m = p.w.match(/^((?:verse|chorus|refrain|koro|bridge|tag|coda|end|ending|outro)(?: \d)?)\s*:/i), t = p.w.match(/^\d+\s*[|/]\s*\d+/); return p.n || (m && m[1]) || (t && 'Time ' + t[0]) || (p.w ? '“' + w.slice(0, 3).join(' ').replace(/[,;:.]$/, '') + (w.length > 3 ? '…' : '') + '”' : 'Chords'); }, k = l.map(one);
-    return k.map(n => { const q = n.toLowerCase(), i = seen[q] = (seen[q] || 0) + 1; return i > 1 ? n + ' (' + i + (i === 2 ? 'nd' : i === 3 ? 'rd' : 'th') + ')' : n; });
-  }
   // a song no longer needed: out of the folder in Drive, for everyone
   $('tlDel').onclick = e => {
     const s = byId(F.id), t = type, by = me(), form = F; $('tlSErr').textContent = ''; if (!s) return;
@@ -322,7 +319,7 @@
     const form = F, box = $('tlPartL'); box.innerHTML = '<p class="hint" role="status">Getting the verses…</p>';
     try {
       const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), l = await SONGFILE.parts(bytes, s.n); if (form !== F) return;
-      F.parts = names(l); F.cut = new Set(cutOf(s).x);
+      const no = cutOf(s).n; F.parts = l; F.cut = new Set(l.map((n, i) => i).filter(i => no.includes(l[i])));
       box.innerHTML = F.parts.map((n, i) => `<label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${esc(n)}</span></label>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count();
     } catch (er) { console.error(er); if (form === F) box.innerHTML = `<p class="hint" role="alert">${esc(er.userMessage || 'The verses could not be loaded.')}</p><button type="button" class="tlfix" data-again="1">Try again</button>`; }
   }
@@ -394,11 +391,11 @@
     if (!F.id && !F.web && !F.data) { err.textContent = 'Choose the Word file.'; return; }
     if (!F.id && !title) { err.textContent = 'Give the song a title.'; $('tlSong').focus(); return; }
     if (F.play) { // nothing to save in Drive
-      const s = byId(F.id), was = cutOf(s).x.join(), k0 = keyOf(s);
+      const s = byId(F.id), was = cutOf(s).n.join(), k0 = keyOf(s);
       if (F.cut) { const x = [...F.cut].sort((a, b) => a - b); if (x.length && x.length === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
         if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => F.parts[i]) }; else delete cuts[s.id]; }
       if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; }
-      const c = cutOf(s), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', c.x.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
+      const c = cutOf(s), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', c.n.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
       keepPicks(); stale(); closeModal('tlModal'); list(); order(); if (said.length) toast(s.n + ' is ' + said.join(', ') + '.');
       const b = [...document.querySelectorAll('#p-tools .tlk')].find(x => x.dataset.key === s.id && x.offsetParent); if (b) b.focus({ preventScroll: true }); return;
     }
