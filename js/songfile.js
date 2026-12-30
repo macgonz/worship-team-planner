@@ -214,6 +214,17 @@ window.SONGFILE = (function () {
     return w;
   }
   const plainName = t => t.toLowerCase().normalize('NFD').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '');
+  // the parts of a song (verses, chorus and so on): one starts at each name, or after an empty line. raw.parts: [{ n: its name, w: its first words }]
+  function split(raw) {
+    const P = []; let gap = true;
+    raw.forEach(q => {
+      if (q.title) { gap = true; return; }
+      if (!q.w.length) { q.part = P.length - 1; gap = true; return; }
+      const nm = q.head ? q.t : q.ch && (q.t.match(LABEL) || [''])[0]; if (gap || q.head || nm) P.push({ n: nm ? (/^\W*(intro|interlude|instrumental|outro|ending|coda|fade)\b/i.exec(nm) || [0, nm.replace(/^\s*[[(](.*?)[\])]\s*$/, '$1')])[1].replace(/[\s:.–-]+$/, '').replace(/^./, c => c.toUpperCase()) : '', w: '' });
+      const p = P[P.length - 1]; q.part = P.length - 1; gap = false; if (!q.head && !q.ch && !p.w) { if (!p.n && /^\(.*\)$/.test(q.t)) p.n = q.t; else p.w = q.t; }
+    });
+    raw.parts = P;
+  }
   // a song's lines in the one look; o: { name, from, to } (the keys, when the chords are to move)
   function read(s, pdf, o) {
     o = o || {}; const mv = o.from && o.to && o.from !== o.to ? mover(o.from, o.to) : null, raw = [], n = {}; let odd = false;
@@ -228,6 +239,7 @@ window.SONGFILE = (function () {
     if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
+    split(raw); if (o.parts) return raw.parts; if (o.skip && o.skip.length) { const l = raw.filter(q => q.title || !o.skip.includes(q.part)); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
     raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length ? 1e3 : 0 : q.l.before * STD / own; });
     const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
     // the words of a line that isn't chords: "Key of D" follows the new key, and the title says the key when it was changed
@@ -408,6 +420,7 @@ window.SONGFILE = (function () {
   // files: [{ bytes, name, from, to }], from and to only when the chords are to move to another key; type: 'l' lyrics only, 'c' with chords
   async function set(files, type) { const pdf = await blankPdf(), songs = []; for (const f of files) songs.push(read(await open(f.bytes), pdf, f)); return [pdf, plan(songs, pdf, type)]; }
   // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose: [true where chords may sit a little off] }
+  const parts = async (bytes, name) => read(await open(bytes), await blankPdf(), { name, parts: true });
   async function preview(files, type) {
     const [, p] = await set(files, type);
     return { pages: p.pages.map(q => ({ w: q.w, h: q.h, paint: (c, px) => paint(c, q, px) })), starts: p.starts, loose: p.loose };
@@ -457,5 +470,5 @@ window.SONGFILE = (function () {
     return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf };
+  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf, parts };
 })();
