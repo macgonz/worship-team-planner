@@ -322,7 +322,7 @@ function renderSunday(){const i=cur,d=DATES[i],k=key(d),day=ensure(k),T=tallies(
  const ol=outs[k]||[];
  const ob=isAdmin()&&!readOnly;$('outrow').innerHTML=ol.length?`<span>Can’t make it this Sunday:</span>${ol.map(p=>ob?`<button data-back="${esc(p)}" aria-label="${esc(p)} can make it after all">${esc(p)}${outWhy[k+'|'+p]?' ('+esc(outWhy[k+'|'+p])+')':''} ✕</button>`:`<span class="chipro">${esc(p)}</span>`).join('')}`:'';
  $('outrow').hidden=!ol.length;
- $('sampleBanner').hidden=!sample||ON();$('dirtyBanner').hidden=!dirty||sample||!isFull();if(window.BHBC_DESK)BHBC_DESK.sun()}
+ $('sampleBanner').hidden=!sample||ON();$('dirtyBanner').hidden=!dirty||sample||!isFull();if(window.BHBC_DESK)BHBC_DESK.sun();if(window.BHBC_TS)BHBC_TS.sunday(d)}
 function goSunday(i){const [lo,hi]=navRange();cur=Math.max(lo,Math.min(hi,i));month=DATES[cur].getMonth();all()}
 $('prevSun').onclick=()=>goSunday(cur-1);$('nextSun').onclick=()=>goSunday(cur+1);
 $('lineup').addEventListener('click',e=>{const k=key(DATES[cur]),r=RO('singers');
@@ -821,6 +821,11 @@ const DUTIES={
  // Worship Speaker: Month and Team only; seen by the speakers, Full Access and Super Users (own), who also change it
  s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,own:true}};
 const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u',smonth:'s',steam:'s'};
+// Tools and the song files of a Sunday: the Worship Team and admins
+const songTeam=()=>!isStudent()&&(access()!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())));window.BHBC_SONGS=songTeam;
+window.BHBC_LEAD=d=>((sched[key(d)]||{}).lead||[])[0]||'';
+// the Worship Team page on one Sunday, at its song files
+window.BHBC_WTSUN=d=>{const i=DATES.findIndex(x=>key(x)===key(d));if(i>=0)goSunday(i);location.hash='#sunday';setTimeout(()=>{const b=$('tsBox');if(b&&!b.hidden)b.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},350)};
 const GROUPS_WT=['lead','guitar','bass','piano','cajon','singers','rehearsal']; // who counts as the Worship Team, as in the script
 const inDuty=D=>{const me=myName();return !!me&&D.ids.some(r=>(team[r]||[]).includes(me))};
 const dutyView=D=>!ON()||(!D.own&&access()===D.admin)||fullish(access())||inDuty(D); // own: its admin must also be on the list
@@ -994,7 +999,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').innerHTML='<b>'+esc(BHBC.me.name)+'</b><small>'+esc(ACCESS_LABEL[a])+'</small>'}
- setViews(v=>isStudent()?v==='sschool':v==='sschool'||v==='print'?pageOn(v):!ON()?v!=='me'&&v!=='admin'&&v!=='logins'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups'||v==='logins')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&(a!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())))),()=>isStudent()?'sschool':ON()?'me':'sunday')}
+ setViews(v=>isStudent()?v==='sschool':v==='sschool'||v==='print'?pageOn(v):!ON()?v!=='me'&&v!=='admin'&&v!=='logins'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups'||v==='logins')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&songTeam()),()=>isStudent()?'sschool':ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?')){closeModal('settings');BHBC.logout()}};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value='';BHBC_SET.page('');toast('Password changed.')}},$('setPwMsg'));

@@ -18,7 +18,7 @@ var SHEET_ID = '17N2hulnu-mWfvqjB-poVqqaiLfTbnRDj8HCWGgygiIg';
 function ss_() { return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID); }
 // A pop-up when run from the sheet; otherwise the message goes to the Execution log.
 function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
-var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance' };
+var SUBFOLDERS = { meetings: 'Meetings', lineups: 'Line-ups', backups: 'Backups', finance: 'Finance', teamsongs: 'Team Songs' };
 // The Drive folder for survey uploads: one folder per survey inside it, and Pictures for pictures put in surveys.
 var SURVEY_FOLDER_ID = '104irHuVcleUSaUURGnVsv-bK9yBuOf71';
 // The Drive folder for minutes of meetings uploaded on the Meetings tab.
@@ -63,7 +63,7 @@ var T_START = 'Start here', T_TEAM = 'Team', T_ACCESS = 'Access', T_SCHED = 'Sch
   T_OUT = "Can't make it", T_RULES = 'Rules', T_LOG = 'Change log', T_MEET = 'Meetings', T_MIN = 'Minutes', T_LISTS = '_lists',
   T_PM = 'Prayer Meeting', T_PMS = 'Prayer Meeting Schedule', T_FIN = 'Finance', T_FINCAT = 'Finance Categories', T_FINOPEN = 'Finance Opening Balance',
   T_SURV = 'Surveys', T_SURVDEF = 'Survey Setup', T_CAL = 'Calendar', T_CALLINK = 'Calendar Links',
-  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos', T_VERSE = 'Life Verses', T_PRN = 'Printing Requests',
+  T_ANN = 'Announcements', T_GRP = 'Groups', T_PC = 'Pastor\'s Corner', T_PCC = 'Comments', T_LIKE = 'Likes', T_PIC = 'Profile Photos', T_VERSE = 'Life Verses', T_PRN = 'Printing Requests', T_TSO = 'Team Songs',
   T_SSC = 'Sunday School Children', T_SSL = 'Sunday School Lessons', T_SSN = 'Sunday School News', T_SSW = 'Sunday School Work';
 
 var NAVY = '#1e3257', ORANGE = '#f89a54', SOFT = '#fff1e6', BAND = '#f4f6fa', RED = '#fde2e0', AMBER = '#fff0c2';
@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -160,6 +160,10 @@ function handle_(req) {
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
+    case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
+    case 'tsadd': return tsAdd_(me, req);
+    case 'tsget': return tsGet_(me, req);
+    case 'tsdel': return tsDel_(me, req);
     case 'pushsub': return pushSub_(me, req);
     case 'pushunsub': return pushUnsub_(me, req);
     case 'notes': { var nt = notes_(me); return { ok: true, n: nt.n, all: nt.all, text: nt.text }; }
@@ -2749,6 +2753,72 @@ function songSave_(me, req) {
     return { ok: true, song: s };
   } finally { lock.releaseLock(); }
 }
+
+/* ===================== Ministries: Tools, song files of a Sunday ===================== */
+// "Team Songs": one row per PDF that was added to a Sunday from Tools. It shows on the Worship Team page of that Sunday, to the Worship Team and
+// admins. The files are in the folder Team Songs (inside the app's Drive folder), never shared by link: they go out through 'tsget'.
+var TS_HEAD = ['Sunday', 'File', 'Added by', 'Added on', 'Link', 'ID', 'For the app'], TS_MAX = 6;
+function songNoOr_(me, fn) { return canSong_(me) ? fn() : songNo_(); }
+function tsRead_() { var sh = ss_().getSheetByName(T_TSO), last = sh ? sh.getLastRow() : 0; return last < 2 ? [] : sh.getRange(2, 1, last - 1, 7).getValues(); }
+function tsRow_(r) {
+  var x = json_(r[6], null); if (!x || !x.d || !String(r[5])) return null;
+  x.id = String(r[5]); x.t = String(r[1]); x.by = String(r[2]); return x;
+}
+function tsKeep_(l) { var c = CacheService.getScriptCache(); if (l) cachePut_('tsongs1', l, 21600); else c.remove('tsongs1'); return l; }
+function tsAll_() { return cacheGet_('tsongs1') || tsKeep_(tsRead_().map(tsRow_).filter(Boolean)); }
+function tsMay_(me, x) { return x.byU === me.user || isFull_(me.access) || me.access === 'wt'; } // take a file away: whoever added it, Worship Team admins, Full Access and Super
+function tsFor_(me) {
+  var from = Utilities.formatDate(new Date(Date.now() - 370 * 864e5), tz_(), 'yyyy-MM-dd');
+  return tsAll_().filter(function (x) { return x.d >= from; }).map(function (x) { return { id: x.id, d: x.d, t: x.t, by: x.by, at: x.at, n: x.n, pg: x.pg, del: tsMay_(me, x) }; });
+}
+// req: { id (made by the app, so a repeated send adds nothing twice), d: 'yyyy-MM-dd' (a Sunday), name, pg (pages), data (base64) }
+function tsAdd_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var d = String(req.d), id = String(req.id), bytes = Utilities.base64Decode(req.data || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || dateOf_(d).getDay() !== 0) return { ok: false, error: 'Choose a Sunday.' };
+  if (!/^[\w-]{8,40}$/.test(id)) return { ok: false, error: 'Please try again.' };
+  if (bytes.length > FILE_MAX) return { ok: false, error: 'Files can be up to 10 MB.' };
+  if (bytes.length < 100 || bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70) return { ok: false, error: 'Only a PDF file can be added.' };
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var l = tsRead_().map(tsRow_).filter(Boolean), day = l.filter(function (x) { return x.d === d; });
+    if (l.some(function (x) { return x.id === id; })) return { ok: true, files: tsFor_(me) };
+    if (day.length >= TS_MAX) return { ok: false, error: 'This Sunday already has ' + TS_MAX + ' files. Delete one first.' };
+    var base = str_(req.name, 90).replace(/[\\/:*?"<>|]+/g, '-').replace(/\.pdf$/i, '').trim() || 'Songs', t = base;
+    for (var n = 2; day.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); }); n++) t = base + ' (' + n + ')';
+    var sh = survSheet_(T_TSO, TS_HEAD, [6, 7]), f = subfolder_('teamsongs').createFile(Utilities.newBlob(bytes, 'application/pdf', d + ' ' + t + '.pdf')), now = Date.now();
+    var x = { d: d, byU: me.user, at: now, fid: f.getId(), n: bytes.length, pg: Math.min(Math.max(Math.round(+req.pg) || 1, 1), 200) }, rg = sh.getRange(Math.max(sh.getLastRow(), 1) + 1, 1, 1, 7); rg.setNumberFormat('@');
+    var row = [Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'), t, me.name, Utilities.formatDate(new Date(now), tz_(), 'd MMM yyyy, h:mm a'), 'https://drive.google.com/file/d/' + x.fid + '/view', id, JSON.stringify(x)];
+    rg.setValues([row]); SpreadsheetApp.flush(); l.push(tsRow_(row)); tsKeep_(l); tsLog_(me, 'Added the song file ' + t + ' to ' + row[0]);
+    return { ok: true, files: tsFor_(me) };
+  } finally { lock.releaseLock(); }
+}
+function tsLog_(me, what) { var ls = sheet_(T_LOG); ls.insertRowsAfter(1, 1); ls.getRange(2, 1, 1, 3).setValues([[new Date(), me.name, what]]); }
+function tsGet_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var x = tsAll_().filter(function (y) { return y.id === String(req.id); })[0]; if (!x) return { ok: false, gone: true, error: 'This file is no longer here.' };
+  try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(x.fid).getBlob().getBytes()) }; } catch (e) { return { ok: false, error: 'The file could not be opened. It may have been removed in Drive.' }; }
+}
+function tsDel_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var rows = tsRead_(), i = -1; rows.forEach(function (r, n) { if (String(r[5]) === String(req.id)) i = n; });
+    var x = i >= 0 ? tsRow_(rows[i]) : null;
+    if (x) {
+      if (!tsMay_(me, x)) return { ok: false, error: 'Only ' + x.by + ' or a Worship Team admin can delete this file.' };
+      ss_().getSheetByName(T_TSO).deleteRow(i + 2); SpreadsheetApp.flush(); rows.splice(i, 1); ssTrash_(x.fid); tsLog_(me, 'Deleted the song file ' + x.t + ' of ' + tsDay_(x.d));
+    }
+    tsKeep_(rows.map(tsRow_).filter(Boolean)); return { ok: true, files: tsFor_(me) };
+  } finally { lock.releaseLock(); }
+}
+function tsDay_(d) { return Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'); }
+// a user name changed (to) or was removed
+function tsUser_(from, to) {
+  var sh = ss_().getSheetByName(T_TSO), hit = false; if (!sh) return;
+  tsRead_().forEach(function (r, i) { var x = json_(r[6], null); if (!x || x.byU !== from) return; x.byU = to || ''; sh.getRange(i + 2, 7).setValue(JSON.stringify(x)); hit = true; });
+  if (hit) tsKeep_(null);
+}
 // op: { t:'ann', put: { id, title, msg, to: [group ids], files, draft, at (ms, when scheduled) } } or { t:'ann', del: id }
 // Returns { log, push }, or null when this person may not change that announcement.
 function writeAnn_(me, op) {
@@ -2802,7 +2872,7 @@ function writeGrp_(me, op) {
 }
 // a user name changed or was removed on the Admin tab: groups and announcements follow
 function annUser_(from, to) {
-  picUser_(from, to); verseUser_(from, to); prnUser_(from, to);
+  picUser_(from, to); verseUser_(from, to); prnUser_(from, to); tsUser_(from, to);
   var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
   if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
     var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
@@ -3626,13 +3696,13 @@ function renameAll_(map) {
   tab(T_PM, function (sh) { var m = heads_(sh); [['song leader*'], ['prayer leader*'], ['pm speaker*', 'speaker*']].forEach(function (h) { block(sh, 2, col_(m, h), 1, true); }); });
   tab(T_PMS, function (sh) { var c = pmCols_(sh); [c.speaker, c.song].concat(c.leaders).forEach(function (x) { block(sh, 2, x, 1); }); });
   // who wrote it: the name is what shows the photo beside a post or comment
-  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_PRN, 8], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
+  [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_PRN, 8], [T_TSO, 3], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
   [[T_GRP, 2], [T_SSC, 3]].forEach(function (t) { tab(t[0], function (sh) {
     var rg = sh.getRange(2, t[1], sh.getLastRow() - 1, 1), hit = 0, v = rg.getValues().map(function (r) {
       return [String(r[0]).split(', ').map(function (x) { var k = nm_(x).toLowerCase(); if (map[k] && map[k] !== x) { hit++; return map[k]; } return x; }).join(', ')]; });
     if (hit) rg.setValues(v);
   }); });
-  picNew_(); if (ss.getSheetByName(T_PRN)) prnNew_(); delete MEMO_.sheets;
+  picNew_(); if (ss.getSheetByName(T_PRN)) prnNew_(); if (ss.getSheetByName(T_TSO)) tsKeep_(null); delete MEMO_.sheets;
   return n;
 }
 // Display Names changed on the Access tab itself, one or many at a time

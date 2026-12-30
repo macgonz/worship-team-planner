@@ -150,6 +150,7 @@
   <div class="outrow" id="outrow" hidden></div>
   <p class="hint tapnote" id="tapnote">Tap a name to replace someone.</p>
   <div id="lineup"></div>
+  <div id="tsBox" hidden></div>
   </div>
   <aside class="desk" id="sunSide" aria-label="Other Sundays"></aside>
 </section>
@@ -416,6 +417,7 @@
       <p class="vh" id="tlSay" aria-live="polite"></p>
       <button class="dark tlsee" id="tlSee" type="button">Preview</button>
       <div class="tlgo"><button id="tlDocx" type="button">Word file</button><button id="tlPdf" type="button">PDF file</button></div>
+      <button class="pri" id="tlTeam" type="button">Add to team</button>
       <p class="fieldmsg" id="tlErr" role="alert"></p>
       <div id="tlDone" role="status" hidden></div>
     </div>
@@ -1194,6 +1196,26 @@
     <footer><button id="tlPvDocx" type="button">Word file</button><button class="dark" id="tlPvPdf" type="button">PDF file</button></footer>
   </div>
 </div>
+<div class="modal tlpv" id="tsView" hidden>
+  <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tsT">
+    <header><button id="tsX" type="button">Close</button><h2 id="tsT"></h2><button id="tsZ" type="button" aria-pressed="false">Zoom in</button></header>
+    <div class="tlpvs"><p id="tsN"></p></div>
+    <div class="tlpages" id="tsPages" tabindex="0" aria-label="Pages"></div>
+    <footer><button id="tsSave" type="button">Download</button></footer>
+  </div>
+</div>
+<div class="modal bs" id="tsAdd" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tsAT">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="tsAT">Add to team</h2>
+    <p class="sub" id="tsAName"></p>
+    <p class="lbl">Choose the Sunday</p>
+    <div id="tsDays" role="radiogroup" aria-label="Sunday"></div>
+    <p class="hint">The PDF shows at the bottom of that Sunday, for the Worship Team and admins.</p>
+    <p class="fieldmsg" id="tsErr" role="alert"></p>
+    <div class="sfoot"><button id="tsNo" type="button">Cancel</button><button class="dark" id="tsGo" type="button">Add</button></div>
+  </div>
+</div>
 <div class="modal bs" id="cmModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
     <div class="grab" aria-hidden="true"></div>
@@ -1280,6 +1302,7 @@
 <script src="js/sunday.js"></script>
 <script src="js/print.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/teamsongs.js"></script>
 <script src="js/desk.js"></script>
 <script src="js/settings.js"></script>
 </body>

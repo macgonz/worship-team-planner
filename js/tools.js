@@ -226,6 +226,13 @@
       $('tlDone').hidden = false; $('tlDone').scrollIntoView({ block: 'nearest' });
     }, $('tlErr'));
   }
+  // the PDF goes to a Sunday of the Worship Team (js/teamsongs.js)
+  $('tlTeam').onclick = () => {
+    const list = picks.map(byId).filter(Boolean), sort = type; if (!list.length) return; $('tlErr').textContent = '';
+    const one = async () => { const [bytes] = await Promise.all([fetchAll(list), engine()]); return SONGFILE.make(want(bytes), 'pdf', sort); };
+    const want = (keys => bytes => forFile(list, bytes).map((f, i) => Object.assign(f, { to: keys[i] })))(forFile(list, []).map(f => f.to)); // the keys as they are now
+    BHBC_TS.choose({ name: named ? safeName(name) : '', build: one }); // no name typed: it is named after the Sunday chosen
+  };
   $('tlPdf').onclick = e => make('pdf', e.currentTarget);
   $('tlDocx').onclick = e => make('docx', e.currentTarget);
 
