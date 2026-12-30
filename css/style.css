@@ -295,7 +295,7 @@ nav .gear svg{flex:none}
 @media print{
  @page{size:A4;margin:0}
  body.pweek{background:#fff;margin:0}
- body.pweek>*:not(#wmodal),body.pweek .wtop,body.pweek .sfoot{display:none!important}
+ body.pweek>*:not(#wmodal),body.pweek .wtop,body.pweek .wbt,body.pweek .wbacks,body.pweek .sfoot{display:none!important}
  body.pweek #wmodal{position:static;display:block;padding:0;background:none;overflow:visible}
  body.pweek .sheet,body.pweek .a4wrap{padding:0;margin:0;box-shadow:none;background:none;border-radius:0;width:auto}
  body.pweek #wpage{width:150mm;box-shadow:none;margin:0 auto;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
