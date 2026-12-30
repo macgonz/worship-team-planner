@@ -301,12 +301,17 @@
     if (type === 'c') { $('tlKeyT').textContent = 'Play it in'; $('tlKeyT').hidden = $('tlKey').hidden = !s.k; $('tlFix').hidden = false; $('tlFix').textContent = s.k ? 'Not written in ' + s.k + '? Correct it' : 'Set the key it is written in'; keys(); if (s.k) say(); else hint('This song has no key yet.'); }
     $('tlParts').hidden = false; verses(s);
   }
+  // what each part is called: a second Chorus is Chorus (2nd); a part without a name goes by its first words
+  function names(l) {
+    const seen = {}, one = p => { const w = p.w.split(' '), m = p.w.match(/^((?:verse|chorus|refrain|koro|bridge|tag|coda|end|ending|outro)(?: \d)?)\s*:/i), t = p.w.match(/^\d+\s*[|/]\s*\d+/); return p.n || (m && m[1]) || (t && 'Time ' + t[0]) || (p.w ? '“' + w.slice(0, 3).join(' ').replace(/[,;:.]$/, '') + (w.length > 3 ? '…' : '') + '”' : 'Chords'); }, k = l.map(one);
+    return k.map(n => { const q = n.toLowerCase(), i = seen[q] = (seen[q] || 0) + 1; return i > 1 ? n + ' (' + i + (i === 2 ? 'nd' : i === 3 ? 'rd' : 'th') + ')' : n; });
+  }
   async function verses(s) {
     const form = F, box = $('tlPartL'); box.innerHTML = '<p class="hint" role="status">Getting the verses…</p>';
     try {
       const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), l = await SONGFILE.parts(bytes, s.n); if (form !== F) return;
-      F.parts = l; F.cut = new Set(cutOf(s).x);
-      box.innerHTML = l.map((p, i) => `<label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${p.n ? `<b>${esc(p.n)}</b>` : ''}${p.w || !p.n ? `<small>${esc(p.w || 'Chords only')}</small>` : ''}</span></label>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count();
+      F.parts = names(l); F.cut = new Set(cutOf(s).x);
+      box.innerHTML = F.parts.map((n, i) => `<label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${esc(n)}</span></label>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count();
     } catch (er) { console.error(er); if (form === F) box.innerHTML = `<p class="hint" role="alert">${esc(er.userMessage || 'The verses could not be loaded.')}</p><button type="button" class="tlfix" data-again="1">Try again</button>`; }
   }
   const count = () => { const n = F.cut.size; $('tlPartH').textContent = n ? plural(n, 'part') + ' left out of the files you make. The song in Drive stays whole.' : 'Untick a verse to leave it out of the files you make.'; };
@@ -379,7 +384,7 @@
     if (F.play) { // nothing to save in Drive
       const s = byId(F.id), was = cutOf(s).x.join(), k0 = keyOf(s);
       if (F.cut) { const x = [...F.cut].sort((a, b) => a - b); if (x.length && x.length === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
-        if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => { const p = F.parts[i], w = p.w.split(' '); return p.n || (p.w ? '“' + w.slice(0, 3).join(' ') + (w.length > 3 ? '…' : '') + '”' : 'the chords'); }) }; else delete cuts[s.id]; }
+        if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => F.parts[i]) }; else delete cuts[s.id]; }
       if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; }
       const c = cutOf(s), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', c.x.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
       keepPicks(); stale(); closeModal('tlModal'); list(); order(); if (said.length) toast(s.n + ' is ' + said.join(', ') + '.');
