@@ -546,6 +546,7 @@ html.getting{overflow:hidden}
 
 /* Tools: the pencil of a song, and what was changed under its title */
 #p-tools .tlk{flex:none;display:grid;place-items:center;width:48px;min-width:44px;min-height:44px;padding:0;border:0!important;background:none!important;box-shadow:none!important;color:var(--peachink)!important}
+#p-tools .tlrow:not(:has(input:checked)) .tlk{visibility:hidden}
 #p-tools :is(.tlrow span,.tlot b) small{display:block;margin-top:2px;font-size:14px;font-weight:400;line-height:1.35;color:var(--mute)}
 @media(max-width:380px){#tlOrder .tlo:has(.tlk){display:grid;grid-template-columns:minmax(0,1fr) 44px 44px}#tlOrder .tlo:has(.tlk) .tlot{grid-area:1/1}#tlOrder .tlo:has(.tlk) .tlmv{grid-area:1/2/3/3}#tlOrder .tlo:has(.tlk) .tlx{grid-area:1/3/3/4;height:auto}#p-tools #tlOrder .tlk{grid-area:2/1;margin:-10px 0 2px 44px}}
 #tlParts .hint{margin:0 0 6px}#tlPartL .hint{padding:10px 0}

@@ -334,7 +334,7 @@
   const goo = () => { $('tlGoo').href = 'https://www.google.com/search?q=' + encodeURIComponent(($('tlSong').value.trim() + (F && F.type === 'l' ? ' lyrics' : ' chords and lyrics')).trim()); };
   $('tlSong').addEventListener('input', goo);
   $('tlGoo').onclick = e => { goo(); if (!$('tlSong').value.trim()) { e.preventDefault(); $('tlSErr').textContent = 'Type the song title first.'; $('tlSong').focus(); } else $('tlSErr').textContent = ''; };
-  const webHint = () => F.type === 'l' ? 'Saved in the Songs Lyrics folder in Drive.' : 'Saved in Drive, with a copy under Lyrics only. Tap its pencil in the list to play it in any of the 12 keys.';
+  const webHint = () => F.type === 'l' ? 'Saved in the Songs Lyrics folder in Drive.' : 'Saved in Drive, with a copy under Lyrics only. Tick it in the list, then tap the pencil to play it in any of the 12 keys.';
   const swap = w => { if (!!F.web === !!w) return; F.data = null; F.key = ''; F.own = false; $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; keys(); how(w); if (w && $('tlText').value.trim()) readKey().catch(e => console.error(e)); };
   $('tlHowF').onclick = () => swap(''); $('tlHowW').onclick = () => swap('text');
   // the key, from the chords, unless the person chose one
