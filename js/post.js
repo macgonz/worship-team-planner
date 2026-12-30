@@ -32,5 +32,15 @@
   }
   const flush = () => [...waiting.values()].forEach(go => go());
   addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-  window.BHBC_POST = { when, low, text, remove, gone };
+  /* The lists of announcements and of Preacher's Corner: one short row for each post; the rest is on its own page.
+     r: { id, href, title, lead (the picture or face in front), lines [text], dot (new), end (a picture behind), del (with a trash button) } */
+  const svg = d => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const PEN = svg('<path d="M12.5 20H21"/><path d="M16.6 3.9a2.1 2.1 0 0 1 3 3L7.5 19 3.5 20l1-4z"/>'), BIN = svg('<path d="M4 7h16M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 11v5M13.800 11v5"/>');
+  const bin = (id, title) => `<button class="pbtn del" type="button" data-del="${esc(id)}" aria-label="Delete ${esc(title)}" title="Delete">${BIN}</button>`;
+  const pen = (id, title, off) => `<button class="pbtn" type="button" data-edit="${esc(id)}" aria-label="Change ${esc(title)}" title="Change"${off ? ' disabled' : ''}>${PEN}</button>`;
+  const row = r => `<article class="psr${r.dot ? ' new' : ''}" data-id="${esc(r.id)}"><a href="${r.href}">${r.lead}<span class="pst"><b>${esc(r.title)}</b>${r.lines.filter(Boolean).map((l, i, a) => `<small>${r.dot && i === a.length - 1 ? '<i class="andot" role="img" aria-label="New"></i>' : ''}${esc(l)}</small>`).join('')}</span>${r.end || ''}</a>${r.del ? bin(r.id, r.title) : ''}</article>`;
+  // new ones first under their own title, when there are both
+  const rows = (l, make) => { const a = l.map(make), n = a.filter(r => r.dot), o = a.filter(r => !r.dot), box = (t, x) => x.length ? `<section class="card pss">${t ? `<h3>${t}</h3>` : ''}${x.map(row).join('')}</section>` : ''; return n.length ? box('New', n) + box('Earlier', o) : box('', o); };
+  const day = ms => when(ms).replace(/, [^,]*$/, '');
+  window.BHBC_POST = { when, low, day, text, remove, gone, rows, bin, pen };
 })();

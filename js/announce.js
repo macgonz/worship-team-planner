@@ -3,7 +3,7 @@
 'use strict';
 (function () {
   const AKEY = 'bhbc-ann', DKEY = 'bhbc-ann-draft', MAX_FILES = 5, UPS = 3, MAX_MB = 10, NEW_DAYS = 30;
-  const { when, low, text, remove, gone } = BHBC_POST;
+  const { when, low, day, text, remove, gone, rows: listOf, bin, pen } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const plural = (n, w, p) => n + ' ' + (n === 1 ? w : p || w + 's');
   const isPic = f => /^image\//.test(f.mime || '');
@@ -14,7 +14,7 @@
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
   const EMPTY = { list: [], post: false };
 
-  let d = EMPTY, seen = new Set(), dots = new Set(), fil = 'me', open = new Set(), saving = 0, many = 10; // many: how many posts are drawn; more come in while scrolling
+  let d = EMPTY, seen = new Set(), dots = new Set(), fil = 'me', saving = 0, many = 20, cur = '', listY = 0; // many: how many posts are drawn; more come in while scrolling. cur: the id of the open one
   const c0 = load(AKEY);
   if (c0 && c0.me === me() && c0.d && Array.isArray(c0.d.list)) { d = c0.d; seen = new Set(c0.seen || []); }
   const keep = () => store(AKEY, { me: me(), d, seen: [...seen] });
@@ -43,22 +43,22 @@
     BHBC.call('save', { ops: [{ t: 'annseen', ids }] }).catch(() => {});
   }
   // from the Notifications page: this announcement, open; cm: with its comments
+  const href = id => '#announce?a=' + encodeURIComponent(id);
   function show(id, cm) {
     const a = d.list.find(x => x.id === id); if (!a) { toast('This announcement is no longer here.'); return; }
-    fil = a.forMe && !cm ? 'me' : a.own ? 'own' : 'me'; many = Math.max(many, d.list.indexOf(a) + 3); open.add(id); location.hash = '#announce'; render();
-    setTimeout(() => { const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (c) c.scrollIntoView({ block: 'center' }); if (cm) COMMENTS.open(a, x => d.list.find(y => y.id === x), keep); }, 80);
+    location.hash = href(id);
+    if (cm) setTimeout(() => COMMENTS.open(a, x => d.list.find(y => y.id === x), keep), 80);
   }
-  // from the titles beside the list (wide screens): go to this one
-  function jump(id) {
-    const n = d.list.filter(FIL.find(f => f[0] === fil)[2]).findIndex(x => x.id === id); if (n < 0) return;
-    if (n >= many) { many = n + 3; render(); }
-    const c = document.querySelector(`.ancard[data-id="${CSS.escape(id)}"]`); if (!c) return;
-    c.tabIndex = -1; c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  // the address says which one is open, so the phone's Back button goes to the list
+  function turn() {
+    const m = location.hash.match(/^#announce\?a=([^&]+)/); let id = ''; try { id = m ? decodeURIComponent(m[1]) : ''; } catch (e) { /* not an address of ours */ }
+    if (id === cur) return; if (!cur) listY = scrollY; cur = id; if (cur) scrollTo(0, 0); else { render(); scrollTo(0, listY); }
   }
-  window.BHBC_ANN = { show, jump, get news() { return d.list.filter(a => a.st === 'live' && a.forMe); } };
+  $('anBack').onclick = () => { location.hash = '#announce'; };
+  window.BHBC_ANN = { show, get cur() { return cur; }, get news() { return d.list.filter(a => a.st === 'live' && a.forMe); } };
   // opening the page counts as reading what is new there; the dots stay until you leave
   const onPage = () => document.body.dataset.view === 'announce' && !document.hidden;
-  function seenOnPage() { if (!onPage() || fil !== 'me') return; const ids = fresh().map(a => a.id); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }
+  function seenOnPage() { if (!onPage() || (!cur && fil !== 'me')) return; const ids = fresh().map(a => a.id).filter(id => !cur || id === cur); if (!ids.length) return; ids.forEach(id => dots.add(id)); markSeen(ids); render(); }
   // the script may have been updated since: look again when one of these pages opens
   // (only on a real change of page: loading data announces the same page again)
   let view = '';
@@ -66,12 +66,13 @@
     const was = view; view = e.detail;
     if (view !== was && (view === 'announce' || view === 'groups') && (d.old || (view === 'groups' && !d.people)) && BHBC.online && me()) refresh();
   });
-  document.addEventListener('viewchange', e => { if (e.detail !== 'announce') { dots.clear(); return; } render(); });
+  document.addEventListener('viewchange', e => { if (e.detail !== 'announce') { dots.clear(); cur = ''; return; } turn(); render(); });
   document.addEventListener('visibilitychange', seenOnPage);
 
   /* ---------- the list ---------- */
   const FIL = [['me', 'For me', a => a.st === 'live' && a.forMe], ['own', 'Posted by me', a => a.st === 'live' && a.own], ['later', 'Scheduled', a => a.st === 'later'], ['draft', 'Drafts', a => a.st === 'draft'], ['all', 'All', a => a.st === 'live']];
-  const older = () => { many += 10; render(); };
+  const older = () => { many += 20; render(); };
+  let drawn = ''; // the list on screen: drawn again only when something in it changed
   const near = window.IntersectionObserver ? new IntersectionObserver(es => { if (es.some(x => x.isIntersecting && x.target.isConnected)) { near.disconnect(); older(); } }, { rootMargin: '900px' }) : null;
   function render() {
     if (near) near.disconnect();
@@ -83,40 +84,53 @@
     $('anFil').innerHTML = shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
     if (fil === 'later') rows.reverse();
-    PHOTOS.redraw($('anList'), rows.length ? rows.slice(0, many).map(card).join('') + (rows.length > many ? '<button type="button" class="anmore anolder" data-older="1">Show older announcements</button>' : '') : d.old ? oldScript('Announcements are') :
-      `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`);
+    const html = rows.length ? listOf(rows.slice(0, many), line) + (rows.length > many ? '<button type="button" class="anmore anolder" data-older="1">Show older announcements</button>' : '') : d.old ? oldScript('Announcements are') :
+      `<div class="card pad mnempty"><p>No announcements yet.</p><p class="sub">${d.post ? 'Tap Create to write the first one.' : 'New announcements for you show here.'}</p></div>`;
+    if (html !== drawn) { drawn = html; $('anList').innerHTML = html; }
+    $('p-announce').classList.toggle('one', !!cur); $('anRead').hidden = !cur;
+    if (cur) { const a = d.list.find(x => x.id === cur); PHOTOS.redraw($('anBody'), a ? card(a) : `<div class="card pad mnempty"><p>${me() && !d.list.length ? 'Loading…' : 'This announcement is no longer here.'}</p></div>`); } else $('anBody').innerHTML = '';
     if (window.BHBC_DESK) BHBC_DESK.ann(rows);
     const o = $('anList').querySelector('.anolder'); if (o && near) near.observe(o);
     seenOnPage();
   }
+  const isNew = a => dots.has(a.id) || (a.forMe && fresh().includes(a));
+  const faceBy = n => window.BHBC_AV ? BHBC_AV(n) : '';
+  const timeOf = (a, f) => a.st === 'draft' ? 'Draft' : a.st === 'later' ? 'Goes out ' + low(when(a.at)) : f(a.at);
+  // one row of the list. Where your own posts are kept, each has a trash button
+  function line(a) {
+    const pics = a.files.filter(isPic), n = a.files.length - pics.length;
+    return { id: a.id, href: href(a.id), title: a.title, lead: faceBy(a.by), dot: fil === 'me' && isNew(a), del: a.edit && fil !== 'me',
+      lines: [a.msg.replace(/\s+/g, ' ').trim().slice(0, 120) || (n ? plural(n, 'file') : pics.length > 1 ? plural(pics.length, 'photo') : ''), timeOf(a, day)], end: pics.length ? `<img class="psi" src="${PHOTOS.src(pics[0], 600)}" alt="" loading="lazy">` : '' };
+  }
+  // the page of one announcement
   function card(a) {
-    const pics = a.files.filter(isPic), files = a.files.filter(f => !isPic(f)), isOpen = open.has(a.id), long = a.msg.length > 190 || a.msg.split('\n').length > 4;
-    const isNew = dots.has(a.id) || (a.forMe && fresh().includes(a));
-    const time = a.st === 'draft' ? 'Draft' : a.st === 'later' ? 'Goes out ' + low(when(a.at)) : when(a.at);
-    return `<article class="card ancard" data-id="${esc(a.id)}"><div class="anwho">${window.BHBC_AV ? BHBC_AV(a.by) : ''}<span><b>${esc(a.by)}</b><small>${esc(time)}</small></span>${isNew ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</div>
-      <h3>${esc(a.title)}</h3>${a.msg ? `<p class="anmsg${long && !isOpen ? ' clip' : ''}">${text(a.msg)}</p>` : ''}
-      ${long ? `<button class="anmore" type="button" data-more="1" aria-expanded="${isOpen}">${isOpen ? 'Show less' : 'Read more'}</button>` : ''}
+    const pics = a.files.filter(isPic), files = a.files.filter(f => !isPic(f));
+    return `<article class="card ancard" data-id="${esc(a.id)}"><h2>${esc(a.title)}</h2>
+      <div class="anwho">${faceBy(a.by)}<span><b>${esc(a.by)}</b><small>${esc(timeOf(a, when))}</small></span>${a.edit ? pen(a.id, a.title) + bin(a.id, a.title) : ''}</div>
+      ${a.msg ? `<p class="anmsg">${text(a.msg)}</p>` : ''}
       ${PHOTOS.grid(pics)}
       ${files.length ? `<div class="anfiles">${files.map(f => `<a class="mnf ${/pdf/.test(f.mime) ? 'pdf' : 'doc'}" href="${link(f)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>` : ''}
       ${a.tags.length ? `<div class="antags">${a.tags.map(t => `<span class="antag">${esc(t)}</span>`).join('')}</div>` : ''}
-      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}${a.edit ? `<span class="aned"><button class="linkb" type="button" data-act="edit" aria-label="Change ${esc(a.title)}">Change</button><button class="linkb ghostwarn" type="button" data-act="del" aria-label="Delete ${esc(a.title)}">Delete</button></span>` : ''}</div></article>`;
+      <div class="anft">${LIKES.btn(a)}${COMMENTS.btn(a)}</div></article>`;
   }
-  $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; many = 10; render(); } };
-  $('anList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
-  $('anList').addEventListener('click', e => {
+  $('anFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; many = 20; render(); } };
+  $('anList').addEventListener('error', e => { if (e.target.className === 'psi') e.target.remove(); }, true);
+  $('anBody').addEventListener('error', e => { if (e.target.tagName === 'IMG' && e.target.closest('.phgrid')) { const f = e.target.parentElement; f.classList.add('bad'); f.textContent = 'Photo'; } }, true);
+  const act = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.like || b.dataset.cm) return;
     if (b.dataset.older) { older(); return; }
-    const a = d.list.find(x => x.id === b.closest('.ancard').dataset.id); if (!a) return;
-    if (b.dataset.more) { if (open.has(a.id)) open.delete(a.id); else open.add(a.id); render(); return; }
+    const a = d.list.find(x => x.id === (b.dataset.edit || b.dataset.del || cur)); if (!a) return;
     if (b.dataset.ph) { PHOTOS.open(a.files.filter(isPic), +b.dataset.ph, a.title); return; }
-    if (b.dataset.act === 'edit') { openForm(a); return; }
+    if (b.dataset.edit) { openForm(a); return; }
+    if (!b.dataset.del) return;
     if (!BHBC.online) { toast('You need internet to delete this.'); return; }
     remove({ id: a.id, title: a.title, op: { t: 'ann', del: a.id }, done: refresh,
-      hide() { d.list = d.list.filter(x => x.id !== a.id); keep(); render(); },
+      hide() { d.list = d.list.filter(x => x.id !== a.id); keep(); if (cur === a.id) location.hash = '#announce'; else render(); },
       back() { d.list = [a].concat(d.list.filter(x => x.id !== a.id)).sort((x, y) => y.at - x.at); keep(); render(); } });
-  });
+  };
+  $('anList').addEventListener('click', act); $('anBody').addEventListener('click', act);
 
-  [LIKES, COMMENTS].forEach(x => x.wire($('anList'), id => d.list.find(a => a.id === id), keep));
+  [LIKES, COMMENTS].forEach(x => x.wire($('anBody'), id => d.list.find(a => a.id === id), keep));
   window.ANNS = { get tab() { return !!d.tab; } };
 
   // one change to the spreadsheet; true when it was saved
@@ -251,7 +265,7 @@
     const a = { id: form.id, at: form.live ? was.at : at || Date.now(), st: draft ? 'draft' : at ? 'later' : 'live', title, msg: op.put.msg, by: was ? was.by : me(), files: op.put.files, forMe: !!(was && was.forMe), own: was ? was.own : true, tags: op.put.to.map(g => name[g]), edit: true, to: op.put.to };
     if (a.st === 'live') ['nl', 'nc'].forEach(k => { if (d.list.some(x => x[k] !== undefined)) a[k] = was && was[k] || 0; }); a.liked = !!(was && was.liked);
     if (form.live && !a.own) fil = 'all';
-    d.list = [a].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep(); render();
+    d.list = [a].concat(d.list.filter(x => x !== was)).sort((x, y) => y.at - x.at); keep(); if (cur && cur !== a.id) location.hash = '#announce'; render();
     toast(draft ? 'Draft saved.' : form.live ? 'Announcement saved.' : at ? 'Scheduled for ' + low(when(at)) + '.' : 'Announcement posted.'); refresh();
   }
   $('anSave').onclick = e => submit(false, e.currentTarget);
@@ -296,5 +310,5 @@
   };
 
   Object.assign(BHBC_POST, { smaller, uploadAll, to64 }); // for Pastor's Corner
-  render(); drawGroups();
+  turn(); render(); drawGroups();
 })();

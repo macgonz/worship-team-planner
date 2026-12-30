@@ -1,5 +1,5 @@
 /* Photo viewer: one photo fills the screen; swipe, use the arrows or the arrow keys for the next one.
-   PHOTOS.grid(photos, from) gives the tiles (from: how many are shown above them), PHOTOS.whole(fid) one photo in its own shape, PHOTOS.open(photos, i, title) opens the viewer. photos: [{ fid, name }] */
+   PHOTOS.grid(photos, from) gives the tiles (from: how many are shown above them), PHOTOS.open(photos, i, title) opens the viewer. photos: [{ fid, name }] */
 'use strict';
 (function () {
   const src = (f, w) => f.url || 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.fid) + '&sz=w' + w;
@@ -7,15 +7,6 @@
   const tile = (f, n) => src(f, n === 1 ? 1200 : 600); // several beside each other: a smaller one is just as sharp
   const grid = (l, from = 0) => !l.length ? '' : `<div class="phgrid n${Math.min(l.length, 5)}">` + l.slice(0, 5).map((f, i) =>
     `<button type="button" data-ph="${i + from}" aria-label="Open photo ${i + from + 1} of ${l.length + from}"><img src="${tile(f, l.length)}" alt="" loading="lazy">${i === 4 && l.length > 5 ? `<em aria-hidden="true">+${l.length - 5}</em>` : ''}</button>`).join('') + '</div>';
-
-  // a whole photo keeps its own shape; the shape is remembered, so a list does not jump while it loads
-  const SKEY = 'bhbc-pc-shape', shape = load(SKEY) || {};
-  const whole = fid => `<img src="${src({ fid }, 1200)}" alt="" loading="lazy" data-fid="${esc(fid)}"${shape[fid] ? ` style="aspect-ratio:${+shape[fid]}"` : ' class="wait"'}>`;
-  const learn = list => list.addEventListener('load', e => {
-    const i = e.target, f = i.dataset && i.dataset.fid; if (!f || !i.naturalWidth) return;
-    const r = +(i.naturalWidth / i.naturalHeight).toFixed(3); i.className = ''; i.style.aspectRatio = r;
-    if (shape[f] !== r) { shape[f] = r; const k = Object.keys(shape); if (k.length > 200) delete shape[k[0]]; store(SKEY, shape); }
-  }, true);
 
   // fetched ahead, one at a time, so they are on this phone before the page is opened (the service worker keeps them). Not when the phone saves data.
   const asked = new Set(); let line = Promise.resolve();
@@ -77,5 +68,5 @@
     if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'ArrowLeft') go(at - 1);
     else if (e.key === 'Tab') { const f = [...box.querySelectorAll('button,a')].filter(x => !x.hidden && x.getClientRects().length), n = f.indexOf(document.activeElement); e.preventDefault(); f[(n + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
   });
-  window.PHOTOS = { grid, whole, learn, open, ahead, tiles, redraw, src };
+  window.PHOTOS = { grid, open, ahead, tiles, redraw, src };
 })();

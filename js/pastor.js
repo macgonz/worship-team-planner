@@ -4,7 +4,7 @@
 'use strict';
 (function () {
   const PKEY = 'bhbc-pc', OKEY = 'bhbc-pc-open', DKEY = 'bhbc-pc-draft', MAX_PICS = 10, MAX_MB = 10, NEW_DAYS = 30;
-  const { when, low, text: links, smaller, uploadAll, remove, gone: deleted } = BHBC_POST;
+  const { when, low, text: links, day, rows: listOf, bin, pen, smaller, uploadAll, remove, gone: deleted } = BHBC_POST;
   const me = () => (BHBC.me && BHBC.me.name) || '';
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -50,47 +50,22 @@
     if (!shown.some(f => f[0] === fil)) fil = 'all';
     $('pcFil').innerHTML = shown.length < 2 ? '' : shown.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === fil}">${f[1]}</button>`).join('');
     const rows = d.list.filter(FIL.find(f => f[0] === fil)[2]);
-    if (rows.length) return drawList(rows);
-    playing = ''; $('pcList').innerHTML = d.old ? oldScript('Preacher’s Corner is') :
+    const html = rows.length ? listOf(rows, line) : d.old ? oldScript('Preacher’s Corner is') :
       `<div class="card pad mnempty"><p>Nothing here yet.</p><p class="sub">${d.post ? 'Tap Write to post the first one.' : 'New blogs and vlogs show here.'}</p></div>`;
+    if (html !== shownList) { shownList = html; $('pcList').innerHTML = html; }
   }
-  // Only the cards that changed are drawn again, and the others are never moved: a video that is playing goes on.
-  let playing = '';
-  function drawList(rows) {
-    const box = $('pcList'), have = new Map(), want = new Set(rows.map(p => p.id));
-    [...box.children].forEach(n => { if (n.dataset.id && want.has(n.dataset.id)) have.set(n.dataset.id, n); else n.remove(); });
-    if (playing && !have.has(playing)) playing = '';
-    let at = box.firstElementChild;
-    rows.forEach(p => {
-      const md = media(p), tx = words(p), ft = foot(p); let n = have.get(p.id);
-      if (!n) { n = document.createElement('article'); n.className = 'card pccard'; n.dataset.id = p.id; n.innerHTML = '<div class="pcm"></div><div class="pct0"></div><div class="pcl"></div>'; }
-      if (n.md !== md) { n.md = md; n.firstElementChild.innerHTML = md; if (playing === p.id) playing = ''; }
-      if (n.tx !== tx) { n.tx = tx; n.children[1].innerHTML = tx; }
-      if (n.ft !== ft) { n.ft = ft; n.lastElementChild.innerHTML = ft; }
-      if (n === at) at = at.nextElementSibling; else box.insertBefore(n, at);
-    });
-  }
-  function stop() {
-    if (!playing) return; const n = [...$('pcList').children].find(x => x.dataset.id === playing); playing = '';
-    if (n) n.firstElementChild.innerHTML = n.md;
-  }
-  const meta = p => (p.draft ? 'Draft' : when(p.at).replace(/, [^,]*$/, '')) + (p.kind === 'blog' && !p.draft ? ', ' + p.mins + ' min read' : '');
+  let shownList = ''; // drawn again only when something in it changed
+  const meta = p => (p.draft ? 'Draft' : day(p.at)) + (p.kind === 'blog' && !p.draft ? ', ' + p.mins + ' min read' : '');
   const href = p => '#pastor?p=' + encodeURIComponent(p.id);
-  const media = p => p.kind === 'vlog' ? (p.yt ? `<div class="pcpic pcv${p.tall ? ' tall' : ''}"><button type="button" data-play="${esc(p.id)}" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="" loading="lazy">${PLAY}</button></div>` : '')
-    : p.pic ? `<a class="pcpic" href="${href(p)}" tabindex="-1" aria-hidden="true">${PHOTOS.whole(p.pic)}</a>` : '';
-  function words(p) {
-    return `<a class="pcgo" href="${href(p)}"><span class="pcin"><b class="pct">${esc(p.title)}</b>${p.ex ? `<span class="pcex">${esc(p.ex)}</span>` : ''}
-      <span class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${isNew(p) ? '<i class="andot" role="img" aria-label="New"></i>' : ''}</span></span></a>`;
+  // one row of the list: the cover or the video's picture, the title, who, and how long
+  function line(p) {
+    const pic = p.kind === 'vlog' ? p.yt && ytPic(p.yt) : p.pic && drive(p.pic, 600);
+    return { id: p.id, href: href(p), title: p.title, dot: isNew(p), del: p.edit && p.draft, lines: [p.by, p.draft ? 'Draft' : p.kind === 'vlog' ? 'Video' : p.mins + ' min read'],
+      lead: `<span class="psc">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : window.BHBC_AV ? BHBC_AV(p.by) : ''}${p.kind === 'vlog' ? '<i class="psp" aria-hidden="true"></i>' : ''}</span>` };
   }
-  const foot = p => LIKES.btn(p) + COMMENTS.btn(p);
   $('pcFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; render(); } };
-  $('pcList').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = e.target.parentElement; if (s.querySelector('.pcplay')) e.target.remove(); else s.remove(); } }, true);
-  PHOTOS.learn($('pcList'));
-  // a video plays right there in the list, one at a time
-  $('pcList').addEventListener('click', e => {
-    const b = e.target.closest('[data-play]'); if (!b) return; const p = d.list.find(x => x.id === b.dataset.play); if (!p) return;
-    stop(); playing = p.id; b.parentElement.innerHTML = player(p); markSeen(p.id);
-  });
+  $('pcList').addEventListener('error', e => { if (e.target.tagName === 'IMG' && e.target.closest('.psc')) e.target.remove(); }, true);
+  $('pcList').addEventListener('click', e => { const b = e.target.closest('[data-del]'), p = b && d.list.find(x => x.id === b.dataset.del); if (p) del(p); });
 
   /* ---------- one post ---------- */
   let cur = null, full = null, sig = '', listY = 0, asked = 0, gone = '', drawn = '', again = ''; // cur: the id on screen; full: its text, photos and comments
@@ -114,7 +89,6 @@
   }
   function show() {
     const id = document.body.dataset.view === 'pastor' ? wanted() : '';
-    if (id || document.body.dataset.view !== 'pastor') stop();
     if (id === (cur || '')) return;
     if (cur === null && id) listY = scrollY;
     cur = id || null; full = null; gone = again = ''; $('pcRead').hidden = !cur; $('pcHome').hidden = !!cur; $('pcBody').innerHTML = ''; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true;
@@ -130,10 +104,10 @@
     if (!p) { $('pcBody').innerHTML = d.old ? oldScript('Preacher’s Corner is') : `<div class="card pad mnempty"><p>${esc(gone === cur ? 'This post is no longer here.' : err)}</p></div>`; $('pcCm').innerHTML = ''; $('pcCBox').hidden = true; return; }
     const pics = full ? full.pics : []; drawn = headOf(p);
     $('pcBody').innerHTML = `<article class="card pcpost">${p.kind === 'vlog' ? (p.yt ? `<div class="svvf pcvid${p.tall ? ' tall' : ''}"><button type="button" id="pcPlay" aria-label="Play ${esc(p.title)}"><img src="${ytPic(p.yt)}" alt="">${PLAY}</button></div>` : '') : p.pic ? `<button type="button" class="pccover" data-ph="0" aria-label="Open photo 1${pics.length > 1 ? ' of ' + pics.length : ''}"><img src="${drive(p.pic, 1200)}" alt=""></button>` : ''}
-      <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span></div>
+      <div class="pcin"><h2>${esc(p.title)}</h2><div class="pcby">${window.BHBC_AV ? BHBC_AV(p.by) : ''}<span><b>${esc(p.by)}</b><small>${esc(meta(p))}</small></span>${p.edit ? pen(p.id, p.title, !full) + bin(p.id, p.title) : ''}</div>
       <div class="pctext">${full ? prose(full.text) : err ? `<p class="sub">${esc(err)}</p><button type="button" id="pcAgain">Try again</button>` : '<p class="sub">Loading…</p>'}</div>
       ${pics.length > 1 ? PHOTOS.grid(pics.slice(1), 1) : ''}
-      ${p.edit || !p.draft ? `<div class="anft">${LIKES.btn(p)}${COMMENTS.btn(p)}${p.edit ? `<span class="aned"><button class="linkb" type="button" id="pcEdit"${full ? '' : ' disabled'}>Change</button><button class="linkb ghostwarn" type="button" id="pcDel">Delete</button></span>` : ''}</div>` : ''}</div></article>`;
+${p.draft ? '' : `<div class="anft">${LIKES.btn(p)}${COMMENTS.btn(p)}</div>`}</div></article>`;
     drawComments();
   }
   function drawComments() {
@@ -173,15 +147,16 @@
     else if (b.id === 'pcPlay') b.parentElement.innerHTML = player(p);
     else if (b.dataset.cm) { $('pcCBox').scrollIntoView({ block: 'center' }); $('pcCText').focus({ preventScroll: true }); }
     else if (b.dataset.ph) PHOTOS.open(full ? full.pics : [{ fid: p.pic }], +b.dataset.ph, p.title);
-    else if (b.id === 'pcEdit') openForm(p);
-    else if (b.id === 'pcDel') {
-      if (!BHBC.online) { toast('You need internet to delete this.'); return; }
-      remove({ id: p.id, title: p.title, op: { t: 'pc', del: p.id },
-        hide() { d.list = d.list.filter(x => x.id !== p.id); keep(); render(); location.hash = '#pastor'; },
-        back() { d.list = [p].concat(d.list.filter(x => x.id !== p.id)).sort((x, y) => y.at - x.at); keep(); render(); if (cur === p.id) { gone = ''; drawPost(); fetchPost(); } },
-        done() { store(OKEY, { me: me(), list: kept().filter(x => x.id !== p.id) }); refresh(); } });
-    }
+    else if (b.dataset.edit) openForm(p);
+    else if (b.dataset.del) del(p);
   });
+  function del(p) {
+    if (!BHBC.online) { toast('You need internet to delete this.'); return; }
+    remove({ id: p.id, title: p.title, op: { t: 'pc', del: p.id },
+      hide() { d.list = d.list.filter(x => x.id !== p.id); keep(); render(); if (cur === p.id) location.hash = '#pastor'; },
+      back() { d.list = [p].concat(d.list.filter(x => x.id !== p.id)).sort((x, y) => y.at - x.at); keep(); render(); if (cur === p.id) { gone = ''; drawPost(); fetchPost(); } },
+      done() { store(OKEY, { me: me(), list: kept().filter(x => x.id !== p.id) }); refresh(); } });
+  }
 
   /* ---------- comments ---------- */
   const size = () => { const t = $('pcCText'); t.style.height = 'auto'; t.style.height = Math.min(180, Math.max(48, t.scrollHeight + 3)) + 'px'; $('pcCSend').disabled = !t.value.trim(); };
@@ -284,8 +259,7 @@
   $('pcSave').onclick = e => submit(false, e.currentTarget);
   $('pcDraft').onclick = e => submit(true, e.currentTarget);
 
-  ['pcList', 'pcBody'].forEach(id => LIKES.wire($(id), x => d.list.find(p => p.id === x), keep));
-  COMMENTS.wire($('pcList'), x => d.list.find(p => p.id === x), keep);
+  LIKES.wire($('pcBody'), x => d.list.find(p => p.id === x), keep);
   window.PASTOR = { get old() { return !!d.old; } };
   render(); renderMe(); show();
 })();

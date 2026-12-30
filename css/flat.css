@@ -95,19 +95,13 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 @media(max-width:350px){#p-finance .acts.fnacts{gap:0 12px}#p-finance .fnacts button{font-size:13.5px;white-space:nowrap}}
 
 /* Pastor's Corner: photos and videos from edge to edge, whole; a video plays in the list */
-.pcpic{aspect-ratio:auto;background:#0d111a}
-.pcpic img{height:auto;max-height:84vh;max-height:84svh;object-fit:contain}.pcpic img.wait{aspect-ratio:4/3}
-.pcv,.pcvid{aspect-ratio:16/9;border-radius:0}.pcv.tall,.pcvid.tall{aspect-ratio:9/16;max-height:80vh;max-height:80svh;width:100%}
-.pcv button,.pcv button:hover{position:relative;display:block;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-.pcv img,.pcvid img{height:100%;max-height:none;object-fit:cover}.pcv.tall img,.pcvid.tall img{width:auto;max-width:100%;aspect-ratio:9/16;margin:0 auto}
-.pcv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.pcv button:focus-visible,.pcgo:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
-.pcgo{display:block;color:inherit;text-decoration:none}
+.pcvid{aspect-ratio:16/9;border-radius:0}.pcvid.tall{aspect-ratio:9/16;max-height:80vh;max-height:80svh;width:100%}
+.pcvid img{height:100%;max-height:none;object-fit:cover}.pcvid.tall img{width:auto;max-width:100%;aspect-ratio:9/16;margin:0 auto}
 .pccover img{max-height:84vh;max-height:84svh;object-fit:contain}
-.pct{font-size:17px}.pcex{font-size:14.5px}.pcpost h2{font-size:21px}.pctext{font-size:16px}
+.pcpost h2{font-size:21px}.pctext{font-size:16px}
 @media(max-width:760px){
- #p-pastor .pccard,#p-pastor .pcpost{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}
- #p-pastor .pccard{margin-bottom:10px}#p-pastor .pcin{padding:12px 20px 14px}
+#p-pastor .pcpost{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}
+#p-pastor .pcin{padding:12px 20px 14px}
 }
 .pccbox textarea,.pccbox button{border-radius:10px}
 
@@ -116,7 +110,6 @@ input[type=search],#adSearch,#tlSearch{border-radius:10px}
 .likeb svg,.cmb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}.likeb b,.cmb b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
 .likeb[aria-pressed=true]{color:var(--peachink)}.likeb[aria-pressed=true] svg{fill:var(--acc);stroke:var(--acc)}
 .antags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.antags+.anft{margin-top:4px}
-.pcl{display:flex;align-items:center;gap:8px;padding:0 20px 6px}.pcl:empty{display:none}.pccard:has(.pcl button) .pcin{padding-bottom:4px!important}
 .fnsize{align-items:center}.fnsize span{color:var(--mute);font-size:14.5px}
 
 /* the status (All 10 filled) has its own line under the date; × takes a song out */
@@ -136,9 +129,7 @@ body:has(#tlView:not([hidden])) .toast{z-index:30;bottom:calc(84px + env(safe-ar
 /* Calendar: Add and Download Summary on one line under the month, centred */
 .clsum{gap:0 32px}#clAdd,#clAdd:hover{padding:0;min-height:44px;border:0;background:none;box-shadow:none;color:var(--peachink);font-size:14.5px;font-weight:600}#clAdd[hidden]{display:none!important}
 /* Change and Delete of a post stay together */
-.aned{display:inline-flex;gap:4px;margin-left:auto}.anft .aned .linkb{padding:0 6px}
-@media(max-width:430px){.anft{gap:0 4px!important}.anft .likeb,.anft .cmb{font-size:14px;gap:5px;padding-right:6px}.anft .aned{gap:0}.anft .aned .linkb{font-size:14px;padding:0 5px}}
-@media(max-width:400px){.anft:has(.aned) :is(.likeb,.cmb) span{display:none}} /* icon and number only, where the words don't fit */
+@media(max-width:430px){.anft{gap:0 4px!important}.anft .likeb,.anft .cmb{font-size:14px;gap:5px;padding-right:6px}}
 #setCal[hidden]{display:none!important}
 /* Turn on notifications: a small window over the app, seen through frosted glass */
 .modal.glass{align-items:center;padding:24px;z-index:40;background:light-dark(#fff3ea59,#0b142680)!important;animation:ntin .25s ease-out}
@@ -583,3 +574,22 @@ html.getting{overflow:hidden}
 #wmodal .wbacks canvas{width:60px;height:75px;border-radius:4px;display:block}
 #wmodal .wbacks button[aria-pressed=true]{border-bottom-color:var(--acc);color:inherit}
 @media (min-width:760px){.wbacks{gap:6px;overflow:visible}#wmodal .wbacks button{flex:1 1 0;min-width:0;white-space:normal;text-align:center}}
+
+/* Announcement and Preacher's Corner: a list with one short row for each post; the rest is on the page of the post */
+#p-announce.one :is(.anbar,#anList),#anRead[hidden]{display:none!important}#anList,#anRead{max-width:720px}
+.card.pss{padding:0;margin:0 0 12px;overflow:hidden}.pss>h3{margin:0;padding:18px 20px 4px;font-size:15px;font-weight:600}
+.psr{display:flex;align-items:center;position:relative}.psr+.psr::before{content:"";position:absolute;top:0;left:78px;right:20px;height:1px;background:var(--line)}
+.psr>a{flex:1;min-width:0;display:flex;align-items:flex-start;gap:14px;padding:15px 20px;color:inherit;text-decoration:none}.psr>a:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.psr .av{flex:none;width:44px;height:44px}.pst{flex:1;min-width:0;display:grid;gap:3px}.pst b{font-size:16.5px;font-weight:500;line-height:1.32;overflow-wrap:anywhere;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.psr.new .pst b{font-weight:600}
+.pst small{font-size:14.5px;line-height:1.4;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pst .andot{display:inline-block;width:9px;height:9px;margin-right:8px}
+.psi{flex:none;width:68px;height:68px;border-radius:4px;object-fit:cover;background:var(--soft)}
+.psc{position:relative;flex:none;width:116px;height:84px;border-radius:4px;overflow:hidden;background:var(--soft);display:grid;place-items:center}.psc>img{width:100%;height:100%;object-fit:cover;display:block}
+.psp{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#0f1422c7}.psp::before{content:"";position:absolute;left:13px;top:10px;border:solid transparent;border-width:7px 0 7px 11px;border-left-color:#fff}
+#pcList .psr>a{align-items:center}#pcList .psr+.psr::before{left:150px}
+:root:root body .pbtn,:root:root body .pbtn:hover{flex:none;width:44px;height:44px;min-width:0;min-height:44px;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--mute);display:grid;place-items:center}
+:root:root body .pbtn.del{color:var(--warn)}.psr>.pbtn{margin:0 10px 0 -12px}:is(.anwho,.pcby) .pbtn+.pbtn{margin:0 -10px 0 -6px}
+.ancard h2{margin:0 0 16px;font-size:25px;font-weight:600;line-height:1.22;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}.ancard .anmsg{margin:18px 0 0;font-size:17px;line-height:1.6}.ancard .phgrid{margin-top:18px}
+@media(max-width:760px){#p-announce .pss,#p-pastor .pss{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0}}
+@media(max-width:380px){.psr:has(.pbtn)>a>.av{display:none}.psr:has(.pbtn)+.psr::before{left:20px}#pcList .psc{width:92px;height:70px}#pcList .psr+.psr::before{left:126px}}
+.pcpost h2{font-size:25px;letter-spacing:-.02em;text-wrap:balance}
+@media(min-width:1000px){.ancard .phgrid{margin-left:-22px;margin-right:-22px}}

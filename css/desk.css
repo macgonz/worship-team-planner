@@ -279,16 +279,14 @@
 
  /* Announcement: the posts, beside them the titles and the coming church events */
  #p-announce:not([hidden]){display:grid;grid-template-columns:minmax(0,760px) 330px;gap:0 24px;align-items:start}
- #p-announce>.anbar{grid-column:1/-1}#anList{min-width:0}.ancard{max-width:none;padding:20px 22px;margin-bottom:16px;scroll-margin-top:20px}.ancard:focus{outline:0}
+ #p-announce>.anbar{grid-column:1/-1}:is(#anList,#anRead){min-width:0;grid-column:1}#anSide{grid-column:2}.ancard{max-width:none;padding:20px 22px;margin-bottom:16px;scroll-margin-top:20px}.ancard:focus{outline:0}
  #anSide{display:grid;gap:20px;position:sticky;top:20px}
  #p-announce:has(#anSide:empty){grid-template-columns:minmax(0,760px)}
  .desk .dann b{font-weight:500;overflow-wrap:anywhere}.dann span,.dturn>button>span:last-child{min-width:0;overflow-wrap:anywhere}
 
- /* Preacher's Corner: posts as cards beside each other; an open post has its comments at its side */
+ /* Preacher's Corner: one list; an open post has its comments at its side */
  #pcHome,#pcRead{max-width:none}
- #pcList:has(.pccard){display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:20px;align-items:start}
- #pcList .pccard{margin:0}.pccard .pcm:empty{display:none}
- #pcList .pcpic,#pcList .pcv.tall{aspect-ratio:16/9;max-height:none;background:var(--soft)}#pcList .pcpic img:not(.wait){height:100%;max-height:none}#pcList .pcv{background:#0d111a}
+ #pcList{max-width:760px}
  #pcRead:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto auto auto auto 1fr;gap:0 24px;align-items:start}
  #pcRead .tlback{grid-column:1/-1;justify-self:start}#pcBody{grid-area:2/1/6/2;min-width:0}#pcCm{grid-area:2/2;min-width:0}#pcCBox{grid-area:3/2}#pcCErr{grid-area:4/2}
  #pcCm .sech{margin-top:0}#pcRead:has(#pcCBox[hidden]){grid-template-columns:minmax(0,820px)}
@@ -337,7 +335,7 @@
 @media(min-width:1000px) and (max-width:1179px){
  #p-announce:not([hidden]){grid-template-columns:minmax(0,1fr) 270px}
  #pcRead:not([hidden]){grid-template-columns:minmax(0,1fr) 290px}#p-tools:not([hidden]){grid-template-columns:minmax(0,1fr) 340px}
- #fiList .ntlist{grid-template-columns:repeat(2,minmax(0,1fr))}#pcList:has(.pccard){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #fiList .ntlist{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:1180px){
  #p-calendar .clfilt{gap:0 22px} /* Calendar: the month, beside it the open day and what is coming */
