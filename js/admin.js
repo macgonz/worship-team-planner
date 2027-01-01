@@ -10,6 +10,7 @@
   const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner (can post)', announce: 'Announcement (can post)' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
   let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false;
+  const shown = t => t === 'pastor' ? !(window.PASTOR && PASTOR.old) : t !== 'announce' || (window.ANNS && ANNS.tab); // the sections this script knows
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const inTeam = n => team.some(t => t.toLowerCase() === n.toLowerCase());
@@ -26,7 +27,7 @@
   let both = false, hist = null, trip = null, at = 0, turn = 0, sure = false; // trip: the request under way, at: when the lists last came in, turn: goes up with each save, sure: the list on screen is the newest
   { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; hist = c.hist || null; loaded = true; } }
   const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, hist });
-  const drawOn = () => { if (document.body.dataset.view === 'admin') { follow(); draw(); } if (hist && document.body.dataset.view === 'logins') drawHist(); };
+  const drawOn = () => { if (document.body.dataset.view === 'admin') { follow(); draw(); } if (document.body.dataset.view === 'groups') drawAcc(); if (hist && document.body.dataset.view === 'logins') drawHist(); };
   // both lists in one trip; a script from before this answers with the people only, then the log-ins are asked for after it
   function fetchAll() {
     if (trip) return trip;
@@ -90,10 +91,40 @@
         (!inTeam(p.name) && team.length && p.level !== 'student' ? '<small class="w">Not on the Team tab</small>' : '') +
         `</span><span class="adlvl lv-${p.level}">${esc(LVN[p.level])}</span></button>`;
     }).join('') + '</div>';
-    BHBC_PIC.rest($('adList'));
+    BHBC_PIC.rest($('adList')); drawAcc();
     if (f) { const b = $('adList').querySelector(`[data-u="${CSS.escape(f)}"]`); if (b) b.focus({ preventScroll: true }); }
   }
 
+  /* ---------- Groups page, Access levels: who has which level and which extra section ---------- */
+  const accOpen = new Set(); let accErr = '', goTo = '';
+  function drawAcc() {
+    const box = $('grAcc'); if (box.hidden) return;
+    if (!loaded) { box.innerHTML = accErr ? errHtml(accErr) : '<div class="card pad mnempty"><p>Loading…</p></div>'; return; }
+    const f = box.contains(document.activeElement) ? document.activeElement.id : '';
+    const row = (k, name, note, l) => {
+      l = l.sort((a, b) => byName(a.name, b.name)); const on = accOpen.has(k) && l.length, head = `<span><b>${esc(name)}</b><small class="acn">${l.length ? esc(l.map(p => p.name).join(', ')) : 'No one yet'}</small></span><em>${l.length}</em>`;
+      return !l.length ? `<div class="grrow acr none">${head}</div>` : `<button type="button" class="grrow acr" id="ac-${k}" data-k="${k}" aria-expanded="${!!on}">${head}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` +
+        (on ? `<div class="acp"><p>${esc(note)}</p>${l.map((p, i) => `<button type="button" id="ac-${k}-${i}" data-u="${esc(p.user)}">${BHBC_AVL(p.name)}<b>${esc(p.name)}</b></button>`).join('')}</div>` : '');
+    };
+    const LN = { user: 'Sees own schedule', wt: 'Edits the Worship schedules', ss: 'Edits the Teaching schedules', us: 'Edits the Ushers schedules', full: 'Edits the Worship, Teaching and Ushers schedules', super: 'Opens and edits everything, and the Admin tab', student: 'Sees only the Juniors class' };
+    box.innerHTML = '<section><h3 class="sech">Access levels</h3><div class="card">' + ['super', 'full', 'wt', 'ss', 'us', 'user', 'student'].filter(k => k !== 'student' || st).map(k => row(k, LVN[k], LN[k], people.filter(p => p.level === k))).join('') + '</div></section>' +
+      '<section><h3 class="sech">Extra sections</h3><p class="sub">Super Users have all of these too.</p><div class="card">' + Object.keys(TABN).filter(shown).map(t => row('x-' + t, TABN[t].replace(' (can post)', ''), /can post/.test(TABN[t]) ? 'Can post here' : 'Can open and edit this section', people.filter(p => p.level !== 'super' && p.tabs.includes(t)))).join('') + '</div></section>';
+    BHBC_PIC.rest(box); if (f && $(f)) $(f).focus({ preventScroll: true });
+  }
+  async function loadAcc() {
+    if (!isSuper() || viewing()) return; accErr = ''; drawAcc(); if (at && Date.now() - at < 3000) return;
+    try { await fetchAll(); } catch (e) { accErr = /fetch/i.test(e.message) ? 'You need internet to open this page.' : e.message || 'Could not load the access levels.'; } drawAcc();
+  }
+  $('grTabs').onclick = e => {
+    const b = e.target.closest('[data-t]'); if (!b) return; const acc = b.dataset.t === 'access';
+    $('grTabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('grList').hidden = acc; $('grAcc').hidden = !acc; $('grAdd').hidden = acc || !$('grList').querySelector('.sech'); topBar(); if (acc) loadAcc();
+  };
+  $('grAcc').onclick = e => {
+    const k = e.target.closest('[data-k]'), u = e.target.closest('[data-u]');
+    if (k) { if (!accOpen.delete(k.dataset.k)) accOpen.add(k.dataset.k); drawAcc(); return; }
+    const p = u && people.find(x => x.user === u.dataset.u); if (!p) return;
+    if (docked()) { goTo = p.user; location.hash = '#admin'; } else open(p); // on a wide screen the person's window is on the People page
+  };
   function drawLv() {
     $('adLv').innerHTML = LV.filter(x => x[0] !== 'student' || st).map(([k, n, d]) => `<button type="button" role="radio" aria-checked="${k === lvl}" data-lv="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
     $('adTabsBox').hidden = lvl === 'super' || lvl === 'student';
@@ -110,7 +141,7 @@
     $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
       ' · ' + (p.pw === 'yes' ? 'has a password' : p.pw === 'code' ? 'reset code not used yet' : 'no password yet') : 'They make their own password the first time they log in with this user name.';
     $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
-    $('adTabs').innerHTML = Object.keys(TABN).filter(t => t === 'pastor' ? !(window.PASTOR && PASTOR.old) : t !== 'announce' || (window.ANNS && ANNS.tab)).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
+    $('adTabs').innerHTML = Object.keys(TABN).filter(shown).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
     const self = p && p.user === meUser();
     $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
@@ -221,6 +252,6 @@
   const photos = () => { if (isSuper() && !viewing() && !document.hidden) BHBC_PIC.warm([...people].sort((a, b) => byName(a.name, b.name)).slice(0, 14).map(p => p.name)); }; // the first screen of People
   BHBC.ready().then(() => { setTimeout(photos, 900); setTimeout(photos, 4500); });
   BHBC.ready().then(() => setTimeout(async () => { if (!isSuper() || viewing() || document.hidden || at) return; try { if (!(await fetchAll()) && !histAt) await askHist(); } catch (e) { /* the page asks again */ } }, 2500));
-  document.addEventListener('viewchange', e => { if (e.detail === 'admin') load(); if (e.detail === 'logins') loadHist(); });
+  document.addEventListener('viewchange', e => { if (e.detail === 'admin') { load(); const p = goTo && people.find(x => x.user === goTo); goTo = ''; if (p && docked() && !busy && leave()) open(p); } if (e.detail === 'groups' && !$('grAcc').hidden) loadAcc(); if (e.detail === 'logins') loadHist(); });
   if (document.body.dataset.view === 'admin') load(); if (document.body.dataset.view === 'logins') loadHist();
 })();

@@ -276,7 +276,7 @@
   function drawGroups() {
     const gs = d.groups || [], row = (g, edit) => `<${edit ? `button type="button" data-g="${esc(g.id)}"` : 'div'} class="grrow"><span><b>${esc(g.name)}</b><small>${plural(g.p.length, 'person', 'people')}</small></span>${edit ? '<em>Change</em>' : ''}</${edit ? 'button' : 'div'}>`;
     const mine = gs.filter(g => !g.ready), ready = gs.filter(g => g.ready);
-    $('grAdd').hidden = !d.people;
+    $('grAdd').hidden = !d.people || !$('grAcc').hidden;
     $('grList').innerHTML = !d.people ? d.old ? oldScript('Groups are') : '<div class="card pad mnempty"><p>Loading…</p></div>' :
       `<h3 class="sech">Your groups</h3><div class="card">${mine.length ? mine.map(g => row(g, true)).join('') : '<div class="grrow"><span><small>None yet. Tap Add group to make one.</small></span></div>'}</div>` +
       `<h3 class="sech">Ready-made groups</h3><p class="sub">These follow the Team pages by themselves.</p><div class="card">${ready.map(g => row(g, false)).join('')}</div>`;
