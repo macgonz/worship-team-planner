@@ -593,3 +593,11 @@ html.getting{overflow:hidden}
 @media(max-width:380px){.psr:has(.pbtn)>a>.av{display:none}.psr:has(.pbtn)+.psr::before{left:20px}#pcList .psc{width:92px;height:70px}#pcList .psr+.psr::before{left:126px}}
 .pcpost h2{font-size:25px;letter-spacing:-.02em;text-wrap:balance}
 @media(min-width:1000px){.ancard .phgrid{margin-left:-22px;margin-right:-22px}}
+
+/* the key of one verse, beside its name; its keys open under it */
+.tlpr{display:flex;align-items:center;min-width:0}.tlpr .tlpt{flex:1;min-width:0}
+:root:root #tlPartL .tlpk,:root:root #tlPartL .tlpk:hover{flex:none;width:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink);font-size:16px;font-weight:500}:root:root #tlPartL .tlpk[hidden]{display:block!important;visibility:hidden}
+#tlPartL .tlpk.on{font-weight:600;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:5px}
+.tlpp{grid-column:1/-1;margin:2px 0 10px;padding:12px 14px 4px;border-radius:6px;background:var(--soft)}.tlpp p{margin:0 0 6px;font-size:15px;font-weight:500}.tlpp p.hint{font-weight:400}
+:root:root #tlPartL .tlpp .anchips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 0!important;margin:0 -8px;padding:0;overflow:visible}:root:root #tlPartL .tlpp .anchips button{min-width:0;width:100%;margin:0;padding:0;text-align:center;justify-content:center}
+@media(max-width:380px){#tlPartL:has(.tlpt){column-gap:6px}.tlpr .tlpt{gap:8px!important}}

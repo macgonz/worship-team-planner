@@ -13,6 +13,7 @@
   let type = 'c', all = {}, sets = {}, states = {}, asked = {};
   let songs = null, state = '', fil = ''; // of the type on screen; state: '' ok, 'old' script, 'fail'
   let to = {}; // song id -> the key it is played in, when that isn't the key it is written in; kept on this device
+  let alone = {}; // song id -> { name of a part: the key only that part is played in }, for the files made on this device
   let cuts = {}; // song id -> { m, n: names of the parts left out, x: their numbers }, for the file as it was then; on this device too
   let picks = [], name = '', named = false, who = null, made = null;
   const files = new Map(); // song id -> { m, bytes }, kept while the app is open
@@ -22,18 +23,21 @@
     who = me(); asked = {}; states = {}; files.clear(); made = null; fil = '';
     // before v3.57 there was one list, with chords
     const c = load(LKEY), p = load(PKEY), was = (o, k) => o && o.me === who && o[k] ? Array.isArray(o[k]) ? { c: o[k] } : o[k] : {};
-    all = was(c, 'songs'); sets = was(p, 'picks'); type = p && p.me === who && p.type === 'l' ? 'l' : 'c'; to = p && p.me === who && p.keys || {}; cuts = p && p.me === who && p.cuts || {}; oldCuts(); use();
+    all = was(c, 'songs'); sets = was(p, 'picks'); type = p && p.me === who && p.type === 'l' ? 'l' : 'c'; to = p && p.me === who && p.keys || {}; cuts = p && p.me === who && p.cuts || {}; alone = p && p.me === who && p.alone || {}; oldCuts(); use();
   }
   const use = () => { songs = all[type] || null; picks = sets[type] || []; state = states[type] || ''; };
   // before v4.39 a part could be called Verse 3 (Soft), (Loud) or by its first words
   const oldCuts = () => Object.keys(cuts).forEach(id => { const c = cuts[id], n = [...new Set((c.n || []).map(x => x.replace(/\s*\((?!\d+(?:st|nd|rd|th)\)).*?\)/g, '').trim()).filter(x => /^[A-Z]/.test(x) && !/^(Time|Chords)\b/.test(x)))]; if (!n.length) delete cuts[id]; else Object.assign(c, { n, x: n.map((_, i) => i) }); });
-  const keepPicks = () => { sets[type] = picks; store(PKEY, { me: me(), type, picks: sets, keys: to, cuts }); };
+  const keepPicks = () => { sets[type] = picks; store(PKEY, { me: me(), type, picks: sets, keys: to, cuts, alone }); };
   const minor = k => /m$/.test(k), keyOf = s => { const k = to[s.id]; return k && s.k && minor(k) === minor(s.k) ? k : s.k; };
   const PEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 20H21"/><path d="M16.6 3.9a2.1 2.1 0 0 1 3 3L7.5 19 3.5 20l1-4z"/></svg>';
   const editBtn = s => { const k = type === 'c' ? keyOf(s) : ''; return `<button type="button" class="tlk" data-key="${esc(s.id)}" aria-label="Change ${esc(s.n)}${k ? '. Key of ' + esc(k) : ''}">${PEN}</button>`; };
   const cutOf = s => { const c = cuts[s.id]; return c && c.m === s.m ? c : { x: [], n: [] }; }, without = c => c.x.length > 2 ? c.x.length + ' parts left out' : 'Without ' + c.n.join(' and ');
   // what was changed for this song, under its title
-  const notes = s => { const k = type === 'c' ? keyOf(s) : s.k, c = cutOf(s); return (k !== s.k ? `<small>Key of ${esc(k)}</small>` : '') + (c.x.length ? `<small>${esc(without(c))}</small>` : ''); };
+  // the parts of a song with a key of their own, without those left out: [[name, key]]
+  const aloneOf = s => type !== 'c' || !s.k ? [] : Object.entries(alone[s.id] || {}).filter(([n, k]) => minor(k) === minor(s.k) && !cutOf(s).n.includes(n));
+  const partsIn = l => l.length > 2 ? l.length + ' parts in another key' : l.map(([n, k]) => n + ' in ' + k).join(' and ');
+  const notes = s => { const k = type === 'c' ? keyOf(s) : s.k, c = cutOf(s); return (k !== s.k ? `<small>Key of ${esc(k)}</small>` : '') + (aloneOf(s).length ? `<small>${esc(partsIn(aloneOf(s)))}</small>` : '') + (c.x.length ? `<small>${esc(without(c))}</small>` : ''); };
   const keepSongs = () => { all[type] = songs; store(LKEY, { me: me(), songs: all }); };
   const byId = id => (songs || []).find(s => s.id === id);
 
@@ -47,7 +51,7 @@
       if (by !== who) return '';
       all[t] = j.songs; store(LKEY, { me: by, songs: all });
       const ids = new Set(j.songs.map(s => s.id)), had = sets[t] || [], now = had.filter(id => ids.has(id)); sets[t] = now;
-      if (t === type) use(); if (now.length !== had.length) store(PKEY, { me: by, type, picks: sets, keys: to, cuts });
+      if (t === type) use(); if (now.length !== had.length) store(PKEY, { me: by, type, picks: sets, keys: to, cuts, alone });
       return end('', '');
     } catch (e) { return end('fail', 'No connection. Please try again.'); }
   }
@@ -214,8 +218,8 @@
     return list.map(s => files.get(s.id).bytes);
   }
   // what the file maker needs for each song
-  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).n }; });
-  const mix = () => picks.map(id => { const s = byId(id); return id + (s ? (type === 'c' ? keyOf(s) : '') + '/' + cutOf(s).n.join() : ''); }).join();
+  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).n, keys: aloneOf(s) }; });
+  const mix = () => picks.map(id => { const s = byId(id); return id + (s ? (type === 'c' ? keyOf(s) : '') + '/' + cutOf(s).n.join() + '/' + aloneOf(s).join() : ''); }).join();
   const canShare = f => !!(navigator.canShare && navigator.canShare({ files: [f] }));
   async function make(kind, btn) {
     stale(); const list = picks.map(byId).filter(Boolean), sort = type, now = () => [type, mix(), name].join('|'), mark = now();
@@ -237,7 +241,7 @@
   $('tlTeam').onclick = () => {
     const list = picks.map(byId).filter(Boolean), sort = type; if (!list.length) return; $('tlErr').textContent = '';
     const one = async () => { const [bytes] = await Promise.all([fetchAll(list), engine()]); return SONGFILE.make(want(bytes), 'pdf', sort); };
-    const want = (now => bytes => forFile(list, bytes).map((f, i) => Object.assign(f, now[i])))(forFile(list, []).map(f => ({ to: f.to, skip: f.skip }))); // the keys and verses as they are now
+    const want = (now => bytes => forFile(list, bytes).map((f, i) => Object.assign(f, now[i])))(forFile(list, []).map(f => ({ to: f.to, skip: f.skip, keys: f.keys }))); // the keys and verses as they are now
     BHBC_TS.choose({ name: named ? safeName(name) : '', build: one }); // no name typed: it is named after the Sunday chosen
   };
   $('tlPdf').onclick = e => make('pdf', e.currentTarget);
@@ -310,7 +314,7 @@
     return busy(e.currentTarget, 'Deleting…', async () => {
       const j = await BHBC.call('songdel', { type: t, id: s.id }); if (!j.ok) throw fail(/unknown action/i.test(j.error || '') ? 'Deleting needs the new script. Ask the administrator to install it.' : j.error);
       if (by !== me()) return;
-      all[t] = (all[t] || []).filter(x => x.id !== s.id); sets[t] = (sets[t] || []).filter(x => x !== s.id); delete to[s.id]; delete cuts[s.id]; files.delete(s.id); store(LKEY, { me: by, songs: all });
+      all[t] = (all[t] || []).filter(x => x.id !== s.id); sets[t] = (sets[t] || []).filter(x => x !== s.id); delete to[s.id]; delete cuts[s.id]; delete alone[s.id]; files.delete(s.id); store(LKEY, { me: by, songs: all });
       if (t === type) { songs = all[t]; picks = sets[t]; stale(); } keepPicks(); if (form === F) closeModal('tlModal');
       if (t === type) { if (!picks.length && !$('tlMake').hidden) step(false); draw(); } toast(s.n + ' was deleted.');
     }, $('tlSErr'));
@@ -319,13 +323,28 @@
     const form = F, box = $('tlPartL'); box.innerHTML = '<p class="hint" role="status">Getting the verses…</p>';
     try {
       const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), l = await SONGFILE.parts(bytes, s.n); if (form !== F) return;
-      const no = cutOf(s).n; F.parts = l; F.cut = new Set(l.map((n, i) => i).filter(i => no.includes(l[i])));
-      box.innerHTML = F.parts.map((n, i) => `<label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${esc(n)}</span></label>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count();
+      const no = cutOf(s).n; F.parts = l; F.cut = new Set(l.map((n, i) => i).filter(i => no.includes(l[i]))); const s0 = type === 'c' && s.k; F.alone = s0 ? Object.fromEntries(Object.entries(alone[s.id] || {}).filter(([n, k]) => l.includes(n) && minor(k) === minor(s.k))) : null;
+      box.innerHTML = F.parts.map((n, i) => `<div class="tlpr"><label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${esc(n)}</span></label>${s0 ? `<button type="button" class="tlpk" data-pk="${i}" aria-expanded="false"></button>` : ''}</div>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count(); partKeys();
     } catch (er) { console.error(er); if (form === F) box.innerHTML = `<p class="hint" role="alert">${esc(er.userMessage || 'The verses could not be loaded.')}</p><button type="button" class="tlfix" data-again="1">Try again</button>`; }
   }
-  const count = () => { const n = F.cut.size; $('tlPartH').textContent = n ? plural(n, 'part') + ' left out of the files you make. The song in Drive stays whole.' : 'Untick a verse to leave it out of the files you make.'; };
-  $('tlPartL').addEventListener('change', e => { const i = +e.target.value; if (e.target.checked) F.cut.delete(i); else F.cut.add(i); $('tlSErr').textContent = ''; count(); });
-  $('tlPartL').addEventListener('click', e => { if (e.target.dataset.again) verses(byId(F.id)); });
+  /* one verse in a key of its own: tap the key beside it */
+  const usual = i => F.parts.key[i] ? SONGFILE.moveKey(byId(F.id).k, F.key, F.parts.key[i]) : F.key; // the song's key, or the one the file gives this part
+  function partKeys() {
+    if (!F.alone) return; F.parts.forEach((n, i) => { if (F.alone[n] === usual(i)) delete F.alone[n]; });
+    $('tlPartL').querySelectorAll('.tlpk').forEach(b => { const i = +b.dataset.pk, n = F.parts[i], own = F.alone[n], k = own || usual(i); b.textContent = k; b.classList.toggle('on', !!own); b.hidden = F.cut.has(i); b.setAttribute('aria-expanded', String(F.at === i)); b.setAttribute('aria-label', 'Key of ' + n + ': ' + k + (own ? ', its own key' : '') + '. Change'); });
+    const old = $('tlPartL').querySelector('.tlpp'), i = F.at; if (old) old.remove(); if (i == null || F.cut.has(i)) { F.at = null; return; }
+    const n = F.parts[i], k = F.alone[n] || usual(i), u = usual(i), l = [...new Set((minor(u) ? MINOR : KEYS).concat(u, k))], row = $('tlPartL').querySelectorAll('.tlpr'), p = document.createElement('div');
+    p.className = 'tlpp'; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Key of ' + n);
+    p.innerHTML = `<p>${esc(n)} in</p><div class="anchips wrap">${l.map(x => `<button type="button" data-k="${esc(x)}" aria-pressed="${x === k}">${esc(x)}</button>`).join('')}</div><p class="hint" role="status">${esc(F.parts.bare[i] ? 'No chords are written in this part, so only its name will show the key.' : k === u ? 'Same key as in the song.' : 'Only ' + n + ' moves to ' + k + '. The rest of the song stays as it is.')}</p>`;
+    row[Math.min(i | 1, row.length - 1)].after(p);
+  }
+  const count = () => { const n = F.cut.size; $('tlPartH').textContent = n ? plural(n, 'part') + ' left out of the files you make. The song in Drive stays whole.' : 'Untick a verse to leave it out of the files you make.' + (F.alone ? ' Tap the key beside a verse to change the key of that verse only.' : ''); };
+  $('tlPartL').addEventListener('change', e => { const i = +e.target.value; if (e.target.checked) F.cut.delete(i); else F.cut.add(i); $('tlSErr').textContent = ''; count(); partKeys(); });
+  $('tlPartL').addEventListener('click', e => {
+    if (e.target.dataset.again) return verses(byId(F.id)); const b = e.target.closest('button'); if (!b || !F.alone) return;
+    if (b.dataset.pk) { F.at = F.at === +b.dataset.pk ? null : +b.dataset.pk; partKeys(); const p = $('tlPartL').querySelector('.tlpp'); if (p) p.scrollIntoView({ block: 'nearest' }); return; }
+    if (b.dataset.k) { F.alone[F.parts[F.at]] = b.dataset.k; partKeys(); const n = [...$('tlPartL').querySelectorAll('.tlpp [data-k]')].find(x => x.dataset.k === b.dataset.k); if (n) n.focus({ preventScroll: true }); }
+  });
   const say = () => { const s = byId(F.id); hint(F.key === s.k ? 'Written in ' + s.k + '. No chords are changed.' : 'All chords move from ' + s.k + ' to ' + F.key + ' in the files you make. The song in Drive stays in ' + s.k + '.'); };
   function openSong(s) {
     F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlPartH').textContent = 'Untick a verse to leave it out of the files you make.'; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
@@ -358,7 +377,7 @@
   $('tlAdd').onclick = () => openSong(null);
   $('tlCancel').onclick = () => closeModal('tlModal');
   $('tlFix').onclick = () => { const s = byId(F.id); openSong(s); hint('Choose the key the song is written in. This is saved for everyone.'); };
-  $('tlKey').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; F.key = F.key === k && !F.play ? '' : k; F.own = !!F.key; keys(); if (F.play) say(); const n = [...$('tlKey').children].find(x => x.dataset.k === k); if (n) n.focus(); };
+  $('tlKey').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; F.key = F.key === k && !F.play ? '' : k; F.own = !!F.key; keys(); if (F.play) { say(); if (F.parts) partKeys(); } const n = [...$('tlKey').children].find(x => x.dataset.k === k); if (n) n.focus(); };
   $('tlPickF').addEventListener('change', async e => {
     const f = e.target.files[0], form = F; e.target.value = ''; if (!f) return; $('tlSErr').textContent = '';
     const no = m => { if (form === F) $('tlSErr').textContent = m; };
@@ -391,11 +410,11 @@
     if (!F.id && !F.web && !F.data) { err.textContent = 'Choose the Word file.'; return; }
     if (!F.id && !title) { err.textContent = 'Give the song a title.'; $('tlSong').focus(); return; }
     if (F.play) { // nothing to save in Drive
-      const s = byId(F.id), was = cutOf(s).n.join(), k0 = keyOf(s);
+      const s = byId(F.id), was = cutOf(s).n.join(), k0 = keyOf(s), a0 = partsIn(aloneOf(s));
       if (F.cut) { const x = [...F.cut].sort((a, b) => a - b); if (x.length && x.length === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
         if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => F.parts[i]) }; else delete cuts[s.id]; }
-      if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; }
-      const c = cutOf(s), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', c.n.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
+      if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; if (F.alone) { F.cut.forEach(i => delete F.alone[F.parts[i]]); if (Object.keys(F.alone).length) alone[s.id] = F.alone; else delete alone[s.id]; } }
+      const c = cutOf(s), a = partsIn(aloneOf(s)), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', a !== a0 ? a ? 'with ' + a : 'all in one key' : '', c.n.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
       keepPicks(); stale(); closeModal('tlModal'); list(); order(); if (said.length) toast(s.n + ' is ' + said.join(', ') + '.');
       const b = [...document.querySelectorAll('#p-tools .tlk')].find(x => x.dataset.key === s.id && x.offsetParent); if (b) b.focus({ preventScroll: true }); return;
     }

@@ -261,7 +261,36 @@ window.SONGFILE = (function () {
     const seen = {}; raw.parts = out.map((b, i) => { b.i = i; const c = seen[b.n] = (seen[b.n] || 0) + 1; return c < 2 ? b.n : b.n + ' (' + c + (c === 2 ? 'nd' : c === 3 ? 'rd' : 'th') + ')'; });
     raw.forEach(q => { let b = q.b; while (b && b.to) b = b.to; q.part = b && b.p ? b.p.i : -1; });
   }
-  // a song's lines in the one look; o: { name, from, to } (the keys, when the chords are to move)
+  const nameOf = q => partName(q.ch ? (q.t.match(LABEL) || [''])[0] : q.t), bareName = q => !q.ch && nameOf(q) && !/:\s*[^\s(]/.test(q.t), KEYAT = /\bkey(?:\s+of)?\s*[:\-]?\s*([A-G][#b♯♭]?)(?![a-z])/i;
+  const moveKey = (from, to, k) => k && from && to && from !== to ? mover(from, to)(k[0], k[1]) + (/m$/.test(k) ? 'm' : '') : k;
+  // about the parts: key: the key the file itself gives a part ("Chorus 2 (Key of Bb)"); bare: no chords are written in it
+  function about(raw) {
+    const P = raw.parts, L = P.map((_, i) => raw.filter(q => q.part === i)), base = n => partKey(n).replace(/ \(\d+\w\w\)$/, '');
+    P.key = L.map(l => { const m = l.filter(q => nameOf(q)).map(q => q.t.match(KEYAT)).find(Boolean); return m ? m[1][0].toUpperCase() + m[1].slice(1) : ''; });
+    // only its name is there ("Chorus" again at the end): its chords and words are those of the one before
+    P.like = L.map((l, i) => l.some(q => q.ch || q.w.length && !bareName(q) && !ASIDE.test(q.t)) ? -1 : P.findIndex((n, j) => j < i && base(n) === base(P[i]) && L[j].some(q => q.ch)));
+    P.bare = L.map((l, i) => P.like[i] < 0 && !l.some(q => q.ch));
+  }
+  // parts in a key of their own; o.keys: [[name of the part, key]]. Each line gets q.mv, how its chords move; the name of the part says the key
+  function partKeys(raw, o, mv, no) {
+    const P = raw.parts, own = new Map((o.keys || []).map(([n, k]) => [partKey(n), k])), song = o.to || o.from; let last = song;
+    raw.forEach(q => { q.mv = mv; }); if (!own.size) return;
+    P.forEach((n, i) => {
+      if (no.includes(partKey(n))) return;
+      const was = P.key[i] || o.from, usual = P.key[i] ? moveKey(o.from, song, was) : song, k = own.get(partKey(n)) || usual; let l = raw.filter(q => q.part === i);
+      if (k !== usual && P.like[i] >= 0) { // the chords are to be seen in the new key, so they are written out
+        const at = raw.indexOf(l[l.length - 1]) + 1, src = raw.filter(q => q.part === P.like[i]).filter(q => !bareName(q)); while (src.length && !src[src.length - 1].w.length) src.pop();
+        raw.splice(at, 0, ...src.map(q => Object.assign({}, q, { part: i, w: q.w.map(w => Object.assign({}, w)) }))); l = raw.filter(q => q.part === i);
+      }
+      const m = k !== was ? mover(was, k) : null; l.forEach(q => { q.mv = m; });
+      if (k !== last || k !== usual) {
+        const h = l.find(q => nameOf(q)); if (h) { if (!KEYAT.test(h.t)) h.tail = '(Key of ' + k + ')'; }
+        else if (l[0]) raw.splice(raw.indexOf(l[0]), 0, { l: { it: [], before: 0 }, w: [], t: n, name: n.replace(/ \(\d+\w\w\)$/, ''), tail: '(Key of ' + k + ')', head: true, part: i, mv: m });
+      }
+      last = k;
+    });
+  }
+  // a song's lines in the one look; o: { name, from, to, skip, keys } (the keys, when the chords are to move)
   function read(s, pdf, o) {
     o = o || {}; const mv = o.from && o.to && o.from !== o.to ? mover(o.from, o.to) : null, raw = [], n = {}; let odd = false;
     layout(s, pdf).parts.forEach(p => p.L.forEach(l => {
@@ -275,19 +304,20 @@ window.SONGFILE = (function () {
     if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
-    split(raw); if (o.parts) return raw.parts; if (o.skip && o.skip.length) { const no = o.skip.map(partKey), l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
-    raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length ? 1e3 : 0 : q.l.before * STD / own; });
+    split(raw); about(raw); if (o.parts) return raw.parts; const no = (o.skip || []).map(partKey); partKeys(raw, o, mv, no); if (no.length) { const l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
+    raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length || raw[i - 1].name ? 1e3 : 0 : q.l.before * STD / own; });
     const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
     // the words of a line that isn't chords: "Key of D" follows the new key, and the title says the key when it was changed
     const moved = (q, top) => {
-      let t = q.w.map(y => y.t); if (mv) { const c = moveKeyName(t.join('\n'), mv).split('\n'); if (c.length === t.length) t = c; }
+      let t = q.w.map(y => y.t); if (q.mv) { const c = moveKeyName(t.join('\n'), q.mv).split('\n'); if (c.length === t.length) t = c; }
       if (!q.title) return t; t = t.map(y => y.toUpperCase().replace(/(KEY(?: OF)?:? [A-G])B\b/g, '$1b')); if (mv && top && !/\bkey\b/i.test(t.join(' '))) t[t.length - 1] += ' (Key of ' + o.to + ')'; return t;
     };
+    const tail = (it, t, r) => t.split(' ').forEach((w, i) => { const e = it[it.length - 1]; it.push(item(w, e ? e.x + e.w + ROOM * (i ? 1 : 1.2) : 0, r)); });
     const L = raw.map((q, i) => {
       const r = look(q.ch || q.head || q.title, q.title ? 1.15 : 1), base = q.l.c && q.w.length ? q.w[0].a : x0; let it = [];
       const under = q.ch && raw[i + 1] && raw[i + 1].w.length && !raw[i + 1].ch && !raw[i + 1].head ? raw[i + 1] : null;
       if (q.ch && [q, under].some(z => z && z.l.it.some(y => y.t.trim() && !y.f.exact))) odd = true;
-      const say = t => mv ? moveChords(t, mv) : t;
+      const say = t => q.mv ? moveChords(t, q.mv) : t;
       // how much narrower or wider the one font is here
       const K = z => { const a = z.w.reduce((m, y) => m + y.b - y.a, 0); return a ? z.w.reduce((m, y) => m + measure(pdf, y.t, look(), FACE), 0) / a : 1; }, k = q.w.length ? K(under || q) : 1;
       if (q.w.length && !under) {
@@ -295,6 +325,7 @@ window.SONGFILE = (function () {
         const w = q.ch ? q.w.map(y => say(y.t)) : moved(q, i === 0);
         q.w.forEach((y, m) => { if (m) { const g = y.a - q.w[m - 1].b, gap = g < y.sp * 1.9 ? ROOM * (q.ch ? 1.5 : 1) : Math.max(ROOM * 1.5, g * k); x += gap; } const z = item(w[m], x, r); y.x = x; y.k = r; it.push(z); x += z.w; });
       }
+      if (q.name) it.push(item(q.name, 0, r)); if (q.tail && !under) tail(it, q.tail, r);
       return { q, it, r, under };
     });
     // the chords, over the letters they stood over
@@ -309,7 +340,8 @@ window.SONGFILE = (function () {
         }
         const e = low[low.length - 1]; return e.x + W(e) + Math.max(ROOM * .6, (x - e.b) * k);
       };
-      let end = -1e4; z.q.w.forEach(y => { const it = item(mv ? moveChords(y.t, mv) : y.t, Math.max(place(y.a), end + ROOM * 1.1), z.r); z.it.push(it); end = it.x + it.w; });
+      let end = -1e4; z.q.w.forEach(y => { const it = item(z.q.mv ? moveChords(y.t, z.q.mv) : y.t, Math.max(place(y.a), end + ROOM * 1.1), z.r); z.it.push(it); end = it.x + it.w; });
+      if (z.q.tail) tail(z.it, z.q.tail, z.r);
     });
     return { odd, size: STD, L: L.map(({ q, it, r }) => { const up = FACE.up * r.size, dn = FACE.dn * r.size;
       return { it, up, dn, h: (up + dn) * 1.08, before: q.room, c: false, ch: q.ch, head: q.head, title: q.title }; }) };
@@ -506,5 +538,5 @@ window.SONGFILE = (function () {
     return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf, parts };
+  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf, parts, moveKey };
 })();
