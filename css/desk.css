@@ -266,9 +266,9 @@
 }
 @media(min-width:1180px){
  .docked .sheet{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}
- .docked label[for=adName]{grid-area:3/1}.docked #adName{grid-area:4/1}.docked label[for=adUser]{grid-area:3/2}.docked #adUser{grid-area:4/2}.docked #adNameWarn{grid-row:5}
- .docked .sheet>.lbl{grid-area:6/1}.docked #adLv{grid-area:7/1}.docked #adTabsBox{grid-area:6/2/8/3}
- .docked #adMsg{grid-row:8}.docked .sfoot{grid-row:9}.docked .adx{grid-row:10}
+ .docked label[for=adName]{grid-area:3/1}.docked #adName{grid-area:4/1}.docked label[for=adUser]{grid-area:3/2}.docked #adUser{grid-area:4/2}.docked #adNameH{grid-area:5/1}.docked #adUserH{grid-area:5/2}.docked #adNameWarn{grid-row:6}
+ .docked .sheet>.lbl{grid-area:7/1}.docked #adLv{grid-area:8/1}.docked #adTabsBox{grid-area:7/2/9/3}
+ .docked #adMsg{grid-row:9}.docked .sfoot{grid-row:10}.docked .adx{grid-row:11}
 }
 
 /* ---------- Calendar, Hopefuls, Notifications, Search ---------- */

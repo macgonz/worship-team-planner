@@ -56,7 +56,7 @@
     const m = $('admodal'), s = m.querySelector('.sheet'), on = wide.matches; if (on === docked()) return;
     if (on) { const up = !m.hidden; $('adSide').append(m); m.classList.remove('modal'); m.classList.add('docked'); s.setAttribute('role', 'group'); s.removeAttribute('aria-modal'); if (!up) { cur = null; isNew = false; } m.hidden = !up; }
     else { document.body.append(m); m.classList.remove('docked'); m.classList.add('modal'); s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); m.hidden = true; }
-    side(); if (loaded) draw();
+    lvOpen = false; drawLv(); side(); if (loaded) draw();
   }
   function side() {
     $('adNone').hidden = !docked() || !$('admodal').hidden; if ($('adNone').hidden) return;
@@ -125,7 +125,10 @@
     const p = u && people.find(x => x.user === u.dataset.u); if (!p) return;
     if (docked()) { goTo = p.user; location.hash = '#admin'; } else open(p); // on a wide screen the person's window is on the People page
   };
+  let lvOpen = false; // on a phone the levels are behind one row that says the level of now
   function drawLv() {
+    const now = LV.find(x => x[0] === lvl); $('adLvNow').innerHTML = `<span>${now[1]}<small>${now[2]}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+    $('adLvNow').hidden = docked(); $('adLvNow').setAttribute('aria-expanded', String(lvOpen)); $('adLv').hidden = !lvOpen && !docked();
     $('adLv').innerHTML = LV.filter(x => x[0] !== 'student' || st).map(([k, n, d]) => `<button type="button" role="radio" aria-checked="${k === lvl}" data-lv="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
     $('adTabsBox').hidden = lvl === 'super' || lvl === 'student';
   }
@@ -136,17 +139,17 @@
     w.textContent = moved ? 'Saving changes ' + cur.name + ' to ' + n + ' on every schedule and list too.' : back ? 'The schedules still say ' + back + '. Tap Save to change them to ' + n + '.' : 'Not on the Team tab. Schedules match people by this name, so use the same spelling as the Team tab.';
   }
   function open(p) {
-    cur = p || null; isNew = !p; lvl = p ? p.level : 'user';
+    cur = p || null; isNew = !p; lvl = p ? p.level : 'user'; lvOpen = false;
     $('adTitle').textContent = p ? p.name : 'Add a person';
     $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
-      ' · ' + (p.pw === 'yes' ? 'has a password' : p.pw === 'code' ? 'reset code not used yet' : 'no password yet') : 'They make their own password the first time they log in with this user name.';
+      '\n' + (p.pw === 'yes' ? 'Has a password' : p.pw === 'code' ? 'Reset code not used yet' : 'No password yet') : 'They make their own password the first time they log in with this user name.';
     $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
-    $('adTabs').innerHTML = Object.keys(TABN).filter(shown).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}>${TABN[t]}</label>`).join('');
+    $('adTabs').innerHTML = Object.keys(TABN).filter(shown).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}><span>${TABN[t].replace(' (can post)', '')}${/can post/.test(TABN[t]) ? '<small>Can post</small>' : ''}</span></label>`).join('');
     const self = p && p.user === meUser();
     $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
     drawLv(); nameWarn(); $('adCancel').textContent = docked() && p ? 'Undo changes' : 'Cancel';
-    if (!docked()) { openModal('admodal', 'adName'); return; }
+    if (!docked()) { openModal('admodal', p ? 'adTitle' : 'adName'); $('admodal').querySelector('.sheet').scrollTop = 0; return; }
     was0 = formNow(); $('admodal').hidden = false; side(); draw(); if (!p) $('adName').focus();
   }
   // the schedules and lists get the new name in the background; if this fails, the script does it with the next opening of the app
@@ -161,11 +164,13 @@
     finally { busy = false; btn.disabled = false; btn.textContent = was; }
   }
 
+  new MutationObserver(() => { if (!docked() && $('adMsg').textContent && !$('admodal').hidden && !/^This is you/.test($('adMsg').textContent)) $('adMsg').scrollIntoView({ block: 'nearest' }); }).observe($('adMsg'), { childList: true });
   $('adAdd').onclick = () => { if (!busy && leave()) open(null); };
   $('adSearch').oninput = draw;
   $('adFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fil = b.dataset.f; draw(); } };
   $('adList').onclick = e => { const b = e.target.closest('[data-u]'); if (b && (!docked() || (!busy && leave()))) open(people.find(p => p.user === b.dataset.u)); };
-  $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { lvl = b.dataset.lv; drawLv(); nameWarn(); } };
+  $('adLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; lvl = b.dataset.lv; lvOpen = false; drawLv(); nameWarn(); if (!docked()) $('adLvNow').focus({ preventScroll: true }); };
+  $('adLvNow').onclick = () => { lvOpen = !lvOpen; drawLv(); };
   $('adName').oninput = nameWarn;
   $('adCancel').onclick = () => { if (!busy) done(cur && cur.user); };
   wide.addEventListener('change', dock); dock();
