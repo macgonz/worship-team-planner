@@ -41,10 +41,10 @@ const BACKS = (() => {
       fill(c, W, H, [[0, '#0e5566'], [.5, '#0a3c4e'], [1, '#062430']]); glow(c, W, H, W * .85, -20, 460, [[0, 'rgba(160,240,225,.34)'], [1, 'rgba(160,240,225,0)']]);
       for (let i = 0; i < 7; i++) ridge(c, W, H, H * (.5 + i * .078), 17 - i, 105 + i * 17, i * 1.7, 'rgba(' + (i % 2 ? '90,205,200' : '20,120,135') + ',' + (.07 + i * .012) + ')');
     } },
-    { id: 'night', name: 'Starry night', ...deep, card: 'rgba(12,12,40,.44)', mute: '#b7b8dc', acc: '#d9ccff', dot: '#b9a6ff', w1: '#e0d6ff', w2: '#a58ff0', on: '#15103a', on2: 'rgba(21,16,58,.85)', paint(c, W, H, R) {
+    { id: 'night', name: 'Starry night', ...deep, card: 'rgba(12,12,40,.44)', mute: '#b7b8dc', acc: '#d9ccff', dot: '#b9a6ff', w1: '#e0d6ff', w2: '#a58ff0', on: '#15103a', on2: 'rgba(21,16,58,.85)', paint(c, W, H, R, side) {
       fill(c, W, H, [[0, '#0b0d2b'], [.55, '#201c55'], [1, '#41306f']]); glow(c, W, H, W * .3, H * .42, H * .6, [[0, 'rgba(140,110,230,.24)'], [1, 'rgba(140,110,230,0)']]);
       const n = Math.round(W * H / 3000); for (let i = 0; i < n; i++) { const x = R() * W, y = R() * H * .9, r = .5 + R() * R() * 1.5; disc(c, x, y, r, 'rgba(255,255,255,' + (.25 + R() * .6) + ')'); }
-      const X = W - 56, Y = 41; /* in the corner, above a long title */ glow(c, W, H, X, Y, 130, [[0, 'rgba(255,246,214,.32)'], [1, 'rgba(255,246,214,0)']]); const a = Math.atan2(-11, 13); c.fillStyle = '#fff4d2'; c.beginPath(); c.arc(X, Y, 20, a + 1.128, a - 1.128 + TAU); c.arc(X + 9.6, Y - 8.1, 18.5, a - 1.791, a + 1.791 - TAU, true); c.closePath(); c.fill();
+      const X = W - 56 - (side || 0), Y = 41; /* in the corner, above a long title; beside the logo when there is one */ glow(c, W, H, X, Y, 130, [[0, 'rgba(255,246,214,.32)'], [1, 'rgba(255,246,214,0)']]); const a = Math.atan2(-11, 13); c.fillStyle = '#fff4d2'; c.beginPath(); c.arc(X, Y, 20, a + 1.128, a - 1.128 + TAU); c.arc(X + 9.6, Y - 8.1, 18.5, a - 1.791, a + 1.791 - TAU, true); c.closePath(); c.fill();
       ridge(c, W, H, H * .925, 15, 110, 1.2, '#1a1544'); ridge(c, W, H, H * .955, 10, 80, 3, '#0f0d30');
     } },
     { id: 'hills', name: 'Mountains', ...deep, card: 'rgba(12,26,38,.52)', mute: '#c0ced8', acc: '#ffd9a8', dot: '#f5b26c', paint(c, W, H) {
@@ -77,15 +77,17 @@ const BACKS = (() => {
       c.fillStyle = '#f7f8fa'; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = 1; rays(c, W, W - 40, 30, 'rgba(240,138,78,.075)', 12); c.restore(); glow(c, W, H, W - 40, 30, 330, [[0, 'rgba(248,170,110,.55)'], [.5, 'rgba(248,179,128,.16)'], [1, 'rgba(248,179,128,0)']]);
     } },
   ].map(b => ({ ...DARK, ...b }));
-  const KEY = 'bhbc-lineup-back';
-  const now = () => L.find(b => b.id === load(KEY)) || L[0];
-  const paint = (b, c, W, H) => { let s = 7; c.save(); b.paint(c, W, H, () => (s = s * 16807 % 2147483647) / 2147483647); c.restore(); };
+  const KEY = 'bhbc-lineup-back'; // the prayer meeting picture keeps a choice of its own
+  const now = key => L.find(b => b.id === load(key || KEY)) || L[0];
+  const paint = (b, c, W, H, side) => { let s = 7; c.save(); b.paint(c, W, H, () => (s = s * 16807 % 2147483647) / 2147483647, side); c.restore(); };
   // the row of small pictures to pick from
-  function picker(el, done) {
-    const mark = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === now().id)));
+  function picker(el, done, key) { // key: for a picture on its side
+    const mark = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === now(key).id)));
     if (!el.children.length) {
-      L.forEach(b => { const x = document.createElement('button'), cv = document.createElement('canvas'); x.type = 'button'; x.dataset.b = b.id; cv.width = 144; cv.height = 180; const c = cv.getContext('2d'); c.scale(144 / 540, 144 / 540); paint(b, c, 540, 675); c.fillStyle = b.card; c.fillRect(42, 215, 456, 330); c.fillStyle = b.ink; c.fillRect(42, 90, 300, 42); [0, 1, 2].forEach(i => { c.fillRect(74, 265 + i * 90, 150, 24); c.fillRect(290, 265 + i * 90, 150, 24); }); x.append(cv, b.name); el.append(x); });
-      el.onclick = e => { const x = e.target.closest('button'); if (!x) return; store(KEY, x.dataset.b); mark(); done(); };
+      L.forEach(b => { const x = document.createElement('button'), cv = document.createElement('canvas'); x.type = 'button'; x.dataset.b = b.id; const c = cv.getContext('2d');
+        if (key) { cv.width = 192; cv.height = 136; c.scale(192 / 877, 192 / 877); paint(b, c, 877, 620, 130); c.fillStyle = b.ink; c.fillRect(42, 60, 400, 42); [0, 1, 2].forEach(i => { const y = 180 + i * 125; c.fillStyle = b.w2; c.fillRect(42, y, 170, 95); c.fillStyle = b.card; c.fillRect(232, y, 600, 95); c.fillStyle = b.ink; c.fillRect(290, y + 36, 180, 24); c.fillRect(560, y + 36, 180, 24); }); x.append(cv, b.name); el.append(x); return; }
+        cv.width = 144; cv.height = 180; c.scale(144 / 540, 144 / 540); paint(b, c, 540, 675); c.fillStyle = b.card; c.fillRect(42, 215, 456, 330); c.fillStyle = b.ink; c.fillRect(42, 90, 300, 42); [0, 1, 2].forEach(i => { c.fillRect(74, 265 + i * 90, 150, 24); c.fillRect(290, 265 + i * 90, 150, 24); }); x.append(cv, b.name); el.append(x); });
+      el.onclick = e => { const x = e.target.closest('button'); if (!x) return; store(key || KEY, x.dataset.b); mark(); done(); };
     }
     mark(); const on = el.querySelector('[aria-pressed=true]'); requestAnimationFrame(() => { el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; });
   }

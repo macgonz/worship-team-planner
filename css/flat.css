@@ -566,10 +566,10 @@ html.getting{overflow:hidden}
 /* the preview of a line-up: the row of backgrounds to pick from */
 .wbt{margin:0 0 6px;font-size:14px;color:var(--mute)}
 .wbacks{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;margin:0 0 14px;padding:2px 2px 8px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-#wmodal .wbacks button{flex:none;min-width:68px;padding:0 0 6px;white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0!important;background:none;box-shadow:none;color:var(--mute);font-size:12px;font-weight:400;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:6px}
-#wmodal .wbacks canvas{width:60px;height:75px;border-radius:4px;display:block}
-#wmodal .wbacks button[aria-pressed=true]{border-bottom-color:var(--acc);color:inherit}
-@media (min-width:760px){.wbacks{gap:6px;overflow:visible}#wmodal .wbacks button{flex:1 1 0;min-width:0;white-space:normal;text-align:center}}
+:is(#wmodal,#pmModal) .wbacks button{flex:none;min-width:68px;padding:0 0 6px;white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0!important;background:none;box-shadow:none;color:var(--mute);font-size:12px;font-weight:400;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:6px}
+:is(#wmodal,#pmModal) .wbacks canvas{width:60px;height:75px;border-radius:4px;display:block}
+:is(#wmodal,#pmModal) .wbacks button[aria-pressed=true]{border-bottom-color:var(--acc);color:inherit}
+@media (min-width:760px){.wbacks{gap:6px;overflow:visible}:is(#wmodal,#pmModal) .wbacks button{flex:1 1 0;min-width:0;white-space:normal;text-align:center}}
 
 /* Announcement and Preachers' Corner: a list with one short row for each post; the rest is on the page of the post */
 #p-announce.one :is(.anbar,#anList),#anRead[hidden]{display:none!important}#anList,#anRead{max-width:720px}
@@ -608,3 +608,5 @@ html.getting{overflow:hidden}
 .tlspan{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:8px;padding-top:4px;border-top:1px solid var(--line)}
 :root:root .tlspan button,:root:root .tlspan button:hover{min-height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:15px;font-weight:500}:root:root .tlspan button[aria-pressed=true]{color:var(--ink);font-weight:600;background:linear-gradient(var(--acc),var(--acc)) no-repeat bottom 4px left/100% 2.5px}
 @media(min-width:761px){#tlModal .sfoot{bottom:0;padding-bottom:14px}}
+#pmModal .wbacks button{min-width:78px}#pmModal .wbacks canvas{width:72px;height:51px}
+@media(min-width:760px){#pmModal .wbacks button{min-width:0}#pmModal .wbacks canvas{width:min(72px,100%);height:auto}}

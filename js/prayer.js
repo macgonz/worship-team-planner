@@ -426,8 +426,7 @@
 
 
   /* ---------- share: picture of the month (like the printed schedules) ---------- */
-  // a different colour for each month: header pills stay the same, the cells change
-  const PW = 1754, PH = 1240;
+  const PW = 1754, PH = 1240, BACK = 'bhbc-prayer-back';
   let logo = null;
   const getLogo = () => logo || (logo = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo-mark.png'; }));
   // modern worship style, like the Schedules reports: deep navy, a warm glow, rounded cards
@@ -438,17 +437,14 @@
     const F = (w, s) => w + ' ' + s + 'px Outfit, system-ui, sans-serif', M = 70;
     const ls = v => { if ('letterSpacing' in c) c.letterSpacing = v + 'px'; };
     const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-    // background: navy, light rays and a warm glow from the top right
-    const bg = c.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, '#101c36'); bg.addColorStop(1, '#070d1a'); c.fillStyle = bg; c.fillRect(0, 0, PW, PH);
-    const LX = PW - 150, LY = 115; c.fillStyle = 'rgba(248,179,128,.05)';
-    for (let i = 0; i < 10; i++) { const a = Math.PI * (.5 + (i + .5) / 10), a2 = a + Math.PI / 10 * .4; c.beginPath(); c.moveTo(LX, LY); c.lineTo(LX + 3000 * Math.cos(a), LY + 3000 * Math.sin(a)); c.lineTo(LX + 3000 * Math.cos(a2), LY + 3000 * Math.sin(a2)); c.closePath(); c.fill(); }
-    const gl = c.createRadialGradient(LX, LY, 0, LX, LY, 700); gl.addColorStop(0, 'rgba(248,154,84,.42)'); gl.addColorStop(.5, 'rgba(232,105,58,.12)'); gl.addColorStop(1, 'rgba(232,105,58,0)'); c.fillStyle = gl; c.fillRect(0, 0, PW, PH);
+    // the background picked above the preview, drawn at twice the size
+    const T = BACKS.now(BACK), LX = PW - 150, LY = 115; c.save(); c.scale(2, 2); BACKS.paint(T, c, PW / 2, PH / 2, 130); c.restore();
     // church, title, month chip, logo
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-    ls(2); c.fillStyle = '#f8b380'; c.font = F('500', 24); c.fillText(settings.name || 'Beacon of Hope Baptist Church', M, 82); ls(0);
-    ls(-1.5); c.fillStyle = '#fff'; c.font = F('600', 64); c.fillText('Wednesday Prayer Meeting', M - 3, 156); ls(0);
+    ls(2); c.fillStyle = T.acc; c.font = F('500', 24); c.fillText(settings.name || 'Beacon of Hope Baptist Church', M, 82); ls(0);
+    ls(-1.5); c.fillStyle = T.ink; c.font = F('600', 64); c.fillText('Wednesday Prayer Meeting', M - 3, 156); ls(0);
     const mt = fmt(mon, { month: 'long', year: 'numeric' }); c.font = F('500', 24); const mw = c.measureText(mt).width + 44;
-    rr(M, 178, mw, 46, 23); c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e9e4de'; c.fillText(mt, M + 22, 209);
+    rr(M, 178, mw, 46, 23); c.strokeStyle = T.pill; c.lineWidth = 2; c.stroke(); c.fillStyle = T.soft; c.fillText(mt, M + 22, 209);
     if (im) { c.save(); c.beginPath(); c.arc(LX, LY, 66, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(im, LX - 62, LY - 62, 124, 124); c.restore(); }
     // columns
     const withSp = ks.some(k => !blank(get(k).speaker));
@@ -457,7 +453,7 @@
     let x = M; cols.forEach(col => { col.x = x; col.w = avail * col[2] / tot; x += col.w + gap; });
     const HY = 262, HH = 52;
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    cols.forEach(col => { rr(col.x, HY, col.w, HH, 26); c.fillStyle = 'rgba(255,255,255,.08)'; c.fill(); ls(1); c.fillStyle = '#f8b380'; c.font = F('500', 24); c.fillText(col[1], col.x + col.w / 2, HY + HH / 2 + 1); ls(0); });
+    cols.forEach(col => { rr(col.x, HY, col.w, HH, 26); c.fillStyle = T.card; c.fill(); ls(1); c.fillStyle = T.acc; c.font = F('500', 24); c.fillText(col[1], col.x + col.w / 2, HY + HH / 2 + 1); ls(0); });
     // rows
     const top = HY + HH + 16, bottom = PH - 80, n = Math.max(ks.length, 1);
     const rh = Math.min(150, (bottom - top - (n - 1) * 14) / n);
@@ -466,33 +462,33 @@
       c.font = F('600', size); if (c.measureText(t).width <= w - 28) return [t];
       const words = t.split(' '); let a = ''; const out = [];
       words.forEach(wd => { const tt = a ? a + ' ' + wd : wd; if (c.measureText(tt).width > w - 28 && a) { out.push(a); a = wd; } else a = tt; });
-      out.push(a); return out.slice(0, 2);
+      out.push(a); return out.length > 2 && size > 20 ? wrapText(t, w, size - 1) : out.slice(0, 2);
     };
     ks.forEach((k, i) => {
       const d = dOf(k), day = get(k), y = top + i * (rh + 14);
       cols.forEach(col => {
         const isDate = col[0] === 'date';
         rr(col.x, y, col.w, rh, 20);
-        if (isDate) { const g = c.createLinearGradient(col.x, y, col.x + col.w, y + rh); g.addColorStop(0, '#f8b380'); g.addColorStop(1, '#e8693a'); c.fillStyle = g; c.fill(); }
-        else { c.fillStyle = 'rgba(255,255,255,.055)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 1.5; c.stroke(); }
+        if (isDate) { const g = c.createLinearGradient(col.x, y, col.x + col.w, y + rh); g.addColorStop(0, T.w1); g.addColorStop(1, T.w2); c.fillStyle = g; c.fill(); }
+        else { c.fillStyle = T.card; c.fill(); c.strokeStyle = T.edge; c.lineWidth = 1.5; c.stroke(); }
         let main, sub = '';
         if (isDate) { main = fmt(d, { month: 'long', day: 'numeric' }); sub = day.note || (d.getDay() !== 3 ? fmt(d, { weekday: 'long' }) : ''); }
-        else if (col[0] === 'leaders') { const L = day.leaders.filter(p => !blank(p)); main = L.length && L.every(isNone) ? 'NONE' : L.filter(p => !isNone(p)).join(', '); }
+        else if (col[0] === 'leaders') { const L = day.leaders.filter(p => !blank(p)); main = L.length && L.every(isNone) ? 'NONE' : L.filter(p => !isNone(p)).map(p => p.trim().replace(/ /g, '\u00a0')).join(', '); } // a line ends between two people, never inside a name
         else main = day[col[0]];
         main = blank(main) ? '—' : String(main).trim();
-        c.fillStyle = isDate ? '#0b1426' : '#fff';
+        c.fillStyle = isDate ? T.on : T.ink;
         const size = Math.min(38, rh * .31);
         if (col[0] === 'leaders') {
-          const lines = wrapText(main, col.w, size), lh = size * 1.2;
-          lines.forEach((ln, li) => { c.font = F('600', fit(ln, col.w, size, 20, '600')); c.fillText(ln, col.x + col.w / 2, y + rh / 2 + (li - (lines.length - 1) / 2) * lh); });
+          const lines = wrapText(main, col.w, size), lh = parseFloat(c.font.match(/([\d.]+)px/)[1]) * 1.2;
+          lines.forEach((ln, li) => { c.font = F('600', fit(ln, col.w, lh / 1.2, 20, '600')); c.fillText(ln, col.x + col.w / 2, y + rh / 2 + (li - (lines.length - 1) / 2) * lh); });
         } else {
           c.font = F('600', fit(main, col.w, size, 20, '600'));
           c.fillText(main, col.x + col.w / 2, y + rh / 2 - (sub ? size * .35 : 0));
-          if (sub) { c.font = F('500', Math.min(24, size * .62)); c.fillStyle = 'rgba(11,20,38,.72)'; c.fillText(sub, col.x + col.w / 2, y + rh / 2 + size * .62); }
+          if (sub) { c.font = F('500', Math.min(24, size * .62)); c.fillStyle = T.on; c.fillText(sub, col.x + col.w / 2, y + rh / 2 + size * .62); }
         }
       });
     });
-    c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#93a0b8'; c.font = F('400', 22);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = T.soft; c.font = F('400', 22);
     c.fillText('“Pray without ceasing.” 1 Thessalonians 5:17', M, PH - 34);
     c.textAlign = 'right'; c.fillText('Made ' + fmt(new Date(), { month: 'short', day: 'numeric', year: 'numeric' }), PW - M, PH - 34);
     return cv;
@@ -520,7 +516,7 @@
     });
     return L.join('\n').trim();
   }
-  $('pmShare').onclick = () => { preview(); openModal('pmModal', 'pmClose'); };
+  $('pmShare').onclick = () => { preview(); openModal('pmModal', 'pmClose'); BACKS.picker($('pmBacks'), preview, BACK); };
   $('pmClose').onclick = () => closeModal('pmModal');
   $('pmXPrev').onclick = () => { goMonth(-1); preview(); };
   $('pmXNext').onclick = () => { goMonth(1); preview(); };
