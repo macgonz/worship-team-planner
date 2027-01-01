@@ -263,26 +263,70 @@ window.SONGFILE = (function () {
   }
   const nameOf = q => partName(q.ch ? (q.t.match(LABEL) || [''])[0] : q.t), bareName = q => !q.ch && nameOf(q) && !/:\s*[^\s(]/.test(q.t), KEYAT = /\bkey(?:\s+of)?\s*[:\-]?\s*([A-G][#b♯♭]?)(?![a-z])/i;
   const moveKey = (from, to, k) => k && from && to && from !== to ? mover(from, to)(k[0], k[1]) + (/m$/.test(k) ? 'm' : '') : k;
-  // about the parts: key: the key the file itself gives a part ("Chorus 2 (Key of Bb)"); bare: no chords are written in it
-  function about(raw) {
-    const P = raw.parts, L = P.map((_, i) => raw.filter(q => q.part === i)), base = n => partKey(n).replace(/ \(\d+\w\w\)$/, '');
-    P.key = L.map(l => { const m = l.filter(q => nameOf(q)).map(q => q.t.match(KEYAT)).find(Boolean); return m ? m[1][0].toUpperCase() + m[1].slice(1) : ''; });
-    // only its name is there ("Chorus" again at the end): its chords and words are those of the one before
-    P.like = L.map((l, i) => l.some(q => q.ch || q.w.length && !bareName(q) && !ASIDE.test(q.t)) ? -1 : P.findIndex((n, j) => j < i && base(n) === base(P[i]) && L[j].some(q => q.ch)));
-    P.bare = L.map((l, i) => P.like[i] < 0 && !l.some(q => q.ch));
+  const plainPart = n => partKey(n).replace(/ \(\d+\w\w\)$/, ''), kin = n => n.replace(/^(refrain|koro)\b/, 'chorus'), sung = q => !q.ch && q.w.length && !bareName(q) && !ASIDE.test(q.t);
+  const AGAIN = /^\W*(?:repeat|ulitin)(?:\s+(?:the|ang))?\s+((?:pre-?\s?)?chorus|koro|refrain|bridge)(\s+\d+(?!\s*x))?\s*(?:\(?\s*(\d+)\s*x\s*\)?|(twice))?(?:\W*|(\W.{3,50}))$/i;
+  // "Repeat Chorus" on a line by itself, after another part, is that part again: it gets the name of the part, so its words can be written out
+  const TAIL = /[;,.!?)]\s*(chorus|refrain|koro)\W*$/i, EVERY = /^\W*(?:repeat|ulitin)\b.{0,8}?\b(chorus|refrain|koro)\b.{0,8}\b(?:every|each)\b.{0,12}\bverse\W*$/i, BOTH = /^\W*(?:repeat|ulitin)\s+(?:the\s+|ang\s+)?(chorus|refrain|koro)\s+(?:then|and)\s+(?:the\s+)?bridge\W*$/i;
+  const none = i => ({ l: { it: [], before: 0 }, w: [], t: '', part: i }), named = (q, t) => { const a = q.w[0]; return Object.assign({}, q, { ch: false, head: true, t, w: t.split(' ').map((w, i) => ({ t: w, a: a.a + i * 4, b: a.a + i * 4 + 1, at: [a.a + i * 4], sp: 3, z: a.z })) }); };
+  function again(raw) {
+    let any = false; const P0 = raw.parts, out = [], sunk = new Set();
+    const chorus = w => P0.findIndex((n, i) => kin(plainPart(n)) === kin(w.toLowerCase()) && raw.some(z => z.part === i && sung(z))), shown = i => P0[i].replace(/ \(\d+\w\w\)$/, '');
+    // "… the last line; Refrain" at the end of a verse, "Repeat Chorus then Bridge" with the Bridge below it, and "Repeat Chorus after every verse"
+    raw.forEach((q, at) => {
+      if (q.title || q.ch || !q.w.length) { out.push(q); return; }
+      let m = q.t.match(TAIL), c;
+      // names in brackets at the end of a line, "(Pre-chorus, Chorus 2x)", or "Repeat verse, pre-chorus, chorus" on a line by itself
+      const inl = sung(q) && q.t.match(/\S\s*[\[(]([^\[\]()]+)[\])]?\W*$/), own = !inl && q.t.match(/^\W*(?:repeat|ulitin)\s+(?:the\s+|ang\s+)?([^\s].*?)\W*$/i), txt = inl ? inl[1] : own && /,| and | at /i.test(own[1]) ? own[1] : '';
+      const items = txt ? txt.split(/\s*,\s*(?:and\s+|at\s+)?|\s+(?:and|at)\s+/i).map(x => x.trim()).filter(Boolean) : [], end = own && /^last /i.test(items[items.length - 1] || '') ? items.pop() : '';
+      const got = items.map(x => { const k = x.match(/^(verse|taludtod|pre-?\s?chorus|chorus|refrain|koro)(?:\s+(\d+x))?$/i); if (!k) return null; const i = /^(verse|taludtod)/i.test(k[1]) ? P0.findIndex((n, j) => /^(verse|taludtod)/i.test(n) && raw.some(z => z.part === j && sung(z))) : chorus(k[1].replace(/^pre-?\s?/i, 'pre-')); return i < 0 ? null : shown(i) + (k[2] ? ' ' + k[2] : ''); });
+      if (got.length && got.every(Boolean)) {
+        if (inl) { q.w = q.w.slice(); let w; do { w = Object.assign({}, q.w.pop()); } while (q.w.length && !/[\[(]/.test(w.t)); const left = w.t.split(/[\[(]/)[0]; if (left) { w.t = left; q.w.push(w); } q.t = q.t.slice(0, q.t.search(/\s*[\[(][^\[(]*$/)); out.push(q); }
+        got.forEach((t, i) => { if (i || inl) out.push(none(q.part)); out.push(named(inl ? Object.assign({}, q, { w: raw[at].w }) : q, t)); });
+        if (end) out.push(none(q.part), Object.assign(named(q, '(Repeat ' + end + ')'), { head: false })); any = true; return;
+      }
+      if (m && sung(q) && (c = chorus(m[1])) >= 0 && q.part !== c) { const n = m[1].length; q.w = q.w.slice(); const l = Object.assign({}, q.w.pop()); if (l.t.replace(/\W/g, '').length > n) { l.t = l.t.replace(/\W*\w+\W*$/, ''); q.w.push(l); } q.t = q.t.replace(/\s*\(?\w+\W*$/, ''); out.push(q, none(q.part), named(q, shown(c))); any = true; return; }
+      if ((m = q.t.match(BOTH)) && (c = chorus(m[1])) >= 0) { const nx = raw.slice(at + 1).find(z => z.w.length); if (nx && /^bridge/i.test(partName(nx.t) || '')) { out.push(named(q, shown(c))); any = true; return; } }
+      if ((m = q.t.match(EVERY)) && (c = chorus(m[1])) >= 0) { sunk.add(c); any = true; return; }
+      out.push(q);
+    });
+    if (sunk.size) { // the Chorus is named after each verse that has none yet
+      const c = [...sunk][0], seq = P0.map((_, i) => i), miss = seq.filter(i => /^verse/.test(plainPart(P0[i])) && !(P0[i + 1] && kin(plainPart(P0[i + 1])) === kin(plainPart(P0[c])))), like = out.find(z => z.part === c && z.w.length);
+      miss.forEach(i => { let j = -1; out.forEach((z, k) => { if (z.part === i && z.w.length) j = k; }); if (j >= 0) out.splice(j + 1, 0, none(i), named(like, shown(c))); });
+    }
+    if (any) { raw.splice(0, raw.length, ...out); split(raw); any = false; }
+    raw.forEach((q, at) => {
+      const m = !q.title && !q.ch && q.w.length && q.t.match(AGAIN); if (!m || /every|verse|taludtod|bridge|chorus|koro|\btop\b/i.test(m[5] || '')) return;
+      const P = raw.parts, want = kin(plainPart(m[1].replace(/^pre-?\s?/i, 'pre-') + (m[2] || ''))); let last = -1; raw.slice(0, at).forEach(z => { if (z.part >= 0 && z.part !== undefined) last = z.part; });
+      const has = P.find((n, i) => kin(plainPart(n)) === want && raw.some(z => z.part === i && sung(z))); if (!has || last >= 0 && kin(plainPart(P[last])) === want) return;
+      const n = m[3] || (m[4] ? '2' : ''), t = has.replace(/ \(\d+\w\w\)$/, '') + (n ? ' ' + n + 'x' : '') + (m[5] ? ' (' + m[5].replace(/^[\W]+|[()]/g, '').replace(/[\s.]+$/, '') + ')' : ''), a = q.w[0]; q.w = t.split(' ').map((w, i) => ({ t: w, a: a.a + i * 4, b: a.a + i * 4 + 1, at: [a.a + i * 4], sp: 3, z: a.z })); q.t = t; q.head = true; any = true;
+      if (raw[at + 1] && !raw[at + 1].w.length) raw[at + 1].gone = true;
+    });
+    if (any) { raw.splice(0, raw.length, ...raw.filter(q => !q.gone)); split(raw); }
+  }
+  // a part that is only a name ("Chorus" again after Verse 2) gets the words and chords of the one that is written out.
+  // P.key: the key the file itself gives a part ("Chorus 2 (Key of Bb)"); P.from: the key its chords are in, when that is another; P.bare: it has no chords
+  function fill(raw) {
+    again(raw); const P = raw.parts, L = P.map((_, i) => raw.filter(q => q.part === i)), full = L.map(l => l.filter(sung).length);
+    P.key = L.map(l => { const m = l.filter(q => nameOf(q)).map(q => q.t.match(KEYAT)).find(Boolean); return m ? m[1][0].toUpperCase() + m[1].slice(1) : ''; }); P.from = [];
+    L.forEach((l, i) => {
+      if (!l.length || l.some(q => q.ch || sung(q))) return;
+      const pick = (f, near) => { let b = -1; P.forEach((n, j) => { if (j !== i && near(j) && full[j] && f(plainPart(n)) === f(plainPart(P[i])) && (b < 0 || full[j] >= full[b])) b = j; }); return b; };
+      const all = () => true, before = j => j < i, bareKin = n => kin(n).replace(/ \d+$/, ''), j = [[x => x, before], [kin, before], [x => x, all], [kin, all], ...(/chorus/.test(kin(plainPart(P[i]))) ? [[bareKin, before]] : [])].reduce((b, a) => b < 0 ? pick(...a) : b, -1); if (j < 0) return;
+      const src = L[j].filter(q => !q.w.length || q.ch || sung(q)); while (src.length && !src[src.length - 1].w.length) src.pop(); while (src.length && !src[0].w.length) src.shift();
+      const hd = l.filter(q => nameOf(q)).pop() || l[0], at = raw.indexOf(hd) + 1; // right under the name; a note stays below
+      const add = src.map(q => Object.assign({}, q, { part: i, w: q.w.map(w => Object.assign({}, w)) })), nx = raw[at]; if (nx && nx.w.length && !nx.head) add.push(none(i));
+      raw.splice(at, 0, ...add); if (!P.key[i]) P.key[i] = P.key[j]; else if (P.key[i] !== P.key[j]) P.from[i] = P.key[j] || '-';
+    });
+    P.bare = P.map((_, i) => !raw.some(q => q.part === i && q.ch));
   }
   // parts in a key of their own; o.keys: [[name of the part, key]]. Each line gets q.mv, how its chords move; the name of the part says the key
   function partKeys(raw, o, mv, no) {
     const P = raw.parts, own = new Map((o.keys || []).map(([n, k]) => [partKey(n), k])), song = o.to || o.from; let last = song;
-    raw.forEach(q => { q.mv = mv; }); if (!own.size) return;
+    raw.forEach(q => { q.mv = mv; }); if (!own.size && !(song && P.from.some(Boolean))) return;
     P.forEach((n, i) => {
       if (no.includes(partKey(n))) return;
-      const was = P.key[i] || o.from, usual = P.key[i] ? moveKey(o.from, song, was) : song, k = own.get(partKey(n)) || usual; let l = raw.filter(q => q.part === i);
-      if (k !== usual && P.like[i] >= 0) { // the chords are to be seen in the new key, so they are written out
-        const at = raw.indexOf(l[l.length - 1]) + 1, src = raw.filter(q => q.part === P.like[i]).filter(q => !bareName(q)); while (src.length && !src[src.length - 1].w.length) src.pop();
-        raw.splice(at, 0, ...src.map(q => Object.assign({}, q, { part: i, w: q.w.map(w => Object.assign({}, w)) }))); l = raw.filter(q => q.part === i);
-      }
-      const m = k !== was ? mover(was, k) : null; l.forEach(q => { q.mv = m; });
+      const was = P.key[i] || o.from, usual = P.key[i] ? moveKey(o.from, song, was) : song, k = own.get(partKey(n)) || usual, at = P.from[i] ? P.from[i] === '-' ? o.from : P.from[i] : was, l = raw.filter(q => q.part === i);
+      const m = k !== at ? mover(at, k) : null; l.forEach(q => { q.mv = nameOf(q) && !q.ch ? k !== was ? mover(was, k) : null : m; });
       if (k !== last || k !== usual) {
         const h = l.find(q => nameOf(q)); if (h) { if (!KEYAT.test(h.t)) h.tail = '(Key of ' + k + ')'; }
         else if (l[0]) raw.splice(raw.indexOf(l[0]), 0, { l: { it: [], before: 0 }, w: [], t: n, name: n.replace(/ \(\d+\w\w\)$/, ''), tail: '(Key of ' + k + ')', head: true, part: i, mv: m });
@@ -304,7 +348,7 @@ window.SONGFILE = (function () {
     if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
-    split(raw); about(raw); if (o.parts) return raw.parts; const no = (o.skip || []).map(partKey); partKeys(raw, o, mv, no); if (no.length) { const l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
+    split(raw); fill(raw); if (o.parts) return raw.parts; const no = (o.skip || []).map(partKey); partKeys(raw, o, mv, no); if (no.length) { const l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
     raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length || raw[i - 1].name ? 1e3 : 0 : q.l.before * STD / own; });
     const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
     // the words of a line that isn't chords: "Key of D" follows the new key, and the title says the key when it was changed
