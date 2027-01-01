@@ -501,7 +501,7 @@ function pvSpec(kind,m){
  const ix=tIdx(m);
  if(kind==='wm')return {kind,big:true,title:'Worship Team',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,WG))};
  if(kind==='sm')return {kind,title:'Sunday Summary',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,ALLG))};
- const D=DUTIES[kind];return {kind,list:true,title:D.k==='s'?'Worship Speaker':D.k==='t'?'Teaching':'Ushers',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,[[D.team,D.rs]]))}}
+ const D=DUTIES[kind];return {kind,list:true,title:D.k==='s'?'Worship Speaker':D.k==='t'?'Sunday School Teachers':'Ushers',sub:moSub(m,ix.length),days:ix.map(i=>daySpec(i,[[D.team,D.rs]]))}}
 // modern worship style: deep navy, a warm glow from the lighthouse corner, clean type, rounded cards.
 // One Sunday is a 4:5 portrait; a month is a row of Sunday cards.
 async function drawCard(sp){
@@ -573,7 +573,7 @@ async function drawCard(sp){
  const out=document.createElement('canvas');out.width=W*PV_S;out.height=Math.ceil(H*PV_S);out.getContext('2d').drawImage(cv,0,0);return out}
 let PV={kind:'w',m:0},pvTok=0;
 const PVWK={w:1,sw:1};
-const pvTitle=()=>({w:'Sunday preview',sw:'Sunday Summary · Sunday preview',sm:'Sunday Summary · month preview',wm:'Worship Team · month preview'})[PV.kind]||({s:'Worship Speaker',t:'Teaching',u:'Ushers'})[PV.kind]+' · month preview';
+const pvTitle=()=>({w:'Sunday preview',sw:'Sunday Summary · Sunday preview',sm:'Sunday Summary · month preview',wm:'Worship Team · month preview'})[PV.kind]||({s:'Worship Speaker',t:'Sunday School Teachers',u:'Ushers'})[PV.kind]+' · month preview';
 function renderPv(){const tok=++pvTok,sp=pvSpec(PV.kind,PV.m),[lo,hi]=navRange();
  $('wtitle').textContent=pvTitle();
  if(PVWK[PV.kind]){const i=PV.kind==='w'?cur:PV.m;$('wdate').textContent=fmt(DATES[i],{month:'short',day:'numeric',year:'numeric'});$('wprev').disabled=i<=lo;$('wnext').disabled=i>=hi;

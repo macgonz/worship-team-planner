@@ -44,7 +44,7 @@ const BACKS = (() => {
     { id: 'night', name: 'Starry night', ...deep, card: 'rgba(12,12,40,.44)', mute: '#b7b8dc', acc: '#d9ccff', dot: '#b9a6ff', w1: '#e0d6ff', w2: '#a58ff0', on: '#15103a', on2: 'rgba(21,16,58,.85)', paint(c, W, H, R) {
       fill(c, W, H, [[0, '#0b0d2b'], [.55, '#201c55'], [1, '#41306f']]); glow(c, W, H, W * .3, H * .42, H * .6, [[0, 'rgba(140,110,230,.24)'], [1, 'rgba(140,110,230,0)']]);
       const n = Math.round(W * H / 3000); for (let i = 0; i < n; i++) { const x = R() * W, y = R() * H * .9, r = .5 + R() * R() * 1.5; disc(c, x, y, r, 'rgba(255,255,255,' + (.25 + R() * .6) + ')'); }
-      const X = W - 82, Y = 76; glow(c, W, H, X, Y, 130, [[0, 'rgba(255,246,214,.32)'], [1, 'rgba(255,246,214,0)']]); const a = Math.atan2(-11, 13); c.fillStyle = '#fff4d2'; c.beginPath(); c.arc(X, Y, 27, a + 1.128, a - 1.128 + TAU); c.arc(X + 13, Y - 11, 25, a - 1.791, a + 1.791 - TAU, true); c.closePath(); c.fill();
+      const X = W - 56, Y = 41; /* in the corner, above a long title */ glow(c, W, H, X, Y, 130, [[0, 'rgba(255,246,214,.32)'], [1, 'rgba(255,246,214,0)']]); const a = Math.atan2(-11, 13); c.fillStyle = '#fff4d2'; c.beginPath(); c.arc(X, Y, 20, a + 1.128, a - 1.128 + TAU); c.arc(X + 9.6, Y - 8.1, 18.5, a - 1.791, a + 1.791 - TAU, true); c.closePath(); c.fill();
       ridge(c, W, H, H * .925, 15, 110, 1.2, '#1a1544'); ridge(c, W, H, H * .955, 10, 80, 3, '#0f0d30');
     } },
     { id: 'hills', name: 'Mountains', ...deep, card: 'rgba(12,26,38,.52)', mute: '#c0ced8', acc: '#ffd9a8', dot: '#f5b26c', paint(c, W, H) {
