@@ -2679,13 +2679,15 @@ var SONG_SEED = {
   'F': "All Glory Be to Christ|Jesus is All the World to Me|Search Me, O God|We Give You Glory (Key of F)",
   'G': "Goodness of God (Key of G)|I Am Resolved|I Stand Amazed in the Presence|Leaning on the Everlasting Arms|Magnificent|May the Lord Find Us Faithful|O Come All Ye Faithful|O Worship the King|Potter’s Hand|Redeemed How I Love to Proclaim it|Til We Meet (Benediction)|To God Be the Glory|Two Hands, One Heart|We Preach Christ (Key of G) (November 17 version)|We Preach Christ (Key of G)|Will Jesus Find Us Watching"
 };
-// the Worship Team, and every kind of admin
-function canSong_(me) {
+// the songs: Worship Team admins, Full Access and Super Users
+function canSong_(me) { return isFull_(me.access) || me.access === 'wt'; }
+// the song files of a Sunday: the whole Worship Team, and every kind of admin
+function canTeamSong_(me) {
   if (me.access !== 'user') return true;
   var team = base_().all.team || {};
   return WT.some(function (r) { return (team[r] || []).indexOf(me.name) >= 0; });
 }
-function songNo_() { return { ok: false, error: 'Only the Worship Team and admins can use the songs.' }; }
+function songNo_() { return { ok: false, error: 'Only Worship Team admins can use the songs.' }; }
 function songType_(req) { return req.type === 'l' ? 'l' : 'c'; }
 function songFolder_(type) { return DriveApp.getFolderById(type === 'l' ? LYRICS_FOLDER_ID : SONG_FOLDER_ID); }
 function songCache_(type) { return type === 'l' ? 'songsl1' : 'songs1'; }
@@ -2772,7 +2774,8 @@ function songDel_(me, req) {
 // "Team Songs": one row per PDF that was added to a Sunday from Tools. It shows on the Worship Team page of that Sunday, to the Worship Team and
 // admins. The files are in the folder Team Songs (inside the app's Drive folder), never shared by link: they go out through 'tsget'.
 var TS_HEAD = ['Sunday', 'File', 'Added by', 'Added on', 'Link', 'ID', 'For the app'], TS_MAX = 6;
-function songNoOr_(me, fn) { return canSong_(me) ? fn() : songNo_(); }
+function songNoOr_(me, fn) { return canTeamSong_(me) ? fn() : tsNo_(); }
+function tsNo_() { return { ok: false, error: 'Only the Worship Team and admins can open these files.' }; }
 function tsRead_() { var sh = ss_().getSheetByName(T_TSO), last = sh ? sh.getLastRow() : 0; return last < 2 ? [] : sh.getRange(2, 1, last - 1, 7).getValues(); }
 function tsRow_(r) {
   var x = json_(r[6], null); if (!x || !x.d || !String(r[5])) return null;
@@ -2809,12 +2812,12 @@ function tsAdd_(me, req) {
 }
 function tsLog_(me, what) { var ls = sheet_(T_LOG); ls.insertRowsAfter(1, 1); ls.getRange(2, 1, 1, 3).setValues([[new Date(), me.name, what]]); }
 function tsGet_(me, req) {
-  if (!canSong_(me)) return songNo_();
+  if (!canTeamSong_(me)) return tsNo_();
   var x = tsAll_().filter(function (y) { return y.id === String(req.id); })[0]; if (!x) return { ok: false, gone: true, error: 'This file is no longer here.' };
   try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(x.fid).getBlob().getBytes()) }; } catch (e) { return { ok: false, error: 'The file could not be opened. It may have been removed in Drive.' }; }
 }
 function tsDel_(me, req) {
-  if (!canSong_(me)) return songNo_();
+  if (!canTeamSong_(me)) return tsNo_();
   var lock = lock_(); lock.waitLock(25000);
   try {
     var rows = tsRead_(), i = -1; rows.forEach(function (r, n) { if (String(r[5]) === String(req.id)) i = n; });

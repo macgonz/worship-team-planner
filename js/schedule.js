@@ -817,7 +817,8 @@ const DUTIES={
  // Worship Speaker: Month and Team only; seen by the speakers, Full Access and Super Users (own), who also change it
  s:{k:'s',ids:SPK,rs:SR,admin:'wt',title:'Sunday speakers',team:'Speakers',one:'speaker',many:'speakers',adminName:'Worship Team admin',noYear:true,own:true}};
 const DUTY_OF={tmonth:'t',tyear:'t',tteam:'t',umonth:'u',uyear:'u',uteam:'u',smonth:'s',steam:'s'};
-// Tools and the song files of a Sunday: the Worship Team and admins
+// Worship Team Tools: Worship Team admins, Full Access and Super Users. The song files of a Sunday: the whole Worship Team too, and every admin
+const songAdmin=()=>access()==='wt'||fullish(access());
 const songTeam=()=>!isStudent()&&(access()!=='user'||GROUPS_WT.some(r=>(team[r]||[]).includes(myName())));window.BHBC_SONGS=songTeam;
 window.BHBC_LEAD=d=>((sched[key(d)]||{}).lead||[])[0]||'';
 // the Worship Team page on one Sunday, at its song files
@@ -995,7 +996,7 @@ function applyAccess(){const a=access();
  document.querySelectorAll('[data-need]').forEach(el=>el.classList.toggle('nope',!needOk(el.dataset.need)));
  document.body.dataset.access=ON()?a:'local';
  if(ON()&&BHBC.me){$('setWho').innerHTML='<b>'+esc(BHBC.me.name)+'</b><small>'+esc(ACCESS_LABEL[a])+'</small>'}
- setViews(v=>isStudent()?v==='sschool':v==='sschool'||v==='print'?pageOn(v):!ON()?v!=='me'&&v!=='admin'&&v!=='logins'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups'||v==='logins')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&songTeam()),()=>isStudent()?'sschool':ON()?'me':'sunday')}
+ setViews(v=>isStudent()?v==='sschool':v==='sschool'||v==='print'?pageOn(v):!ON()?v!=='me'&&v!=='admin'&&v!=='logins'&&v!=='prayer'&&v!=='finance'&&v!=='survey'&&v!=='calendar'&&v!=='meetings'&&v!=='announce'&&v!=='pastor'&&v!=='groups'&&v!=='tools'&&v!=='notes'&&v!=='find'&&v!=='person':v==='me'||v==='notes'||v==='find'||v==='person'||v==='sunday'||v==='month'||v==='ssum'||(a!=='user'&&v==='team')||(v==='meetings'&&(fullish(a)||hasTab('finance')||hasTab('survey')||hasTab('meetings')))||(DUTY_OF[v]&&dutyView(DUTIES[DUTY_OF[v]]))||(v==='prayer'&&hasTab('schedules'))||(v==='finance'&&hasTab('finance'))||(v==='survey'&&hasTab('survey'))||((v==='admin'||v==='groups'||v==='logins')&&a==='super')||v==='calendar'||v==='announce'||v==='pastor'||(v==='tools'&&songAdmin()),()=>isStudent()?'sschool':ON()?'me':'sunday')}
 $('logout').onclick=()=>{if(confirm('Log out of BHBC Portal on this device?')){closeModal('settings');BHBC.logout()}};
 $('setPwGo').onclick=e=>busy(e.currentTarget,'Saving…',async()=>{const n=$('setPwNew').value;if(n.length<4){$('setPwMsg').textContent='Use at least 4 characters.';return}
  const j=await BHBC.call('password',{old:$('setPwOld').value,password:n});$('setPwMsg').textContent=j.ok?'':(j.error||'Could not change it.');if(j.ok){$('setPwOld').value='';$('setPwNew').value='';BHBC_SET.page('');toast('Password changed.')}},$('setPwMsg'));
@@ -1006,6 +1007,7 @@ if(ON()){
  if(c&&c.data&&me&&c.me===me.name){applyData(c.data);myVer=c.ver||0;myStamp=c.stamp||'';
   // usable at once: changes made now are saved once the spreadsheet has answered
   base=clone(stateObj());readOnly=false}
+ if(me&&!songAdmin())localStorage.removeItem('bhbc-songs');
  cur=nextIdx();month=DATES[cur].getMonth();
  window.teamPeople=()=>people();applyAccess();all();route();
  if(me&&!base)syncStat('Loading','load');
