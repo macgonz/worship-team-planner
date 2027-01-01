@@ -36,7 +36,7 @@
   // what was changed for this song, under its title
   // the parts of a song with a key of their own, without those left out: [[name, key]]
   const aloneOf = s => type !== 'c' || !s.k ? [] : Object.entries(alone[s.id] || {}).filter(([n, k]) => minor(k) === minor(s.k) && !cutOf(s).n.includes(n));
-  const partsIn = l => l.length > 2 ? l.length + ' parts in another key' : l.map(([n, k]) => n + ' in ' + k).join(' and ');
+  const partsIn = l => { const one = l.length > 1 && l.every(x => x[1] === l[0][1]); return l.length > 2 ? l.length + ' parts in ' + (one ? l[0][1] : 'other keys') : one ? l[0][0] + ' and ' + l[1][0] + ' in ' + l[0][1] : l.map(([n, k]) => n + ' in ' + k).join(' and '); };
   const notes = s => { const k = type === 'c' ? keyOf(s) : s.k, c = cutOf(s); return (k !== s.k ? `<small>Key of ${esc(k)}</small>` : '') + (aloneOf(s).length ? `<small>${esc(partsIn(aloneOf(s)))}</small>` : '') + (c.x.length ? `<small>${esc(without(c))}</small>` : ''); };
   const keepSongs = () => { all[type] = songs; store(LKEY, { me: me(), songs: all }); };
   const byId = id => (songs || []).find(s => s.id === id);
@@ -304,7 +304,8 @@
   // the key to play a song in, and the verses to leave out: for the files made on this device only. Nothing changes in Drive
   function askKey(s) {
     if (!s) return; openSong(s); F.play = true; F.key = type === 'c' ? keyOf(s) : ''; $('tlSave').textContent = 'Save'; hint('');
-    if (type === 'c') { $('tlKeyT').textContent = 'Play it in'; $('tlKeyT').hidden = $('tlKey').hidden = !s.k; $('tlFix').hidden = false; $('tlFix').textContent = s.k ? 'Not written in ' + s.k + '? Correct it' : 'Set the key it is written in'; keys(); if (s.k) say(); else hint('This song has no key yet.'); }
+    if (type === 'c') { $('tlFix').textContent = 'Not written in ' + s.k + '? Correct it'; keys(); if (s.k) say(); }
+    $('tlKeyBox').classList.add('play'); $('tlPartK').hidden = type !== 'c' || !s.k; whole(); $('tlPartH').textContent = '';
     $('tlParts').hidden = $('tlDel').hidden = false; verses(s);
   }
   // a song no longer needed: out of the folder in Drive, for everyone
@@ -331,23 +332,42 @@
   const usual = i => F.parts.key[i] ? SONGFILE.moveKey(byId(F.id).k, F.key, F.parts.key[i]) : F.key; // the song's key, or the one the file gives this part
   function partKeys() {
     if (!F.alone) return; F.parts.forEach((n, i) => { if (F.alone[n] === usual(i)) delete F.alone[n]; });
-    $('tlPartL').querySelectorAll('.tlpk').forEach(b => { const i = +b.dataset.pk, n = F.parts[i], own = F.alone[n], k = own || usual(i); b.textContent = k; b.classList.toggle('on', !!own); b.hidden = F.cut.has(i); b.setAttribute('aria-expanded', String(F.at === i)); b.setAttribute('aria-label', 'Key of ' + n + ': ' + k + (own ? ', its own key' : '') + '. Change'); });
+    $('tlPartL').querySelectorAll('.tlpk').forEach(b => { const i = +b.dataset.pk, n = F.parts[i], own = F.alone[n], k = own || usual(i); b.innerHTML = esc(k) + DOWN; b.classList.toggle('on', !!own); b.hidden = F.cut.has(i); b.setAttribute('aria-expanded', String(F.at === i)); b.setAttribute('aria-label', 'Key of ' + n + ': ' + k + (own ? ', its own key' : '') + '. Change'); });
     const old = $('tlPartL').querySelector('.tlpp'), i = F.at; if (old) old.remove(); if (i == null || F.cut.has(i)) { F.at = null; return; }
-    const n = F.parts[i], k = F.alone[n] || usual(i), u = usual(i), l = [...new Set((minor(u) ? MINOR : KEYS).concat(u, k))], row = $('tlPartL').querySelectorAll('.tlpr'), p = document.createElement('div');
+    const n = F.parts[i], k = F.alone[n] || usual(i), u = usual(i), l = [...new Set((minor(u) ? MINOR : KEYS).concat(u, k))], p = document.createElement('div');
     p.className = 'tlpp'; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Key of ' + n);
-    p.innerHTML = `<p>${esc(n)} in</p><div class="anchips wrap">${l.map(x => `<button type="button" data-k="${esc(x)}" aria-pressed="${x === k}">${esc(x)}</button>`).join('')}</div><p class="hint" role="status">${esc(F.parts.bare[i] ? 'No chords are written in this part, so only its name will show the key.' : k === u ? 'Same key as in the song.' : 'Only ' + n + ' moves to ' + k + '. The rest of the song stays as it is.')}</p>`;
-    row[Math.min(i | 1, row.length - 1)].after(p);
+    p.innerHTML = `<div class="anchips wrap">${l.map(x => `<button type="button" data-k="${esc(x)}" aria-pressed="${x === k}">${esc(x)}</button>`).join('')}</div>` +
+      (i < F.parts.length - 1 ? `<div class="tlspan" role="group" aria-label="How far">${[['Only ' + n, ''], [n + ' to the end', '1']].map(([t, v]) => `<button type="button" data-span="${v}" aria-pressed="${!!v === F.span}">${esc(t)}</button>`).join('')}</div>` : '') +
+      (F.parts.bare[i] ? '<p class="hint">No chords are written in this part, so only its name will show the key.</p>' : '');
+    const row = $('tlPartL').querySelectorAll('.tlpr');
+    row[i].after(p);
   }
-  const count = () => { const n = F.cut.size; $('tlPartH').textContent = n ? plural(n, 'part') + ' left out of the files you make. The song in Drive stays whole.' : 'Untick a verse to leave it out of the files you make.' + (F.alone ? ' Tap the key beside a verse to change the key of that verse only.' : ''); };
+  // opens the keys under one verse. Was it changed to the end already? Then that is how it is changed again
+  function openPart(i) {
+    F.at = i; F.wide = false; whole(); if (i == null) return partKeys();
+    const k = F.alone[F.parts[i]], rest = F.parts.slice(i); F.span = !!k && rest.length > 1 && rest.every((n, x) => F.alone[n] === k || F.cut.has(i + x));
+    F.was = Object.assign({}, F.alone); if (F.span) rest.forEach(n => delete F.was[n]); else delete F.was[F.parts[i]]; partKeys();
+  }
+  function setPart(k) { F.alone = Object.assign({}, F.was); (F.span ? F.parts.slice(F.at) : [F.parts[F.at]]).forEach(n => { F.alone[n] = k; }); partKeys(); }
+  const DOWN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  // the key of the whole song: one row; its keys open under it
+  function whole() {
+    const s = byId(F.id), b = $('tlWhole'), keyed = type === 'c' && !!s.k; b.hidden = type !== 'c'; b.setAttribute('aria-expanded', String(!!F.wide));
+    b.innerHTML = `<span>Whole song<small>${s.k ? 'Written in ' + esc(s.k) : 'No key yet'}</small></span><b>${s.k ? esc(F.key) + DOWN : 'Set key'}</b>`;
+    $('tlKeyT').hidden = true; $('tlKey').hidden = $('tlHint').hidden = $('tlFix').hidden = !(keyed && F.wide);
+  }
+  $('tlWhole').onclick = () => { if (!byId(F.id).k) return $('tlFix').click(); F.wide = !F.wide; F.at = null; whole(); if (F.parts) partKeys(); };
+  const count = () => { const n = F.cut.size; $('tlPartH').textContent = n ? plural(n, 'part') + ' left out' : type === 'l' ? 'Tick what you will sing' : 'Tick what you will play'; };
   $('tlPartL').addEventListener('change', e => { const i = +e.target.value; if (e.target.checked) F.cut.delete(i); else F.cut.add(i); $('tlSErr').textContent = ''; count(); partKeys(); });
   $('tlPartL').addEventListener('click', e => {
     if (e.target.dataset.again) return verses(byId(F.id)); const b = e.target.closest('button'); if (!b || !F.alone) return;
-    if (b.dataset.pk) { F.at = F.at === +b.dataset.pk ? null : +b.dataset.pk; partKeys(); const p = $('tlPartL').querySelector('.tlpp'); if (p) p.scrollIntoView({ block: 'nearest' }); return; }
-    if (b.dataset.k) { F.alone[F.parts[F.at]] = b.dataset.k; partKeys(); const n = [...$('tlPartL').querySelectorAll('.tlpp [data-k]')].find(x => x.dataset.k === b.dataset.k); if (n) n.focus({ preventScroll: true }); }
+    if (b.dataset.pk) { openPart(F.at === +b.dataset.pk ? null : +b.dataset.pk); const p = $('tlPartL').querySelector('.tlpp'); if (p) p.scrollIntoView({ block: 'nearest' }); return; }
+    const at = b.dataset.k ? '[data-k="' + b.dataset.k + '"]' : '[data-span="' + b.dataset.span + '"]', k = b.dataset.k || F.alone[F.parts[F.at]] || usual(F.at);
+    if (!b.dataset.k) F.span = !!b.dataset.span; setPart(k); const n = $('tlPartL').querySelector('.tlpp ' + at); if (n) n.focus({ preventScroll: true });
   });
   const say = () => { const s = byId(F.id); hint(F.key === s.k ? 'Written in ' + s.k + '. No chords are changed.' : 'All chords move from ' + s.k + ' to ' + F.key + ' in the files you make. The song in Drive stays in ' + s.k + '.'); };
   function openSong(s) {
-    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlPartH').textContent = 'Untick a verse to leave it out of the files you make.'; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
+    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlKeyBox').classList.remove('play'); $('tlWhole').hidden = true; $('tlHint').hidden = false; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
     $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
     $('tlText').value = ''; $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;
@@ -377,7 +397,7 @@
   $('tlAdd').onclick = () => openSong(null);
   $('tlCancel').onclick = () => closeModal('tlModal');
   $('tlFix').onclick = () => { const s = byId(F.id); openSong(s); hint('Choose the key the song is written in. This is saved for everyone.'); };
-  $('tlKey').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; F.key = F.key === k && !F.play ? '' : k; F.own = !!F.key; keys(); if (F.play) { say(); if (F.parts) partKeys(); } const n = [...$('tlKey').children].find(x => x.dataset.k === k); if (n) n.focus(); };
+  $('tlKey').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; F.key = F.key === k && !F.play ? '' : k; F.own = !!F.key; keys(); if (F.play) { say(); whole(); if (F.parts) partKeys(); } const n = [...$('tlKey').children].find(x => x.dataset.k === k); if (n) n.focus(); };
   $('tlPickF').addEventListener('change', async e => {
     const f = e.target.files[0], form = F; e.target.value = ''; if (!f) return; $('tlSErr').textContent = '';
     const no = m => { if (form === F) $('tlSErr').textContent = m; };

@@ -1242,11 +1242,12 @@
       <a class="tlfix" id="tlGoo" target="_blank" rel="noopener noreferrer">Search on Google</a>
       <label for="tlText" id="tlTextL">Words and chords</label><textarea id="tlText" rows="9" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
     </div>
+    <div id="tlKeyBox"><button type="button" id="tlWhole" aria-expanded="false" hidden></button>
     <p class="lbl" id="tlKeyT">Key</p>
     <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
     <p class="hint" id="tlHint"></p>
-    <button type="button" class="tlfix" id="tlFix" hidden></button>
-    <div id="tlParts" hidden><p class="lbl" id="tlPartT">Verses</p><p class="hint" id="tlPartH" role="status"></p><div id="tlPartL" role="group" aria-labelledby="tlPartT"></div></div>
+    <button type="button" class="tlfix" id="tlFix" hidden></button></div>
+    <div id="tlParts" hidden><p class="tlcap"><span id="tlPartH" role="status"></span><span id="tlPartK">Key</span></p><div id="tlPartL" role="group" aria-label="Verses"></div></div>
     <p class="fieldmsg" id="tlSErr" role="alert"></p>
     <div class="sfoot"><button class="ghostwarn" id="tlDel" type="button" hidden>Delete</button><button id="tlCancel" type="button">Cancel</button><button class="dark" id="tlSave" type="button">Add song</button></div>
   </div>

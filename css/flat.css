@@ -540,10 +540,6 @@ html.getting{overflow:hidden}
 #p-tools .tlrow:not(:has(input:checked)) .tlk{visibility:hidden}
 #p-tools :is(.tlrow span,.tlot b) small{display:block;margin-top:2px;font-size:14px;font-weight:400;line-height:1.35;color:var(--mute)}
 @media(max-width:380px){#tlOrder .tlo:has(.tlk){display:grid;grid-template-columns:minmax(0,1fr) 44px 44px}#tlOrder .tlo:has(.tlk) .tlot{grid-area:1/1}#tlOrder .tlo:has(.tlk) .tlmv{grid-area:1/2/3/3}#tlOrder .tlo:has(.tlk) .tlx{grid-area:1/3/3/4;height:auto}#p-tools #tlOrder .tlk{grid-area:2/1;margin:-10px 0 2px 44px}}
-#tlParts .hint{margin:0 0 6px}#tlPartL .hint{padding:10px 0}
-#tlPartL:has(.tlpt){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
-:root:root #tlPartL .tlpt{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:48px;margin:0;padding:4px 0;color:var(--ink);font-size:16px;font-weight:500;line-height:1.3;cursor:pointer}
-#tlPartL .tlpt input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--acc)}#tlPartL .tlpt span{flex:1;min-width:0;overflow-wrap:anywhere}:root:root #tlPartL .tlpt:has(input:not(:checked)){color:var(--mute)}
 .tlfix{display:block;min-height:44px;margin:4px 0 0;padding:0;border:0!important;background:none!important;box-shadow:none!important;color:var(--peachink);font-weight:500;font-size:15px;text-align:left}.tlfix[hidden]{display:none}
 
 /* Song files of a Sunday (js/teamsongs.js) */
@@ -594,10 +590,21 @@ html.getting{overflow:hidden}
 .pcpost h2{font-size:25px;letter-spacing:-.02em;text-wrap:balance}
 @media(min-width:1000px){.ancard .phgrid{margin-left:-22px;margin-right:-22px}}
 
-/* the key of one verse, beside its name; its keys open under it */
-.tlpr{display:flex;align-items:center;min-width:0}.tlpr .tlpt{flex:1;min-width:0}
-:root:root #tlPartL .tlpk,:root:root #tlPartL .tlpk:hover{flex:none;width:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink);font-size:16px;font-weight:500}:root:root #tlPartL .tlpk[hidden]{display:block!important;visibility:hidden}
-#tlPartL .tlpk.on{font-weight:600;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:5px}
-.tlpp{grid-column:1/-1;margin:2px 0 10px;padding:12px 14px 4px;border-radius:6px;background:var(--soft)}.tlpp p{margin:0 0 6px;font-size:15px;font-weight:500}.tlpp p.hint{font-weight:400}
-:root:root #tlPartL .tlpp .anchips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 0!important;margin:0 -8px;padding:0;overflow:visible}:root:root #tlPartL .tlpp .anchips button{min-width:0;width:100%;margin:0;padding:0;text-align:center;justify-content:center}
-@media(max-width:380px){#tlPartL:has(.tlpt){column-gap:6px}.tlpr .tlpt{gap:8px!important}}
+/* one song: the key of the whole song, then its parts from top to bottom, each with its own key. Keys open under the row */
+#tlKeyBox.play{border-radius:6px;background:var(--card);margin-top:14px;overflow:hidden}#tlKeyBox.play:not(:has(>:not([hidden]))){display:none}
+:root:root #tlWhole,:root:root #tlWhole:hover{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:64px;padding:8px 16px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;font-size:16.5px;font-weight:500}:root:root #tlWhole[hidden]{display:none}
+#tlWhole small{display:block;font-size:14px;font-weight:400;color:var(--mute);line-height:1.35}#tlWhole b{display:inline-flex;align-items:center;gap:6px;color:var(--peachink);font-size:18px;font-weight:600}
+#tlWhole svg,.tlpk svg{flex:none;transition:transform .18s}[aria-expanded=true]>svg,#tlWhole[aria-expanded=true] svg{transform:rotate(180deg)}@media(prefers-reduced-motion:reduce){#tlWhole svg,.tlpk svg{transition:none}}
+#tlKeyBox.play #tlKey,.tlpp{background:var(--soft);border-top:1px solid var(--line)}#tlKeyBox.play #tlHint,#tlKeyBox.play #tlFix{margin:0;padding:6px 16px;width:100%;border-radius:0;background:var(--soft)!important}
+.tlcap{display:flex;justify-content:space-between;gap:12px;margin:18px 0 0;padding:0 16px 8px;font-size:14px;color:var(--mute)}
+#tlPartL:has(.tlpr){border-radius:6px;background:var(--card);overflow:hidden}#tlPartL>.hint{padding:10px 16px}#tlPartL>.tlfix{padding:0 16px}
+.tlpr{display:flex;align-items:center;min-height:52px;padding:0 6px 0 16px}.tlpr+.tlpr,.tlpp+.tlpr{border-top:1px solid var(--line)}
+:root:root #tlPartL .tlpt{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:14px;min-height:52px;margin:0;padding:4px 0;color:var(--ink);font-size:16.5px;font-weight:500;line-height:1.3;cursor:pointer}
+#tlPartL .tlpt input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--acc)}#tlPartL .tlpt span{flex:1;min-width:0;overflow-wrap:anywhere}#tlPartL .tlpt input:not(:checked)+span{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1px}
+:root:root #tlPartL .tlpk,:root:root #tlPartL .tlpk:hover{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:64px;min-height:44px;padding:0 10px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink);font-size:16.5px;font-weight:500}:root:root #tlPartL .tlpk[hidden]{visibility:hidden}
+:root:root #tlPartL .tlpk.on{font-weight:600;background:linear-gradient(var(--acc),var(--acc)) no-repeat right 10px bottom 6px/calc(100% - 20px) 2.5px}
+.tlpp{padding:4px 16px 10px}#tlKeyBox.play #tlKey{padding:4px 16px}.tlpp p.hint{margin:8px 0 2px}
+:root:root :is(.tlpp .anchips,#tlKeyBox.play #tlKey){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 0!important;margin:0;overflow:visible}:root:root #tlKeyBox.play #tlKey[hidden]{display:none}:root:root :is(.tlpp .anchips,#tlKeyBox.play #tlKey) button{min-width:0;width:100%;margin:0;padding:0;text-align:center;justify-content:center}
+.tlspan{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:8px;padding-top:4px;border-top:1px solid var(--line)}
+:root:root .tlspan button,:root:root .tlspan button:hover{min-height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:15px;font-weight:500}:root:root .tlspan button[aria-pressed=true]{color:var(--ink);font-weight:600;background:linear-gradient(var(--acc),var(--acc)) no-repeat bottom 4px left/100% 2.5px}
+@media(min-width:761px){#tlModal .sfoot{bottom:0;padding-bottom:14px}}
