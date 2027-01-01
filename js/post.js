@@ -32,7 +32,7 @@
   }
   const flush = () => [...waiting.values()].forEach(go => go());
   addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-  /* The lists of announcements and of Preacher's Corner: one short row for each post; the rest is on its own page.
+  /* The lists of announcements and of Preachers' Corner: one short row for each post; the rest is on its own page.
      r: { id, href, title, lead (the picture or face in front), lines [text], dot (new), end (a picture behind), del (with a trash button) } */
   const svg = d => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const PEN = svg('<path d="M12.5 20H21"/><path d="M16.6 3.9a2.1 2.1 0 0 1 3 3L7.5 19 3.5 20l1-4z"/>'), BIN = svg('<path d="M4 7h16M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 11v5M13.800 11v5"/>');

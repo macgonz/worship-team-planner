@@ -284,7 +284,7 @@
  #p-announce:has(#anSide:empty){grid-template-columns:minmax(0,760px)}
  .desk .dann b{font-weight:500;overflow-wrap:anywhere}.dann span,.dturn>button>span:last-child{min-width:0;overflow-wrap:anywhere}
 
- /* Preacher's Corner: one list; an open post has its comments at its side */
+ /* Preachers' Corner: one list; an open post has its comments at its side */
  #pcHome,#pcRead{max-width:none}
  #pcList{max-width:760px}
  #pcRead:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto auto auto auto 1fr;gap:0 24px;align-items:start}

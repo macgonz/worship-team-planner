@@ -1805,7 +1805,7 @@ function annFile_(me, req) {
 }
 // the same for a photo in Pastor's Corner
 function pcFile_(me, req) {
-  if (!canPC_(me)) return { ok: false, error: 'You can’t post in Preacher’s Corner.' };
+  if (!canPC_(me)) return { ok: false, error: 'You can’t post in Preachers’ Corner.' };
   return putFile_(req, PASTOR_FOLDER_ID, /^image\//, 'Add a photo.');
 }
 function putFile_(req, folder, kinds, hint) {
@@ -1933,7 +1933,7 @@ function writePC_(me, op) {
   if (op.del) {
     if (!was) return { log: [] };
     was.pics.forEach(function (f) { minTrash_(f.fid); }); sh.deleteRow(i + 2); likeDrop_(key); pccDrop_(key);
-    return { log: [was.draft ? 'Preacher’s Corner: deleted a draft' : 'Preacher’s Corner: deleted ' + was.title] };
+    return { log: [was.draft ? 'Preachers’ Corner: deleted a draft' : 'Preachers’ Corner: deleted ' + was.title] };
   }
   var title = str_(x.title, 120), text = String(x.text == null ? '' : x.text).trim(), draft = !!x.draft && !(was && !was.draft), vlog = x.kind === 'vlog'; // once posted, it stays posted
   var yt = vlog && /^[\w-]{11}$/.test(String(x.yt || '')) ? String(x.yt) : '';
@@ -1949,7 +1949,7 @@ function writePC_(me, op) {
   sh.getRange(row, 2, 1, 9).setNumberFormat('@'); sh.getRange(row, 1).setNumberFormat('d mmm yyyy, h:mm am/pm');
   sh.getRange(row, 1, 1, 10).setValues([[live ? rows[i][0] : new Date(), title, vlog ? 'Vlog' : 'Blog', text, yt ? 'https://youtu.be/' + yt : '', was ? was.by : me.name, draft ? 'Draft' : 'Published',
     pics.map(function (f) { return 'https://drive.google.com/file/d/' + f.fid + '/view'; }).join('\n'), id, JSON.stringify({ byU: was ? was.byU : me.user, yt: yt, tall: !!(yt && x.tall), pics: pics, ed: Date.now() })]]);
-  return draft ? { log: ['Preacher’s Corner: saved a draft'] } : { log: ['Preacher’s Corner: ' + (live ? 'changed ' : 'posted ') + title], push: !live };
+  return draft ? { log: ['Preachers’ Corner: saved a draft'] } : { log: ['Preachers’ Corner: ' + (live ? 'changed ' : 'posted ') + title], push: !live };
 }
 // op: { t:'pcc', put: { id, post, text } } or { t:'pcc', del: id }. Returns the log, or null when not allowed.
 function writePCC_(me, op) {
@@ -1970,7 +1970,7 @@ function writePCC_(me, op) {
   var line = [new Date(), p.title, me.name, text, str_(x.id, 40) || Utilities.getUuid().slice(0, 12), JSON.stringify({ byU: me.user, post: p.id })];
   sh.getRange(row, 1, 1, 6).setValues([line]); pccNew_(pccMap_(pccList_(rows.concat([line]))));
   if (p.byU && p.byU !== me.user) MEMO_.pushTo = (MEMO_.pushTo || []).concat([p.byU]);
-  return [(an ? 'Announcement' : 'Preacher’s Corner') + ': commented on ' + p.title];
+  return [(an ? 'Announcement' : 'Preachers’ Corner') + ': commented on ' + p.title];
 }
 
 /* ===================== likes and comments on one's own posts ===================== */
@@ -3069,7 +3069,7 @@ function notes_(u, b) {
   if (u.access === 'student') return { n: cls.length, all: cls.length, text: cls.length ? cls[0] + (cls.length > 1 ? ' (and ' + (cls.length - 1) + ' more)' : '') : '' };
   var seen = annSeen_(u.user), act = actFor_(u, b).filter(function (x) { return !x.seen; }), likes = act.filter(function (x) { return x.k === 'like' && x.w !== 'lv'; }).length;
   var occ = occText_(b), mins = minNew_(u, b, minSeen_(u.user)), anns = annNew_(u, b), pcs = pcNew_(u, b), todo = (surveysFor_(u, b).todo || []).filter(function (s) { return seen.indexOf('s.' + s.id) < 0; });
-  var items = anns.map(function (a) { return [a.at, 'New announcement: ' + a.title]; }).concat(pcs.map(function (p) { return [p.at, 'New in Preacher’s Corner: ' + p.title]; }))
+  var items = anns.map(function (a) { return [a.at, 'New announcement: ' + a.title]; }).concat(pcs.map(function (p) { return [p.at, 'New in Preachers’ Corner: ' + p.title]; }))
     .concat(act.filter(function (x) { return x.k === 'cm'; }).map(function (x) { return [x.at, x.by + ' commented on ' + x.title + ': ' + (x.text.length > 90 ? x.text.slice(0, 90).replace(/\s+\S*$/, '') + '…' : x.text)]; }))
     .concat(act.filter(function (x) { return x.w === 'lv'; }).map(function (x) { return [x.at, x.k === 'lvnew' ? x.by + ' has a new life verse' + (x.title ? ': ' + x.title : '') : x.by + (x.n > 1 ? ' and ' + (x.n - 1) + (x.n === 2 ? ' other' : ' others') : '') + ' liked your life verse']; }))
     .concat(occ && seen.indexOf(occId_()) < 0 ? [[dateOf_(occId_().slice(3)).getTime() + OCC_HOUR * 36e5, occ]] : [])
@@ -3775,7 +3775,7 @@ function admin_(me, req) {
         if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
-        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preacher’s Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
         if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
       }
     } else if (req.op === 'del') {

@@ -15,7 +15,7 @@ window.BHBC_SET = (function () {
   const who = () => { if (BHBC.online && BHBC.me && window.BHBC_AV) $('setAv').innerHTML = BHBC_AV(BHBC.me.name); };
 
   /* ---------- Notifications ---------- */
-  const news = () => '<ul>' + (BHBC.me && BHBC.me.access === 'student' ? ['New lessons', 'Class news'] : ['Announcements', 'Preacher’s Corner posts', 'Surveys', 'Comments on your posts', 'Birthdays and wedding anniversaries']).map(x => '<li>' + x + '</li>').join('') + '</ul>';
+  const news = () => '<ul>' + (BHBC.me && BHBC.me.access === 'student' ? ['New lessons', 'Class news'] : ['Announcements', 'Preachers’ Corner posts', 'Surveys', 'Comments on your posts', 'Birthdays and wedding anniversaries']).map(x => '<li>' + x + '</li>').join('') + '</ul>';
   function notif() {
     if (!BHBC.online || !BHBC.me || !window.BHBC_PUSH) return;
     const view = !!BHBC.me.viewAs, s = BHBC_PUSH.state(); $('stNt').hidden = view;

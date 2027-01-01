@@ -1,4 +1,4 @@
-/* The Notifications page and the bell. Each part of the app (announcements, Preacher's Corner, Sunday School, minutes, surveys)
+/* The Notifications page and the bell. Each part of the app (announcements, Preachers' Corner, Sunday School, minutes, surveys)
    hands over its own list with BHBC_NOTE.set(name, items, mark); this file puts them together. Likes and comments on one's own
    posts come from the spreadsheet's script and are kept here.
    An item: { id, at, fresh, t (title), s: [lines], by (whose photo) or ic (icon), act (orange word), go, btns: [[word, fn]], op (which save marks it read) } */

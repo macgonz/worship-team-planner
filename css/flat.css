@@ -575,7 +575,7 @@ html.getting{overflow:hidden}
 #wmodal .wbacks button[aria-pressed=true]{border-bottom-color:var(--acc);color:inherit}
 @media (min-width:760px){.wbacks{gap:6px;overflow:visible}#wmodal .wbacks button{flex:1 1 0;min-width:0;white-space:normal;text-align:center}}
 
-/* Announcement and Preacher's Corner: a list with one short row for each post; the rest is on the page of the post */
+/* Announcement and Preachers' Corner: a list with one short row for each post; the rest is on the page of the post */
 #p-announce.one :is(.anbar,#anList),#anRead[hidden]{display:none!important}#anList,#anRead{max-width:720px}
 .card.pss{padding:0;margin:0 0 12px;overflow:hidden}.pss>h3{margin:0;padding:18px 20px 4px;font-size:15px;font-weight:600}
 .psr{display:flex;align-items:center;position:relative}.psr+.psr::before{content:"";position:absolute;top:0;left:78px;right:20px;height:1px;background:var(--line)}
