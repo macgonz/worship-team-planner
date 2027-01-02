@@ -538,7 +538,7 @@ function readAll_() {
 
 // what a person's load depends on: the data version, the linked calendars, today's date (what Users see and which
 // surveys are open change with the date) and the person's access. The same stamp means the same load.
-var STAMP_V = 's24'; // change this when 'load' answers with something new, so phones don't keep the copy they have
+var STAMP_V = 's25'; // change this when 'load' answers with something new, so phones don't keep the copy they have
 function loadAll_(me, st) {
   st = st || stamp_(me);
   var d = loadFor_(me); d.stamp = st; d.cm = cm_(); d.wtAdd = true; return d; // wtAdd: this script lets Worship Team admins add people
@@ -700,7 +700,7 @@ function save_(me, ops, bg) {
         if (!canFin_(me)) { rejected++; return; }
         log = log.concat(writeFin_(me, op));
       } else if (op.t === 'cal' || op.t === 'callink' || op.t === 'calimport') {
-        if (!isFull_(me.access)) { rejected++; return; }
+        if (!isFull_(me.access) && !calOwn_(me, op)) { rejected++; return; }
         log = log.concat(writeCal_(me, op, info));
       } else if (op.t === 'pm') {
         if (!canPM_(me)) { rejected++; return; }
@@ -984,12 +984,12 @@ function onSheetEdit(e) {
 
 // Tabs some people get on top of the usual ones, from the "Extra tabs" column of the Access tab.
 // A Super User gets all of them.
-var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor', 'announce', 'dgroup']; // pastor: may post in Pastor's Corner; announce: may post announcements; dgroup: DGroup Leader, sees everyone's progress
+var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor', 'announce', 'calendar', 'dgroup']; // calendar: may add events, and change or delete the ones they added; pastor: may post in Pastor's Corner; announce: may post announcements; dgroup: DGroup Leader, sees everyone's progress
 function tabsOf_(v) {
   var out = [];
   String(v || '').toLowerCase().split(/[,;\/\n]+/).forEach(function (w) {
     w = w.trim();
-    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : /^announ/.test(w) ? 'announce' : /^(d ?group|disciple)/.test(w) ? 'dgroup' : '';
+    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : /^announ/.test(w) ? 'announce' : /^calendar/.test(w) ? 'calendar' : /^(d ?group|disciple)/.test(w) ? 'dgroup' : '';
     if (t && out.indexOf(t) < 0) out.push(t);
   });
   return out;
@@ -1008,8 +1008,8 @@ function ensureTabsCol_() {
     sh.getRange(2, col, last - 1, 1).setValues(vals);
   }
   sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Announcement', 'DGroup Leader', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
-    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor, Announcement, DGroup Leader (separate with commas).').build());
+    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Announcement', 'Calendar', 'DGroup Leader', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
+    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor, Announcement, Calendar, DGroup Leader (separate with commas).').build());
   accReset_();
 }
 
@@ -3328,7 +3328,7 @@ function noteMine_(me) {
 /* ===================== calendar ===================== */
 // "Calendar": church events typed in the app (or in the sheet). "Calendar Links": iCal links from
 // Google Calendar, Apple Calendar, Outlook…, read by the script and shown to everyone.
-// Everyone sees the calendar; Full Access and the Super User change it.
+// Everyone sees the calendar; Full Access and the Super User change it. People with the Calendar section add events (calOwn_).
 var CAL_HEAD = ['Date', 'End date', 'Start time', 'End time', 'Event', 'Place', 'Notes', 'Repeats', 'Repeat until', 'Added by', 'ID'];
 var LINK_HEAD = ['Name', 'Link', 'Added by', 'ID'];
 var CAL_REP = ['Weekly', 'Every 2 weeks', 'Monthly', 'Monthly (same weekday)', 'Yearly'];
@@ -3392,13 +3392,20 @@ function feed_(L, fresh) {
   }
   return out;
 }
+function canCal_(me) { return isFull_(me.access) || (me.tabs || []).indexOf('calendar') >= 0; }
+// the Calendar section: adds events, and changes or deletes only the ones this person added. Linked calendars and files stay with Full Access.
+function calOwn_(me, op) {
+  if (op.t !== 'cal' || !canCal_(me)) return false;
+  var id = String(op.del || (op.put && op.put.id) || ''), was = id ? calRead_().filter(function (e) { return e.id === id; })[0] : null;
+  return was ? nm_(was.by) === nm_(me.name) : !!op.put;
+}
 function calFor_(me, b) {
   var can = isFull_(me.access), pm = b ? b.pm.days : pmRead_().days, links = b ? b.links : linksRead_();
   // linked calendars come from their own cache, all in one call; the timer below keeps them fresh
   var keys = links.map(function (L) { return linkKey_(icsUrl_(L.url)); }), hits = {};
   if (keys.length) try { hits = CacheService.getScriptCache().getAll(keys); } catch (e) { hits = {}; }
   return {
-    can: can, oc: annSeen_(me.user).indexOf(occId_()) >= 0 ? occId_() : '', // today's birthdays and weddings, when this person has read the notice
+    can: can, add: canCal_(me), oc: annSeen_(me.user).indexOf(occId_()) >= 0 ? occId_() : '', // today's birthdays and weddings, when this person has read the notice
     events: b ? b.cal : calRead_().map(function (e) { delete e.row; return e; }),
     pm: Object.keys(pm).map(function (k) { return { k: k, note: pm[k].note }; }),
     feeds: links.map(function (L, i) {
@@ -3786,7 +3793,7 @@ function styleSchedule_(sh) {
 // The Access tab from the app: who can log in, their access level and extra sections, password resets.
 var LEVELS = { user: ['User', ''], wt: ['Admin', 'Worship Team'], ss: ['Admin', 'Sunday School Teachers'], us: ['Admin', 'Usher'], full: ['Admin', 'Full Access'], super: ['Admin', 'Super User'], student: ['User', 'Junior student'] };
 var LEVEL_NAME = { user: 'Member', wt: 'Worship Team admin', ss: 'Teaching admin', us: 'Usher admin', full: 'Full Access', super: 'Super User', student: 'Junior student' };
-var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor', announce: 'Announcement', dgroup: 'DGroup Leader' };
+var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor', announce: 'Announcement', calendar: 'Calendar', dgroup: 'DGroup Leader' };
 function adminLog_(me, lines) {
   if (!lines.length) return;
   var ls = sheet_(T_LOG), now = new Date();
@@ -3830,7 +3837,7 @@ function adminList_(noTeam, kept) {
     if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
     if (kept) cachePut_(tk, team, 21600);
   }
-  return { ok: true, people: out, team: team, nm: 1, sv: 1, st: SS_OPEN ? 1 : 0 }; // nm: a new display name goes to the schedules too, sv: a save looks by itself if someone else changed the person
+  return { ok: true, people: out, team: team, nm: 1, sv: 1, ca: 1, st: SS_OPEN ? 1 : 0 }; // ca: knows the Calendar section, nm: a new display name goes to the schedules too, sv: a save looks by itself if someone else changed the person
 }
 /* ----- a new Display Name goes everywhere ----- */
 // The app links people to the schedules by their Display Name. So when it changes (Ivan to Bro. Ivan), on the Admin tab or on the Access tab of the
@@ -3922,6 +3929,7 @@ function renameAll_(map) {
   tab(T_RULES, function (sh) { if (sh.getLastRow() >= 4) { var c = sh.getRange(4, 2), k = nm_(c.getValue()).toLowerCase(); if (map[k]) { c.setValue(map[k]); n++; } } block(sh, 2, 4, 2); });
   tab(T_PM, function (sh) { var m = heads_(sh); [['song leader*'], ['prayer leader*'], ['pm speaker*', 'speaker*']].forEach(function (h) { block(sh, 2, col_(m, h), 1, true); }); });
   tab(T_PMS, function (sh) { var c = pmCols_(sh); [c.speaker, c.song].concat(c.leaders).forEach(function (x) { block(sh, 2, x, 1); }); });
+  tab(T_CAL, function (sh) { block(sh, 2, calCols_(sh).by, 1); }); // so people keep the events they added
   // who wrote it: the name is what shows the photo beside a post or comment
   [[T_ANN, 5], [T_PC, 6], [T_PCC, 3], [T_PIC, 1], [T_VERSE, 1], [T_PRN, 8], [T_TSO, 3], [T_SURV, 3], [T_SSL, 10], [T_SSN, 4], [T_SSW, 9]].forEach(function (t) { tab(t[0], function (sh) { block(sh, 2, t[1], 1); }); });
   [[T_GRP, 2], [T_SSC, 3]].forEach(function (t) { tab(t[0], function (sh) {
@@ -3993,7 +4001,7 @@ function admin_(me, req) {
         if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
-        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner', announce: 'Announcement', dgroup: 'DGroup Leader' }[t]; }).join(', ') : 'none'));
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner', announce: 'Announcement', calendar: 'Calendar', dgroup: 'DGroup Leader' }[t]; }).join(', ') : 'none'));
         if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
       }
     } else if (req.op === 'del') {

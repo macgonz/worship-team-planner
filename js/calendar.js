@@ -7,6 +7,8 @@
   if (!(window.BHBC && BHBC.online)) return;
   const CKEY = 'bhbc-cal', FKEY = 'bhbc-calf';
   const me = () => (BHBC.me && BHBC.me.name) || '';
+  // Full Access changes everything; someone with the Calendar section adds events, and changes only the ones they added
+  const mayAdd = () => !!(cal.can || cal.add), mayEdit = e => !!(cal.can || (cal.add && e.by === me()));
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const kOf = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   const dOf = k => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d); };
@@ -136,14 +138,14 @@
     return `<div class="clband${anim ? ' anim' : ''}" id="clBand"><div><div class="clin"><h4>${esc(fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}<small>${away(d)}</small></h4>` +
       (l.length ? `<div class="clevs">${l.map((o, i) => `<div class="clev"><button type="button" class="clrow2" data-ok="${k}" data-i="${i}">${faceOf(o)}<span class="clwhat"><b>${esc(o.t)}</b>` +
         [whenOf(o), o.kind === 'feed' ? o.feed : '', o.p, o.kind === 'pm' ? o.n : ''].filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('') + rolesOf(o) + `</span></button>${joinOf(o, k)}</div>`).join('')}</div>` : '<p>Nothing on this day.</p>') +
-      (cal.can ? '<button type="button" class="linkb" id="clAddDay">Add something on this day</button>' : '') + '</div></div></div>';
+      (mayAdd() ? '<button type="button" class="linkb" id="clAddDay">Add something on this day</button>' : '') + '</div></div></div>';
   }
   const shortOf = o => o.kind === 'anniv' ? o.t.replace(/\s*wedding anniversary$/i, ' anniversary') : o.short || o.t;
   const wide = matchMedia('(min-width:1180px)'); // the open day and the month's list stand beside the month
   let first = true; // today opens by itself when there is something on it
   let early = false; // the days before today are open in the list
   function render(anim) {
-    $('clAdd').hidden = $('setCal').hidden = !cal.can;
+    $('clAdd').hidden = !mayAdd(); $('setCal').hidden = !cal.can;
     $('clMon').innerHTML = `${esc(fmt(mon, { month: 'long' }))} <small>${mon.getFullYear()}</small>`;
     drawFilters();
     const a = new Date(mon), b = new Date(mon.getFullYear(), mon.getMonth() + 1, 0), map = byDay(a, b), t = kOf(today0());
@@ -259,7 +261,7 @@
       (o.kind === 'sun' ? '<p class="hint">See the line-up in Schedules › Worship Team.</p>' : o.kind === 'pm' ? '<p class="hint">See who leads in the Schedules tab (if you have it) or on your Me tab.</p>' : '');
     $('clVJoin').innerHTML = o.kind === 'pm' && d0 >= today0() ? BHBC_JOIN.btn(o.n, 'now') : '';
     $('clVClose').classList.toggle('pri', !$('clVJoin').firstChild); // one orange button at a time
-    $('clVEdit').hidden = !(cal.can && o.ev);
+    $('clVEdit').hidden = !(o.ev && mayEdit(o.ev));
     openModal('clView', 'clVClose');
   }
   $('clVClose').onclick = () => closeModal('clView');

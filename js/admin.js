@@ -7,10 +7,10 @@
   const LV = [['user', 'Member', 'Sees own schedule'], ['wt', 'Worship Team admin', 'Edits Worship'], ['ss', 'Teaching admin', 'Edits Teaching'],
     ['us', 'Usher admin', 'Edits Ushers'], ['full', 'Full Access', 'Edits everything'], ['super', 'Super User', 'Everything + Admin'], ['student', 'Junior student', 'Sees only the Juniors class']];
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
-  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner (can post)', announce: 'Announcement (can post)', dgroup: 'DGroup Leader' };
+  const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner (can post)', announce: 'Announcement (can post)', calendar: 'Calendar', dgroup: 'DGroup Leader' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
-  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false, sv = false; // sv: the script looks by itself if someone else changed the person
-  const shown = t => t === 'pastor' ? !(window.PASTOR && PASTOR.old) : t !== 'announce' || (window.ANNS && ANNS.tab); // the sections this script knows
+  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false, sv = false, ca = false; // sv: the script looks by itself if someone else changed the person
+  const shown = t => t === 'calendar' ? ca : t === 'pastor' ? !(window.PASTOR && PASTOR.old) : t !== 'announce' || (window.ANNS && ANNS.tab); // the sections this script knows
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const inTeam = n => team.some(t => t.toLowerCase() === n.toLowerCase());
@@ -25,8 +25,8 @@
   // The last lists are kept on this device: the pages open with them at once, and the newest ones come in behind.
   const AKEY = 'bhbc-adm', viewing = () => document.body.classList.contains('viewas'), errHtml = m => `<div class="card pad"><p>${esc(m)}</p></div>`;
   let both = false, hist = null, trip = null, at = 0, turn = 0, sure = false; // trip: the request under way, at: when the lists last came in, turn: goes up with each save, sure: the list on screen is the newest
-  { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; sv = !!c.sv; hist = c.hist || null; loaded = true; } }
-  const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, sv, hist });
+  { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; ca = !!c.ca; sv = !!c.sv; hist = c.hist || null; loaded = true; } }
+  const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, ca, sv, hist });
   const drawOn = () => { if (document.body.dataset.view === 'admin') { follow(); draw(); } if (document.body.dataset.view === 'groups') drawAcc(); if (hist && document.body.dataset.view === 'logins') drawHist(); };
   // both lists in one trip; a script from before this answers with the people only, then the log-ins are asked for after it
   function fetchAll() {
@@ -34,10 +34,10 @@
     const t = turn; sure = false;
     return trip = (async () => {
       const j = await BHBC.call('admin', { op: 'list', log: 1 }); if (!j.ok) throw new Error(j.error);
-      const was = JSON.stringify([people, team, nm, st, hist]);
-      if (t === turn) { people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; sv = !!j.sv; } // a save that came in between has newer ones
+      const was = JSON.stringify([people, team, nm, st, ca, hist]);
+      if (t === turn) { people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; ca = !!j.ca; sv = !!j.sv; } // a save that came in between has newer ones
       if (j.log) hist = j.log;
-      both = !!j.log; loaded = sure = true; at = Date.now(); keep(); if (JSON.stringify([people, team, nm, st, hist]) !== was) drawOn();
+      both = !!j.log; loaded = sure = true; at = Date.now(); keep(); if (JSON.stringify([people, team, nm, st, ca, hist]) !== was) drawOn();
       return !!j.log;
     })().finally(() => { trip = null; });
   }
@@ -108,7 +108,7 @@
     };
     const LN = { user: 'Sees own schedule', wt: 'Edits the Worship schedules and uses Worship Team Tools', ss: 'Edits the Teaching schedules', us: 'Edits the Ushers schedules', full: 'Edits the Worship, Teaching and Ushers schedules', super: 'Opens and edits everything, and the Admin tab', student: 'Sees only the Juniors class' };
     box.innerHTML = '<section><h3 class="sech">Access levels</h3><div class="card">' + ['super', 'full', 'wt', 'ss', 'us', 'user', 'student'].filter(k => k !== 'student' || st).map(k => row(k, LVN[k], LN[k], people.filter(p => p.level === k))).join('') + '</div></section>' +
-      '<section><h3 class="sech">Extra sections</h3><p class="sub">Super Users have all of these too.</p><div class="card">' + Object.keys(TABN).filter(shown).map(t => row('x-' + t, TABN[t].replace(' (can post)', ''), t === 'dgroup' ? 'Sees everyone’s progress in Discipleship Groups' : /can post/.test(TABN[t]) ? 'Can post here' : 'Can open and edit this section', people.filter(p => p.level !== 'super' && p.tabs.includes(t)))).join('') + '</div></section>';
+      '<section><h3 class="sech">Extra sections</h3><p class="sub">Super Users have all of these too.</p><div class="card">' + Object.keys(TABN).filter(shown).map(t => row('x-' + t, TABN[t].replace(' (can post)', ''), t === 'dgroup' ? 'Sees everyone’s progress in Discipleship Groups' : t === 'calendar' ? 'Can add events, and change or delete the ones they added' : /can post/.test(TABN[t]) ? 'Can post here' : 'Can open and edit this section', people.filter(p => p.level !== 'super' && p.tabs.includes(t)))).join('') + '</div></section>';
     BHBC_PIC.rest(box); if (f && $(f)) $(f).focus({ preventScroll: true });
   }
   async function loadAcc() {
@@ -144,7 +144,7 @@
     $('adMeta').textContent = p ? (p.last ? 'Last log-in ' + new Date(p.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never logged in') +
       '\n' + (p.pw === 'yes' ? 'Has a password' : p.pw === 'code' ? 'Reset code not used yet' : 'No password yet') : 'They make their own password the first time they log in with this user name.';
     $('adName').value = p ? p.name : ''; $('adUser').value = p ? p.userRaw || p.user : '';
-    $('adTabs').innerHTML = Object.keys(TABN).filter(shown).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}><span>${TABN[t].replace(' (can post)', '')}${/can post/.test(TABN[t]) ? '<small>Can post</small>' : t === 'dgroup' ? '<small>Sees progress</small>' : ''}</span></label>`).join('');
+    $('adTabs').innerHTML = Object.keys(TABN).filter(shown).map(t => `<label class="adc"><input type="checkbox" value="${t}"${p && p.tabs.includes(t) ? ' checked' : ''}><span>${TABN[t].replace(' (can post)', '')}${/can post/.test(TABN[t]) ? '<small>Can post</small>' : t === 'dgroup' ? '<small>Sees progress</small>' : t === 'calendar' ? '<small>Can add events</small>' : ''}</span></label>`).join('');
     const self = p && p.user === meUser();
     $('adX').hidden = !p; $('adDel').hidden = self; $('adView').hidden = !p || self; $('adDel').textContent = p ? 'Remove ' + p.name : 'Remove'; $('adView').textContent = p ? 'View as ' + p.name : 'View as';
     $('adMsg').textContent = self ? 'This is you. You can’t remove yourself or take away your own Super User.' : '';
