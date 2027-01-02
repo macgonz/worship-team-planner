@@ -206,7 +206,7 @@
         `<details class="bjw"><summary>Verses from ${MONTH[m]} ${n - 6} to ${n - 1}</summary><ul>${week.map(k => [0, 1].map(i => { const r = READ[m][i][nth(k)]; return `<li>${reads(r, nice(r))}</li>`; }).join('')).join('')}</ul></details>`; }
     const s = state2(y, m, n);
     return head + [0, 1].map(i => { const k = place(m, n, i), r = READ[m][i][nth(n)]; return `<div class="bjr"><label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>${reads(r)}</div>`; }).join('') +
-      (ro ? '' : s === 'done' ? `<p class="bjok">${CHECK.replace(' role="img" aria-label="Finished"', ' aria-hidden="true"')}Finished</p>` : '<button type="button" class="dark bjgo" data-both="1">Mark both as read</button>');
+      (ro ? '' : s === 'done' ? `<p class="bjok">${CHECK.replace(' role="img" aria-label="Finished"', ' aria-hidden="true"')}Finished</p>` : '<button type="button" class="bjgo" data-both="1">Mark both as read</button>');
   }
   function bible(force) {
     const el = $('dgBible'), [y, tm, td] = today(), ae = document.activeElement;
