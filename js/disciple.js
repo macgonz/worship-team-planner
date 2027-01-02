@@ -185,45 +185,58 @@
   const rest = n => n === 7 || n === 14 || n === 21, nth = n => n - 1 - Math.min(3, Math.floor(n / 7)); // day of the month -> which of the 25
   const ALL = 600, place = (m, n, i) => m * 56 + (n - 1) * 2 + i;
   const today = () => { const t = new Date(); return [String(t.getFullYear()), t.getMonth(), t.getDate()]; };
-  let mon = -1, pick = null; // the month on screen; the day in the card on top, when it isn't today
+  let sel = null; // the day chosen in the calendar, [month, day]; null is today
   const ticks = y => d.bible[y] || '', on = (y, k) => ticks(y)[k] === '1', total = s => s.split('1').length - 1;
   function put(y, k, v) { const l = ticks(y).padEnd(672, '0').split(''); l[k] = v ? '1' : '0'; d.bible[y] = l.join(''); }
   const nice = s => s.replace(/-/g, '\u2060–\u2060');
-  const reads = r => open(r === '2 & 3 John' ? '2 John; 3 John' : r, 'Read', r);
-  const box = (y, m, n, i, big) => { const k = place(m, n, i), r = READ[m][i][nth(n)];
-    return `<label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>` + (big ? reads(r) : ''); };
-  function firstOpen(y) { for (let m = 0; m < 12; m++) for (let n = 1; n <= 28; n++) if (!rest(n) && !(on(y, place(m, n, 0)) && on(y, place(m, n, 1)))) return [m, n]; return null; }
+  const reads = (r, t) => open(r === '2 & 3 John' ? '2 John; 3 John' : r, t || 'Read', r);
+  // a reflection is kept with the lesson answers, under its date: 270107 is January 7, 2027
+  const day6 = (y, m, n) => y.slice(2) + String(m + 1).padStart(2, '0') + String(n).padStart(2, '0'), wrote = (y, m, n) => !!(d.ans[day6(y, m, n)] || '').trim();
+  const state2 = (y, m, n) => { if (rest(n)) return wrote(y, m, n) ? 'done' : 'ref'; const k = on(y, place(m, n, 0)) + on(y, place(m, n, 1)); return k === 2 ? 'done' : k ? 'half' : ''; };
+  const SAY = { done: 'finished', half: '1 reading left', ref: 'reflection', '': 'not read yet' };
+  function firstOpen(y, from) { for (let m = from || 0; m < 12; m++) for (let n = 1; n <= 28; n++) if (!rest(n) && state2(y, m, n) !== 'done') return [m, n]; return null; }
   const before = (a, b) => a[0] * 40 + a[1] < b[0] * 40 + b[1];
-  function bible() {
-    const el = $('dgBible'), [y, tm, td] = today(); if (mon < 0) mon = tm;
-    if (state === 'old') { el.innerHTML = oldScript('The Bible Reading Journal is'); return; }
-    const [m, n] = pick || [tm, td], isToday = m === tm && n === td, s = ticks(y), all = total(s), f = firstOpen(y);
-    const focus = el.contains(document.activeElement) && document.activeElement.dataset, back = focus && (focus.k != null ? `[data-k="${focus.k}"]` : focus.m != null ? `[data-m="${focus.m}"]` : focus.step != null ? `[data-step="${focus.step}"]` : '');
-    const inTop = back && document.activeElement.closest('.dgday');
-    const day = n > 28 ? '<p class="dgrest">No new reading today. Catch up on a reading you missed, or read a favorite passage again.</p>' : rest(n) ? '<p class="dgrest">Reflection day. Think again about a passage that spoke to you this week, or catch up on a reading you missed.</p>'
-      : `<div class="dgtwo">${box(y, m, n, 0, 1)}</div><div class="dgtwo">${box(y, m, n, 1, 1)}</div>`;
-    let rows = ''; for (let k = 1; k <= 28; k++) rows += `<li${k === td && mon === tm ? ' class="now"' : ''}><button type="button" data-day="${k}" aria-label="Show ${MONTH[mon]} ${k}">${k}</button>` + (rest(k) ? '<span class="dgref2">Reflection</span>' : box(y, mon, k, 0) + box(y, mon, k, 1)) + '</li>';
-    const mine2 = total(s.slice(mon * 56, mon * 56 + 56));
-    el.innerHTML = `<p class="dglead">Read the whole Bible in ${y}. There are two readings a day. Tick each one when you have read it.</p>
-      <div class="card dgday"><div class="dgdh"><button type="button" data-step="-1" aria-label="Day before"${m === 0 && n === 1 ? ' disabled' : ''}>‹</button><h3>${isToday ? 'Today, ' : ''}${MONTH[m]} ${n}</h3><button type="button" data-step="1" aria-label="Day after"${m === 11 && n >= 28 ? ' disabled' : ''}>›</button></div>${day}</div>
-      ${!isToday ? '<button type="button" class="dglink" data-today="1">Back to today</button>' : f && before(f, [tm, td]) ? '<button type="button" class="dglink" data-first="1">Show the first day not finished yet</button>' : ''}
-      <p class="dgnum">${all === ALL ? 'You have read the whole Bible this year.' : all + ' of ' + ALL + ' readings done'}</p>${bar(all, ALL)}
-      <div class="dgmon" role="group" aria-label="Month">${MONTH.map((x, i) => `<button type="button" data-m="${i}" aria-pressed="${i === mon}" aria-label="${x}${total(s.slice(i * 56, i * 56 + 56)) === 50 ? ', finished' : ''}">${x.slice(0, 3)}${total(s.slice(i * 56, i * 56 + 56)) === 50 ? CHECK : ''}</button>`).join('')}</div>
-      <div class="dgmh"><h3>${MONTH[mon]}</h3><span>${mine2 === 50 ? 'Finished' : mine2 + ' of 50'}</span></div>
-      <ol class="card dgrows">${rows}</ol>${ro ? ONLY : `<p class="dgsave" role="status">${esc(note)}</p>`}
-      <details class="dgabout"><summary>About this plan</summary><p>The first reading alternates between Old and New Testament books, three or four chapters a day. The Gospels are spread throughout the year.</p><p>The second reading takes you through a chapter or so of the wisdom books and Isaiah.</p><p>Each month has only 25 readings, so you have several days to think more deeply about a passage, to catch up, or to read a favorite passage again.</p><p>The list starts again every January.</p><p class="sub">Book-at-a-Time Bible Reading Plan, © 2001, 2004 Mark Bogart and Peter Mayberry. For noncommercial use.</p></details>`;
-    if (back) { const e = (el.querySelector(inTop ? '.dgday' : '.dgrows,.dgmon') || el).querySelector(back) || el.querySelector((inTop ? '.dgday ' : '') + back); if (e) e.focus({ preventScroll: true }); }
+  const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/></svg>', GO = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+  function dayCard(y, m, n, isToday) {
+    const head = `<h3>${isToday ? 'Today, ' : ''}${MONTH[m]} ${n}</h3>`;
+    if (n > 28) return head + '<p class="bjp">There is no new reading today. Catch up on a reading you missed, or read a favorite passage again.</p>';
+    if (rest(n)) { const id = day6(y, m, n), week = [6, 5, 4, 3, 2, 1].map(k => n - k);
+      return head + (ro ? ONLY : `<label class="bjl" for="bjText">Write your reflection</label><p class="bjp">Write a paragraph about the verses you read this week. What did you learn about GOD, and what will you do?</p>
+        <textarea id="bjText" data-id="${id}" rows="6" maxlength="5000">${esc(d.ans[id] || '')}</textarea><p class="sub bjs">It is saved as you write. Only you can read it in the app.</p><p class="dgsave" role="status">${esc(note)}</p>`) +
+        `<details class="bjw"><summary>Verses from ${MONTH[m]} ${n - 6} to ${n - 1}</summary><ul>${week.map(k => [0, 1].map(i => { const r = READ[m][i][nth(k)]; return `<li>${reads(r, nice(r))}</li>`; }).join('')).join('')}</ul></details>`; }
+    const s = state2(y, m, n);
+    return head + [0, 1].map(i => { const k = place(m, n, i), r = READ[m][i][nth(n)]; return `<div class="bjr"><label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>${reads(r)}</div>`; }).join('') +
+      (ro ? '' : s === 'done' ? `<p class="bjok">${CHECK.replace(' role="img" aria-label="Finished"', ' aria-hidden="true"')}Finished</p>` : '<button type="button" class="dark bjgo" data-both="1">Mark both as read</button>');
   }
-  $('dgBible').addEventListener('change', e => { const k = e.target.dataset.k; if (k == null || ro) return;
-    const y = today()[0]; put(y, +k, e.target.checked); (d.pend.bible[y] = d.pend.bible[y] || {})[k] = e.target.checked ? 1 : 0; keep(); later(900); const o = $('dgBible').querySelector('.dgabout').open; bible(); $('dgBible').querySelector('.dgabout').open = o; });
+  function bible(force) {
+    const el = $('dgBible'), [y, tm, td] = today(), ae = document.activeElement;
+    if (state === 'old') { el.innerHTML = oldScript('The Bible Reading Journal is'); return; }
+    if (!force && el.contains(ae) && ae.id === 'bjText') return; // not under the person's fingers
+    const [m, n] = sel || [tm, td], isToday = m === tm && n === td, all = total(ticks(y)), f = firstOpen(y), mine = total(ticks(y).slice(m * 56, m * 56 + 56));
+    const x = el.contains(ae) ? ae.dataset : {}, back = x.k != null ? `[data-k="${x.k}"]` : x.day ? `[data-day="${x.day}"]` : x.mon ? `[data-mon="${x.mon}"]` : x.both ? '.bjr input' : '', wide = el.querySelector('.bjw'), seen = wide && wide.open && el.dataset.at === m + '/' + n; el.dataset.at = m + '/' + n;
+    const late = f && before(f, [tm, td]) && !(f[0] === m && f[1] === n);
+    let cells = ''; for (let k = 1; k <= 28; k++) { const s = state2(y, m, k), t = m === tm && k === td; cells += `<button type="button" data-day="${k}" class="${s}${t ? ' now' : ''}" aria-pressed="${k === n}" aria-label="${MONTH[m]} ${k}, ${t ? 'today, ' : ''}${rest(k) && s === 'done' ? 'reflection written' : SAY[s]}">${k}${rest(k) ? PEN : ''}</button>`; }
+    el.innerHTML = `<div class="bj"><div class="bjc"><div class="bjh"><button type="button" data-mon="-1" aria-label="Month before"${m === 0 ? ' disabled' : ''}>${GO('m15 5-7 7 7 7')}</button><div><h2>${MONTH[m]}</h2><p>${mine} of 50 readings</p></div><button type="button" data-mon="1" aria-label="Month after"${m === 11 ? ' disabled' : ''}>${GO('m9 5 7 7-7 7')}</button></div>
+      <div class="bjg">${cells}</div><div class="bjk" aria-hidden="true"><span><i class="done"></i>Finished</span><span><i class="half"></i>1 reading left</span><span>${PEN}Reflection</span></div></div>
+      <div class="bjd"><section class="bjday">${dayCard(y, m, n, isToday)}</section>
+      ${late && !ro ? `<button type="button" class="bjcatch" data-first="1"><span><b>Catch up</b><small>${MONTH[f[0]]} ${f[1]} is not finished yet</small></span>${GO('m9 5 7 7-7 7')}</button>` : ''}${isToday ? '' : '<button type="button" class="dglink" data-today="1">Back to today</button>'}
+      <div class="bjy"><p><span>This year</span><span>${all === ALL ? 'The whole Bible' : all + ' of ' + ALL + ' readings'}</span></p>${bar(all, ALL)}</div>${ro ? (rest(n) ? '' : ONLY) : rest(n) ? '' : `<p class="dgsave" role="status">${esc(note)}</p>`}
+      <details class="dgabout"><summary>About this plan</summary><p>You read the whole Bible in a year, with two readings a day. Tick each one when you have read it.</p><p>The first reading alternates between Old and New Testament books, three or four chapters a day. The Gospels are spread throughout the year.</p><p>The second reading takes you through a chapter or so of the wisdom books and Isaiah.</p><p>Days 7, 14 and 21 are for reflection. Write a paragraph about what you have read. After day 28 there is time to catch up.</p></details></div></div>`;
+    const t = $('bjText'); if (t) tall(t); if (seen) el.querySelector('.bjw').open = true;
+    if (back) { const e = el.querySelector(back); if (e) e.focus({ preventScroll: true }); }
+  }
+  const tall = t => { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 192) + 'px'; };
+  const tick = (k, v) => { const y = today()[0]; put(y, k, v); (d.pend.bible[y] = d.pend.bible[y] || {})[k] = v ? 1 : 0; };
+  $('dgBible').addEventListener('change', e => { if (e.target.id === 'bjText') { send(); return; } const k = e.target.dataset.k; if (k == null || ro) return; tick(+k, e.target.checked); keep(); later(900); bible(); });
+  $('dgBible').addEventListener('input', e => { const t = e.target, id = t.dataset.id; if (t.id !== 'bjText' || ro) return; tall(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200);
+    const c = $('dgBible').querySelector('.bjg [aria-pressed=true]'), y = today()[0]; if (c) { c.classList.toggle('done', !!t.value.trim()); c.classList.toggle('ref', !t.value.trim()); } });
   $('dgBible').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const [, tm, td] = today(), x = b.dataset;
-    if (x.m != null) mon = +x.m;
-    else if (x.today) { pick = null; mon = tm; }
-    else if (x.first) { pick = firstOpen(today()[0]); mon = pick[0]; }
-    else if (x.day) { pick = [mon, +x.day]; bible(); $('dgBible').querySelector('.dgday').scrollIntoView({ block: 'center' }); return; }
-    else if (x.step) { let [m, n] = pick || [tm, td]; n += +x.step; if (n < 1) { m--; n = 28; } else if (n > 28 && !(m === tm && n <= td)) { m++; n = 1; } if (m < 0 || m > 11) return; pick = m === tm && n === td ? null : [m, n]; mon = m; }
-    else return; bible();
+    const b = e.target.closest('button'); if (!b) return; const [y, tm, td] = today(), x = b.dataset, [m, n] = sel || [tm, td]; if (note === 'Saved') note = '';
+    if (x.day) sel = [m, +x.day]; else if (x.today) sel = null; else if (x.first) sel = firstOpen(y);
+    else if (x.mon) { const k = m + +x.mon, f = firstOpen(y, k); sel = k === tm ? null : f && f[0] === k ? f : [k, 1]; }
+    else if (x.both) { [0, 1].forEach(i => tick(place(m, n, i), 1)); keep(); later(900); }
+    else return; if (sel && sel[0] === tm && sel[1] === td) sel = null; bible(true);
+    if (x.first || x.today) $('dgBible').querySelector('.bjh').scrollIntoView({ block: 'center' });
   });
 
   /* ---------- Individual Progress (#dgprog?p=name): how much each person has done, for Super Users and DGroup Leaders. Never the answers ---------- */
