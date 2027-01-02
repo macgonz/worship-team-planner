@@ -61,7 +61,7 @@
   const BOOK = '(?:[123] )?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Rom\\.|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Pet\\.|Jude|Revelation|Rev\\.)';
   const NUM = '\\d+(?::\\s?\\d+[ab]?)?(?:\\s?[-–]\\s?\\d+)?', REF = new RegExp(BOOK + ' ' + NUM + '(?:\\s?[,;&]\\s?(?!\\d [A-Z])' + NUM + ')*', 'g');
   const passage = r => 'https://www.biblegateway.com/passage/?version=NKJV&search=' + encodeURIComponent(r.replace(/([:,;–-]) +/g, '$1').replace(/ ?& ?/g, ';').replace(/(\d)[ab]\b/g, '$1'));
-  const refs = s => { let out = '', at = 0; s.replace(REF, (m, i) => { out += esc(s.slice(at, i)) + `<a href="${esc(passage(m))}" target="_blank" rel="noopener">${esc(m)}</a>`; at = i + m.length; return m; }); return out + esc(s.slice(at)); };
+  const refs = s => { let out = '', at = 0; s.replace(REF, (m, i) => { out += esc(s.slice(at, i)) + `<a href="${esc(passage(m))}" data-ref="${esc(m)}" target="_blank" rel="noopener">${esc(m)}</a>`; at = i + m.length; return m; }); return out + esc(s.slice(at)); };
   const words = s => refs(s).replace(/_{3,}/g, '<span class="dgblank" role="img" aria-label="blank"></span>');
   const bar = (n, of) => `<span class="dgbar" aria-hidden="true"><i style="width:${of ? Math.round(n / of * 100) : 0}%"></i></span>`;
   const count = (n, of) => of && n === of ? 'Finished' : n ? n + ' of ' + of + ' answered' : plural(of, 'question');
@@ -105,8 +105,42 @@
   const grow = t => { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 72) + 'px'; };
   $('dgStudy').addEventListener('input', e => { const t = e.target, id = t.dataset.q; if (!id || ro) return; grow(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200); });
   $('dgStudy').addEventListener('change', () => send());
-  // tapping a verse inside a question opens the verse, not the keyboard
-  $('dgStudy').addEventListener('click', e => { if (e.target.closest('label a')) e.stopPropagation(); });
+
+  /* ---------- the verses, in a window (King James Version, public domain; one file for each book in bible/) ---------- */
+  const FILES = 'Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
+  const bookOf = n => { n = n.replace('Rom.', 'Romans').replace('Pet.', 'Peter').replace('Rev.', 'Revelation').replace(/^Psalm$/, 'Psalms').replace('Song of Songs', 'Song of Solomon'); return FILES.includes(n) ? n : ''; };
+  const ONE = ['Obadiah', 'Philemon', '2 John', '3 John', 'Jude']; // one chapter: a number is a verse
+  // "Hosea 6:1-2, 5-6, 4:6" -> { book, parts: [[6,1,2],[6,5,6],[4,6,6]] }; a whole chapter has no verses, a whole book no parts. Several books are split by ";"
+  function spots(ref) {
+    return ref.split(/; (?=\d? ?[A-Z])/).map(s => {
+      const m = s.match(/^((?:[123] )?[A-Z][A-Za-z ]*?\.?)(?: (\d.*))?$/), b = m && bookOf(m[1]); if (!b) return null;
+      let ch = ONE.includes(b) ? 1 : 0; const parts = [];
+      (m[2] || '').split(/[,;&]/).map(x => x.replace(/\s+/g, '')).filter(Boolean).forEach(x => {
+        const k = x.match(/^(?:(\d+):)?(\d+)[ab]?(?:[-–](\d+))?/); if (!k) return; const from = +k[2], to = +(k[3] || k[2]);
+        if (k[1]) ch = +k[1];
+        if (ch) parts.push([ch, from, to]); else for (let c = from; c <= to; c++) parts.push([c]);
+      }); return { b, parts };
+    }).filter(Boolean);
+  }
+  const got = {}, text = b => got[b] || (got[b] = fetch('bible/' + b.replace(/ /g, '') + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete got[b]; throw e; }));
+  const shortName = b => b === 'Psalms' ? 'Psalm' : b;
+  let vwant = 0;
+  async function verses(ref, name) {
+    const n = ++vwant, list = spots(ref); $('dgVT').textContent = nice(name || ref); $('dgVN').href = passage(ref); $('dgVB').innerHTML = '<p class="sub">Loading…</p>'; $('dgVW').hidden = true;
+    openModal('dgVerse', 'dgVX'); $('dgVerse').querySelector('.sheet').scrollTop = $('dgVerse').scrollTop = 0;
+    try {
+      const all = await Promise.all(list.map(x => text(x.b))); if (n !== vwant) return;
+      let out = '', whole = []; const many = list.length > 1 || list[0].parts.length > 1 || !list[0].parts.length;
+      list.forEach((x, i) => { const B = all[i], ps = x.parts.length ? x.parts : B.map((c, k) => [k + 1]); let was = 0;
+        ps.forEach(([c, a, z]) => { const C = B[c - 1]; if (!C) return; if (a && !whole.some(w => w[0] === x.b && w[1] === c)) whole.push([x.b, c]);
+          if (was !== c && (many || !a)) out += `<h3>${esc(shortName(x.b))}${B.length > 1 ? ' ' + c : ''}</h3>`; else if (was === c) out += '<hr>'; was = c;
+          for (let v = a || 1; v <= Math.min(z || C.length, C.length); v++) out += `<p><b>${v}</b>${esc(C[v - 1])}</p>`; }); });
+      $('dgVB').innerHTML = out || '<p>This verse was not found.</p>';
+      const w = whole.length === 1 && whole[0]; $('dgVW').hidden = !w; if (w) { $('dgVW').textContent = 'Show the whole chapter'; $('dgVW').onclick = () => { vwant++; $('dgVT').textContent = shortName(w[0]) + ' ' + w[1]; $('dgVN').href = passage(shortName(w[0]) + ' ' + w[1]); $('dgVW').hidden = true; const v1 = list[0].parts[0][1]; text(w[0]).then(B => { const on = list[0].parts; $('dgVB').innerHTML = B[w[1] - 1].map((t, k) => `<p${on.some(p => k + 1 >= p[1] && k + 1 <= p[2]) ? ' class="hit"' : ''}><b>${k + 1}</b>${esc(t)}</p>`).join(''); $('dgVB').children[v1 - 1].scrollIntoView({ block: 'center' }); $('dgVX').focus({ preventScroll: true }); }); }; }
+    } catch (e) { if (n === vwant) $('dgVB').innerHTML = '<p>The verses could not be loaded. Check your internet connection, then try again.</p>'; }
+  }
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.dgp a[data-ref]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); verses(a.dataset.ref, a.dataset.name); });
+  $('dgVX').onclick = () => closeModal('dgVerse');
 
   /* ---------- the Bible Reading Journal ---------- */
   // Book-at-a-Time Bible Reading Plan, (c) 2001, 2004 Mark Bogart and Peter Mayberry. Free to reprint for noncommercial use.
@@ -131,9 +165,9 @@
   let mon = -1, pick = null; // the month on screen; the day in the card on top, when it isn't today
   const ticks = y => d.bible[y] || '', on = (y, k) => ticks(y)[k] === '1', total = s => s.split('1').length - 1;
   function put(y, k, v) { const l = ticks(y).padEnd(672, '0').split(''); l[k] = v ? '1' : '0'; d.bible[y] = l.join(''); }
-  const nice = s => s.replace(/-/g, '\u2060–\u2060'), open = s => passage(s === '2 & 3 John' ? '2 John 1;3 John 1' : s);
+  const nice = s => s.replace(/-/g, '\u2060–\u2060'), full = s => s === '2 & 3 John' ? '2 John; 3 John' : s;
   const box = (y, m, n, i, big) => { const k = place(m, n, i), r = READ[m][i][nth(n)];
-    return `<label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>` + (big ? `<a href="${esc(open(r))}" target="_blank" rel="noopener" aria-label="Read ${esc(r)}">Read</a>` : ''); };
+    return `<label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>` + (big ? `<a href="${esc(passage(full(r)))}" data-ref="${esc(full(r))}" data-name="${esc(r)}" target="_blank" rel="noopener" aria-label="Read ${esc(r)}">Read</a>` : ''); };
   function firstOpen(y) { for (let m = 0; m < 12; m++) for (let n = 1; n <= 28; n++) if (!rest(n) && !(on(y, place(m, n, 0)) && on(y, place(m, n, 1)))) return [m, n]; return null; }
   const before = (a, b) => a[0] * 40 + a[1] < b[0] * 40 + b[1];
   function bible() {
