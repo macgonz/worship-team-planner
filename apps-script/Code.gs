@@ -161,6 +161,7 @@ function handle_(req) {
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
     case 'dgget': return dgGet_(me, req);
+    case 'esv': return esv_(req);
     case 'dgsave': return dgSave_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
     case 'songedit': return songEdit_(me, req);
@@ -669,14 +670,14 @@ function save_(me, ops, bg) {
         if (!isFull_(me.access)) { rejected++; return; }
         if (op.t === 'team') { writeTeam_(op); log.push('Updated the team list'); }
         else { writeRules_(op); log.push('Updated the rules'); }
-      } else if (op.t === 'church' || op.t === 'claudeKey') {
+      } else if (op.t === 'church' || op.t === 'claudeKey' || op.t === 'esvKey') {
         if (me.access !== 'super') { rejected++; return; }
         if (op.t === 'church') { if (op.pm && !/^https:\/\/\S+$/i.test(String(op.pm).trim())) { rejected++; return; }
           writeChurch_(op); log.push('Church name / service time: ' + (op.name || 'BHBCapp') + ' · ' + (op.time || '9:00 AM') + (op.pm === undefined ? '' : op.pm ? ' · prayer meeting link set' : ' · no prayer meeting link')); }
         else {
           var pr = props_(), kv = String(op.key || '').trim();
-          if (kv) pr.setProperty('claudeKey', kv); else pr.deleteProperty('claudeKey');
-          log.push(kv ? 'Set the Claude key for meeting summaries' : 'Removed the Claude key');
+          if (kv) pr.setProperty(op.t, kv); else pr.deleteProperty(op.t);
+          log.push((kv ? 'Set' : 'Removed') + (op.t === 'esvKey' ? ' the key for the ESV Bible' : ' the Claude key for meeting summaries'));
         }
       } else if (op.t === 'meeting') {
         if (!isFull_(me.access)) { rejected++; return; }
@@ -2891,6 +2892,23 @@ function dgText_() {
   while (it.hasNext()) { var x = it.next(); if (/\.txt$/i.test(x.getName()) && (!f || x.getLastUpdated() > f.getLastUpdated())) f = x; }
   if (!f) return { v: '', t: '' };
   c = { v: f.getId() + f.getLastUpdated().getTime(), t: f.getBlob().getDataAsString('UTF-8') }; cachePut_('dgtext', c, 600); return c;
+}
+// Bible verses in the ESV, from its publisher's own free service for churches (api.esv.org). Nothing is kept here: the publisher limits copies.
+// req: { q: ['Romans 3:10', 'Genesis 3', ...] }. The key stays in this script and is never sent to a phone.
+function esv_(req) {
+  var key = props_().getProperty('esvKey'); if (!key) return { ok: false, esv: 'nokey', error: 'The ESV is not set up yet.' };
+  var q = (req.q || []).map(String).filter(function (x) { return /^(?:[123] )?[A-Z][A-Za-z ]{2,18}(?: \d{1,3}(?::\d{1,3}(?:-\d{1,3})?)?)?$/.test(x); }).slice(0, 12);
+  if (!q.length) return { ok: false, error: 'No verse was asked for.' };
+  var r, code = 0;
+  try {
+    r = UrlFetchApp.fetch('https://api.esv.org/v3/passage/text/?q=' + encodeURIComponent(q.join(';')) + '&include-passage-references=false&include-headings=false&include-footnotes=false&include-short-copyright=false&indent-paragraphs=0&indent-poetry=false',
+      { headers: { Authorization: 'Token ' + key }, muteHttpExceptions: true });
+    code = r.getResponseCode();
+  } catch (e) { console.error('esv: ' + e); }
+  if (code === 401 || code === 403) return { ok: false, esv: 'key', error: 'The ESV key does not work.' };
+  var j = code === 200 ? json_(r.getContentText(), {}) : {};
+  if (!j.passages || !j.passages.length) return { ok: false, esv: 'busy', error: 'The ESV could not be reached.' };
+  return { ok: true, passages: j.passages };
 }
 // req: { have: the version of the lessons this phone keeps }
 function dgGet_(me, req) {

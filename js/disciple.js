@@ -60,7 +60,7 @@
   // every Bible reference opens that passage
   const BOOK = '(?:[123] )?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Rom\\.|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Pet\\.|Jude|Revelation|Rev\\.)';
   const NUM = '\\d+(?::\\s?\\d+[ab]?)?(?:\\s?[-–]\\s?\\d+)?', REF = new RegExp(BOOK + ' ' + NUM + '(?:\\s?[,;&]\\s?(?!\\d [A-Z])' + NUM + ')*', 'g');
-  const passage = r => 'https://www.biblegateway.com/passage/?version=NKJV&search=' + encodeURIComponent(r.replace(/([:,;–-]) +/g, '$1').replace(/ ?& ?/g, ';').replace(/(\d)[ab]\b/g, '$1'));
+  const passage = r => 'https://www.biblegateway.com/passage/?version=ESV&search=' + encodeURIComponent(r.replace(/([:,;–-]) +/g, '$1').replace(/ ?& ?/g, ';').replace(/(\d)[ab]\b/g, '$1'));
   const refs = s => { let out = '', at = 0; s.replace(REF, (m, i) => { out += esc(s.slice(at, i)) + `<a href="${esc(passage(m))}" data-ref="${esc(m)}" target="_blank" rel="noopener">${esc(m)}</a>`; at = i + m.length; return m; }); return out + esc(s.slice(at)); };
   const words = s => refs(s).replace(/_{3,}/g, '<span class="dgblank" role="img" aria-label="blank"></span>');
   const bar = (n, of) => `<span class="dgbar" aria-hidden="true"><i style="width:${of ? Math.round(n / of * 100) : 0}%"></i></span>`;
@@ -106,7 +106,7 @@
   $('dgStudy').addEventListener('input', e => { const t = e.target, id = t.dataset.q; if (!id || ro) return; grow(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200); });
   $('dgStudy').addEventListener('change', () => send());
 
-  /* ---------- the verses, in a window (King James Version, public domain; one file for each book in bible/) ---------- */
+  /* ---------- the verses, in a window: the ESV through the script, from its publisher's own service ---------- */
   const FILES = 'Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
   const bookOf = n => { n = n.replace('Rom.', 'Romans').replace('Pet.', 'Peter').replace('Rev.', 'Revelation').replace(/^Psalm$/, 'Psalms').replace('Song of Songs', 'Song of Solomon'); return FILES.includes(n) ? n : ''; };
   const ONE = ['Obadiah', 'Philemon', '2 John', '3 John', 'Jude']; // one chapter: a number is a verse
@@ -122,23 +122,50 @@
       }); return { b, parts };
     }).filter(Boolean);
   }
-  const got = {}, text = b => got[b] || (got[b] = fetch('bible/' + b.replace(/ /g, '') + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete got[b]; throw e; }));
-  const shortName = b => b === 'Psalms' ? 'Psalm' : b;
-  let vwant = 0;
-  async function verses(ref, name) {
-    const n = ++vwant, list = spots(ref); $('dgVT').textContent = nice(name || ref); $('dgVN').href = passage(ref); $('dgVB').innerHTML = '<p class="sub">Loading…</p>'; $('dgVW').hidden = true;
-    openModal('dgVerse', 'dgVX'); $('dgVerse').querySelector('.sheet').scrollTop = $('dgVerse').scrollTop = 0;
-    try {
-      const all = await Promise.all(list.map(x => text(x.b))); if (n !== vwant) return;
-      let out = '', whole = []; const many = list.length > 1 || list[0].parts.length > 1 || !list[0].parts.length;
-      list.forEach((x, i) => { const B = all[i], ps = x.parts.length ? x.parts : B.map((c, k) => [k + 1]); let was = 0;
-        ps.forEach(([c, a, z]) => { const C = B[c - 1]; if (!C) return; if (a && !whole.some(w => w[0] === x.b && w[1] === c)) whole.push([x.b, c]);
-          if (was !== c && (many || !a)) out += `<h3>${esc(shortName(x.b))}${B.length > 1 ? ' ' + c : ''}</h3>`; else if (was === c) out += '<hr>'; was = c;
-          for (let v = a || 1; v <= Math.min(z || C.length, C.length); v++) out += `<p><b>${v}</b>${esc(C[v - 1])}</p>`; }); });
-      $('dgVB').innerHTML = out || '<p>This verse was not found.</p>';
-      const w = whole.length === 1 && whole[0]; $('dgVW').hidden = !w; if (w) { $('dgVW').textContent = 'Show the whole chapter'; $('dgVW').onclick = () => { vwant++; $('dgVT').textContent = shortName(w[0]) + ' ' + w[1]; $('dgVN').href = passage(shortName(w[0]) + ' ' + w[1]); $('dgVW').hidden = true; const v1 = list[0].parts[0][1]; text(w[0]).then(B => { const on = list[0].parts; $('dgVB').innerHTML = B[w[1] - 1].map((t, k) => `<p${on.some(p => k + 1 >= p[1] && k + 1 <= p[2]) ? ' class="hit"' : ''}><b>${k + 1}</b>${esc(t)}</p>`).join(''); $('dgVB').children[v1 - 1].scrollIntoView({ block: 'center' }); $('dgVX').focus({ preventScroll: true }); }); }; }
-    } catch (e) { if (n === vwant) $('dgVB').innerHTML = '<p>The verses could not be loaded. Check your internet connection, then try again.</p>'; }
+  const CHAP = '50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22'.split(',').map(Number);
+  const chapters = b => CHAP[FILES.indexOf(b)], shortName = b => b === 'Psalms' ? 'Psalm' : b;
+  const title = x => shortName(x.b) + (chapters(x.b) > 1 ? ' ' + x.c : ''), query = x => x.a ? `${shortName(x.b)} ${x.c}:${x.a}${x.z > x.a ? '-' + x.z : ''}` : title(x);
+  // One page holds verses, or one chapter: the ESV's publisher allows at most half a book (or 500 verses) on a page.
+  function pages(ref) {
+    const all = spots(ref).flatMap(x => x.parts.length ? x.parts.map(([c, a, z]) => ({ b: x.b, c, a, z })) : Array.from({ length: chapters(x.b) }, (_, k) => ({ b: x.b, c: k + 1 })));
+    const some = all.filter(x => x.a); return some.length === all.length && all.length ? [all] : all.map(x => [x]);
   }
+  const kept = new Map(); // what was opened last, until the app is closed; never more than the 500 verses that may be kept
+  async function esv(page) { // -> [[verse number or '', text], ...] for each part; throws 'nokey', 'key' or 'busy'
+    const q = page.map(query), k = q.join(';'); if (kept.has(k)) return kept.get(k);
+    const j = await BHBC.call('esv', { q }); if (!j.ok) throw new Error(j.esv || 'busy');
+    const out = j.passages.map(t => { const l = t.split(/\[(\d+)\]/), v = [], tidy = x => x.split('\n').map(y => y.trim()).join('\n').replace(/\n{2,}/g, '\n').trim(); if (tidy(l[0])) v.push(['', tidy(l[0])]); for (let i = 1; i < l.length; i += 2) v.push([l[i], tidy(l[i + 1])]); return v; });
+    if (!out.length || !out.some(v => v.length)) throw new Error('busy');
+    const size = m => [...m.values()].flat().reduce((n, v) => n + v.length, 0); while (kept.size && size(kept) + out.flat().length > 500) kept.delete(kept.keys().next().value); kept.set(k, out); return out;
+  }
+  // the King James Version (public domain) is part of the app: for when the ESV can't be reached
+  const got = {}, file = b => got[b] || (got[b] = fetch('bible/' + b.replace(/ /g, '') + '.json').then(r => { if (!r.ok) throw new Error('busy'); return r.json(); }).catch(e => { delete got[b]; throw e; }));
+  const kjv = page => Promise.all(page.map(async x => { const C = (await file(x.b))[x.c - 1] || [], out = []; for (let v = x.a || 1; v <= Math.min(x.z || C.length, C.length); v++) out.push([String(v), C[v - 1]]); return out; }));
+  const WHY = { nokey: 'The ESV is not set up yet.', key: 'The ESV key does not work.', busy: 'The ESV could not be reached.' };
+  let vwant = 0, vp = null; // vp: { title, pages, at, hit }
+  function verses(ref, name) { vp = { title: nice(name || ref), pages: pages(ref), at: 0 }; openModal('dgVerse', 'dgVX'); turn(); }
+  async function turn(focus) {
+    const n = ++vwant, o = vp, page = o.pages[o.at], many = o.pages.length > 1, last = o.at === o.pages.length - 1, box = $('dgVB');
+    $('dgVT').textContent = o.title; $('dgVV').textContent = ''; $('dgVK').hidden = $('dgVC').hidden = $('dgVW').hidden = true; box.innerHTML = '<p class="sub">Loading…</p>';
+    $('dgVP').hidden = !o.at; $('dgVN').textContent = last ? 'Close' : 'Next chapter'; if (focus) $('dgVT').focus({ preventScroll: true });
+    const sheet = $('dgVerse').querySelector('.sheet'); sheet.scrollTop = $('dgVerse').scrollTop = 0;
+    let parts = null, why = '';
+    try { parts = await esv(page); } catch (e) { why = WHY[e.message] ? e.message : 'busy'; try { parts = await kjv(page); } catch (e2) { /* nothing to show */ } }
+    if (n !== vwant) return;
+    $('dgVV').textContent = !parts ? '' : why ? WHY[why] + ' This is the King James Version.' : 'English Standard Version'; $('dgVC').hidden = !parts || !!why;
+    $('dgVK').hidden = !(why === 'nokey' || why === 'key') || BHBC.me.access !== 'super';
+    if (!parts) { box.innerHTML = '<p>The verses could not be loaded. Check your internet connection, then try again.</p>'; return; }
+    let was = ''; const head = many || page.length > 1;
+    box.innerHTML = parts.map((l, i) => { const x = page[i], t = x ? title(x) : '', h = !x ? '' : head && t !== was && !(many && t === o.title) ? `<h3>${esc(t)}</h3>` : t === was ? '<hr>' : ''; was = t;
+      return h + l.map(([v, s]) => v ? `<p${o.hit && o.hit.some(y => +v >= y.a && +v <= y.z) ? ' class="hit"' : ''}><b>${v}</b>${esc(s)}</p>` : `<p class="note">${esc(s)}</p>`).join(''); }).join('');
+    const one = page[0].a && page.every(x => x.b === page[0].b && x.c === page[0].c); $('dgVW').hidden = !one;
+    if (one) $('dgVW').onclick = () => { vp = { title: title(page[0]), pages: [[{ b: page[0].b, c: page[0].c }]], at: 0, hit: page }; turn(true); };
+    const hit = box.querySelector('.hit'); if (hit) hit.scrollIntoView({ block: 'center' });
+  }
+  $('dgVN').onclick = () => { if (vp.at < vp.pages.length - 1) { vp.at++; turn(true); } else closeModal('dgVerse'); };
+  $('dgVP').onclick = () => { vp.at--; turn(true); };
+  $('dgVKGo').onclick = e => busy(e.currentTarget, 'Saving…', async () => { const key = $('dgVKey').value.trim(); if (!/^[\w-]{20,80}$/.test(key)) { $('dgVKErr').textContent = 'That does not look like a key. Copy it again from api.esv.org.'; return; }
+    const j = await BHBC.call('save', { ops: [{ t: 'esvKey', key }] }); if (!j.ok) { $('dgVKErr').textContent = j.error || 'Could not save it.'; return; } $('dgVKey').value = $('dgVKErr').textContent = ''; turn(true); }, $('dgVKErr'));
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.dgp a[data-ref]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); verses(a.dataset.ref, a.dataset.name); });
   $('dgVX').onclick = () => closeModal('dgVerse');
 
@@ -174,14 +201,14 @@
     const el = $('dgBible'), [y, tm, td] = today(); if (mon < 0) mon = tm;
     if (state === 'old') { el.innerHTML = oldScript('The Bible Reading Journal is'); return; }
     const [m, n] = pick || [tm, td], isToday = m === tm && n === td, s = ticks(y), all = total(s), f = firstOpen(y);
-    const focus = el.contains(document.activeElement) && document.activeElement.dataset, back = focus && (focus.k != null ? `[data-k="${focus.k}"]` : focus.m != null ? `[data-m="${focus.m}"]` : focus.go != null ? `[data-go="${focus.go}"]` : '');
+    const focus = el.contains(document.activeElement) && document.activeElement.dataset, back = focus && (focus.k != null ? `[data-k="${focus.k}"]` : focus.m != null ? `[data-m="${focus.m}"]` : focus.step != null ? `[data-step="${focus.step}"]` : '');
     const inTop = back && document.activeElement.closest('.dgday');
     const day = n > 28 ? '<p class="dgrest">No new reading today. Catch up on a reading you missed, or read a favorite passage again.</p>' : rest(n) ? '<p class="dgrest">Reflection day. Think again about a passage that spoke to you this week, or catch up on a reading you missed.</p>'
       : `<div class="dgtwo">${box(y, m, n, 0, 1)}</div><div class="dgtwo">${box(y, m, n, 1, 1)}</div>`;
     let rows = ''; for (let k = 1; k <= 28; k++) rows += `<li${k === td && mon === tm ? ' class="now"' : ''}><button type="button" data-day="${k}" aria-label="Show ${MONTH[mon]} ${k}">${k}</button>` + (rest(k) ? '<span class="dgref2">Reflection</span>' : box(y, mon, k, 0) + box(y, mon, k, 1)) + '</li>';
     const mine2 = total(s.slice(mon * 56, mon * 56 + 56));
     el.innerHTML = `<p class="dglead">Read the whole Bible in ${y}. There are two readings a day. Tick each one when you have read it.</p>
-      <div class="card dgday"><div class="dgdh"><button type="button" data-go="-1" aria-label="Day before"${m === 0 && n === 1 ? ' disabled' : ''}>‹</button><h3>${isToday ? 'Today, ' : ''}${MONTH[m]} ${n}</h3><button type="button" data-go="1" aria-label="Day after"${m === 11 && n >= 28 ? ' disabled' : ''}>›</button></div>${day}</div>
+      <div class="card dgday"><div class="dgdh"><button type="button" data-step="-1" aria-label="Day before"${m === 0 && n === 1 ? ' disabled' : ''}>‹</button><h3>${isToday ? 'Today, ' : ''}${MONTH[m]} ${n}</h3><button type="button" data-step="1" aria-label="Day after"${m === 11 && n >= 28 ? ' disabled' : ''}>›</button></div>${day}</div>
       ${!isToday ? '<button type="button" class="dglink" data-today="1">Back to today</button>' : f && before(f, [tm, td]) ? '<button type="button" class="dglink" data-first="1">Show the first day not finished yet</button>' : ''}
       <p class="dgnum">${all === ALL ? 'You have read the whole Bible this year.' : all + ' of ' + ALL + ' readings done'}</p>${bar(all, ALL)}
       <div class="dgmon" role="group" aria-label="Month">${MONTH.map((x, i) => `<button type="button" data-m="${i}" aria-pressed="${i === mon}" aria-label="${x}${total(s.slice(i * 56, i * 56 + 56)) === 50 ? ', finished' : ''}">${x.slice(0, 3)}${total(s.slice(i * 56, i * 56 + 56)) === 50 ? CHECK : ''}</button>`).join('')}</div>
@@ -198,7 +225,7 @@
     else if (x.today) { pick = null; mon = tm; }
     else if (x.first) { pick = firstOpen(today()[0]); mon = pick[0]; }
     else if (x.day) { pick = [mon, +x.day]; bible(); $('dgBible').querySelector('.dgday').scrollIntoView({ block: 'center' }); return; }
-    else if (x.go) { let [m, n] = pick || [tm, td]; n += +x.go; if (n < 1) { m--; n = 28; } else if (n > 28 && !(m === tm && n <= td)) { m++; n = 1; } if (m < 0 || m > 11) return; pick = m === tm && n === td ? null : [m, n]; mon = m; }
+    else if (x.step) { let [m, n] = pick || [tm, td]; n += +x.step; if (n < 1) { m--; n = 28; } else if (n > 28 && !(m === tm && n <= td)) { m++; n = 1; } if (m < 0 || m > 11) return; pick = m === tm && n === td ? null : [m, n]; mon = m; }
     else return; bible();
   });
 
