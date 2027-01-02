@@ -124,8 +124,8 @@
     }).filter(Boolean);
   }
   const chapters = b => CHAP[BOOKS.indexOf(b)], shortName = b => b === 'Psalms' ? 'Psalm' : b;
-  const title = x => shortName(x.b) + (chapters(x.b) > 1 ? ' ' + x.c : ''), name = x => x.a ? `${shortName(x.b)} ${chapters(x.b) > 1 ? x.c + ':' : ''}${x.a}${x.z > x.a ? '\u2013' + x.z : ''}` : title(x);
-  const esv = x => `https://www.bible.com/bible/59/${CODES[BOOKS.indexOf(x.b)]}.${x.c}${x.a ? '.' + x.a + (x.z > x.a ? '-' + x.z : '') : ''}.ESV`;
+  const title = x => shortName(x.b) + (chapters(x.b) > 1 ? ' ' + x.c : '');
+  const esv = x => `https://www.bible.com/bible/59/${CODES[BOOKS.indexOf(x.b)]}.${x.c}.ESV`; // bible.com opens the whole chapter
   const open = (ref, text, label) => `<a href="${esv(pages(ref)[0][0])}" data-ref="${esc(ref)}"${label ? ` data-name="${esc(label)}" aria-label="Read ${esc(label)}"` : ''} target="_blank" rel="noopener">${esc(text || ref)}</a>`;
   // one page of the window holds a question's verses, or one chapter
   function pages(ref) {
@@ -140,8 +140,9 @@
     const n = ++vwant, o = vp, page = o.pages[o.at], many = o.pages.length > 1, box = $('dgVB');
     $('dgVT').textContent = o.title; $('dgVW').hidden = true; box.innerHTML = '<p class="sub">Loading…</p>';
     $('dgVP').hidden = !o.at; $('dgVN').textContent = o.at === o.pages.length - 1 ? 'Close' : 'Next chapter'; if (focus) $('dgVT').focus({ preventScroll: true });
-    const to = (x, t) => `<a href="${esv(x)}" target="_blank" rel="noopener" aria-label="Read ${esc(name(x))} in ESV on bible.com">${esc(t)}</a>`;
-    $('dgVE').innerHTML = page.length === 1 ? to(page[0], 'Read in ESV') : '<span>Read in ESV:</span>' + page.map(x => to(x, name(x))).join('');
+    const to = (x, t) => `<a href="${esv(x)}" target="_blank" rel="noopener" aria-label="Read ${esc(title(x))} in ESV on bible.com">${esc(t)}</a>`;
+    const chs = page.filter((x, i) => page.findIndex(y => y.b === x.b && y.c === x.c) === i);
+    $('dgVE').innerHTML = chs.length === 1 ? to(chs[0], 'Read in ESV') : '<span>Read in ESV:</span>' + chs.map(x => to(x, title(x))).join('');
     $('dgVerse').querySelector('.sheet').scrollTop = $('dgVerse').scrollTop = 0;
     let parts; try { parts = await kjv(page); } catch (e) { parts = null; } if (n !== vwant) return;
     if (!parts) { box.innerHTML = '<p>The verses could not be loaded. Check your internet connection, then try again.</p>'; return; }
