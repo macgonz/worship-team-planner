@@ -161,6 +161,7 @@ function handle_(req) {
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
     case 'dgget': return dgGet_(me, req);
+    case 'dgprog': return dgProg_(me);
     case 'dgsave': return dgSave_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
     case 'songedit': return songEdit_(me, req);
@@ -980,12 +981,12 @@ function onSheetEdit(e) {
 
 // Tabs some people get on top of the usual ones, from the "Extra tabs" column of the Access tab.
 // A Super User gets all of them.
-var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor', 'announce']; // pastor: may post in Pastor's Corner; announce: may post announcements
+var EXTRA_TABS = ['schedules', 'survey', 'finance', 'meetings', 'pastor', 'announce', 'dgroup']; // pastor: may post in Pastor's Corner; announce: may post announcements; dgroup: DGroup Leader, sees everyone's progress
 function tabsOf_(v) {
   var out = [];
   String(v || '').toLowerCase().split(/[,;\/\n]+/).forEach(function (w) {
     w = w.trim();
-    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : /^announ/.test(w) ? 'announce' : '';
+    var t = /^(schedule|prayer|wednesday)/.test(w) ? 'schedules' : /^survey/.test(w) ? 'survey' : /^financ/.test(w) ? 'finance' : /^(meeting|minute)/.test(w) ? 'meetings' : /^pastor/.test(w) ? 'pastor' : /^announ/.test(w) ? 'announce' : /^(d ?group|disciple)/.test(w) ? 'dgroup' : '';
     if (t && out.indexOf(t) < 0) out.push(t);
   });
   return out;
@@ -1004,8 +1005,8 @@ function ensureTabsCol_() {
     sh.getRange(2, col, last - 1, 1).setValues(vals);
   }
   sh.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Announcement', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
-    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor, Announcement (separate with commas).').build());
+    .requireValueInList(['Schedules', 'Survey', 'Finance', 'Meetings', 'Pastor', 'Announcement', 'DGroup Leader', 'Schedules, Survey', 'Schedules, Survey, Finance'], true).setAllowInvalid(true)
+    .setHelpText('Tabs this person gets on top of the usual ones: Schedules, Survey, Finance, Meetings, Pastor, Announcement, DGroup Leader (separate with commas).').build());
   accReset_();
 }
 
@@ -2883,6 +2884,7 @@ function tsDay_(d) { return Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'
 /* ===================== Discipleship Groups: Study Lessons and the Bible Reading Journal ===================== */
 // The lessons are a text file in the private Study Lessons folder (its first line explains the marks). What a person writes or ticks
 // is kept here under their own user name and only ever sent back to that person: not to admins, and not when someone views as them.
+// Super Users and DGroup Leaders get how much each person has done (dgProg_), never what was written.
 var STUDY_FOLDER_ID = '16PdspPsFNVxxc8OmrdK3kygyyZ4HgPjf', T_DGA = 'Study Answers', T_DGB = 'Bible Reading', DG_TICKS = 672, DG_LONG = 5000;
 var DGA_HEAD = ['Name', 'Question', 'Answer', 'Updated', 'User'], DGB_HEAD = ['Name', 'Year', 'Readings done', 'Updated', 'User', 'Ticks'];
 function dgText_() {
@@ -2902,6 +2904,20 @@ function dgGet_(me, req) {
   if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { if (String(r[4]) === me.user && r[2] !== '') out.ans[String(r[1])] = String(r[2]); });
   if (b && b.getLastRow() > 1) b.getRange(2, 1, b.getLastRow() - 1, 6).getValues().forEach(function (r) { if (String(r[4]) === me.user) out.bible[String(r[1])] = String(r[5]).slice(1); });
   return out;
+}
+function canDg_(me) { return me.access === 'super' || (me.tabs || []).indexOf('dgroup') >= 0; }
+// -> people: [{ name, q: [numbers of the questions answered], b: [readings done in each month of this year], at: last saved }]
+function dgProg_(me) {
+  if (!canDg_(me)) return { ok: false, error: 'Only Super Users and DGroup Leaders can see this.' };
+  var y = Utilities.formatDate(new Date(), tz_(), 'yyyy'), by = {}, list = [], a = ss_().getSheetByName(T_DGA), b = ss_().getSheetByName(T_DGB);
+  accessRows_().forEach(function (r) { if (r.access !== 'student' && !by[r.user]) list.push(by[r.user] = { name: r.name, q: [], b: [], at: 0 }); });
+  var when = function (p, d) { if (d instanceof Date && d.getTime() > p.at) p.at = d.getTime(); };
+  if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { var p = by[String(r[4])]; if (!p) return; when(p, r[3]); if (String(r[2]).trim()) p.q.push(+r[1]); });
+  if (b && b.getLastRow() > 1) b.getRange(2, 1, b.getLastRow() - 1, 6).getValues().forEach(function (r) {
+    var p = by[String(r[4])]; if (!p) return; when(p, r[3]); if (String(r[1]) !== y) return;
+    for (var m = 0, t = String(r[5]).slice(1); m < 12; m++) p.b.push(t.substr(m * 56, 56).split('1').length - 1);
+  });
+  return { ok: true, year: y, people: list };
 }
 // req: { ans: { question: answer }, bible: { year: { place: 0|1 } } }. Only what changed is sent, so two phones of one person don't undo each other.
 function dgSave_(me, req) {
@@ -3687,7 +3703,7 @@ function styleSchedule_(sh) {
 // The Access tab from the app: who can log in, their access level and extra sections, password resets.
 var LEVELS = { user: ['User', ''], wt: ['Admin', 'Worship Team'], ss: ['Admin', 'Sunday School Teachers'], us: ['Admin', 'Usher'], full: ['Admin', 'Full Access'], super: ['Admin', 'Super User'], student: ['User', 'Junior student'] };
 var LEVEL_NAME = { user: 'Member', wt: 'Worship Team admin', ss: 'Teaching admin', us: 'Usher admin', full: 'Full Access', super: 'Super User', student: 'Junior student' };
-var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor', announce: 'Announcement' };
+var TAB_NAME = { schedules: 'Schedules', survey: 'Survey', finance: 'Finance', meetings: 'Meetings', pastor: 'Pastor', announce: 'Announcement', dgroup: 'DGroup Leader' };
 function adminLog_(me, lines) {
   if (!lines.length) return;
   var ls = sheet_(T_LOG), now = new Date();
@@ -3889,7 +3905,7 @@ function admin_(me, req) {
         if (was.user !== user) { ch.push('user name ' + was.user + ' → ' + user); endUserSessions_(was.user); annUser_(was.user, user); }
         if (was.access !== lvl) ch.push(LEVEL_NAME[was.access] + ' → ' + LEVEL_NAME[lvl]);
         var t0 = was.tabs.slice().sort().join(), t1 = lvl === 'super' ? EXTRA_TABS.slice().sort().join() : tabsOf_(vals[c.tabs - 1]).sort().join();
-        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner', announce: 'Announcement' }[t]; }).join(', ') : 'none'));
+        if (t0 !== t1) ch.push('sections ' + (t1 ? t1.split(',').map(function (t) { return { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner', announce: 'Announcement', dgroup: 'DGroup Leader' }[t]; }).join(', ') : 'none'));
         if (ch.length) log.push('Admin: changed ' + name + ': ' + ch.join('; '));
       }
     } else if (req.op === 'del') {

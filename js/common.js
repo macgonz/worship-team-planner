@@ -327,7 +327,7 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
-  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preachers’ Corner', [['pastor', 'Preachers’ Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Discipleship Groups', [['study', 'Study Lessons'], ['bible', 'Bible Reading Journal']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preachers’ Corner', [['pastor', 'Preachers’ Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Discipleship Groups', [['study', 'Study Lessons'], ['bible', 'Bible Reading Journal'], ['dgprog', 'Individual Progress']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups'], ['logins', 'Login History']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
@@ -501,6 +501,7 @@ function secBar(h) {
   $('subNav').hidden = pages.length < 2;
   $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');
   $('subNav').innerHTML = pages.map(x => `<button type="button" data-to="${x[0]}" aria-pressed="${x[0] === h}">${esc(x[1])}</button>`).join('');
+  { const n = $('subNav'), on = n.querySelector('[aria-pressed=true]'); if (on && n.scrollWidth > n.clientWidth) n.scrollLeft += on.getBoundingClientRect().right - n.getBoundingClientRect().right + 20; } // on a narrow phone: the chosen page's name is in full view
 }
 function route() {
   let h = location.hash.slice(1).split('?')[0];
@@ -533,7 +534,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.50';
+const APP_VERSION = '4.51';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'BHBC Portal, version ' + APP_VERSION;

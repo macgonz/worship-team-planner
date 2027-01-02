@@ -1,6 +1,7 @@
 /* Hopefuls tab: Discipleship Groups. Study Lessons (#study): three booklets, read and answered page by page. Bible Reading Journal (#bible):
    the whole Bible in a year, two readings a day to tick. The lessons come from a text file in the church's Drive, not from this code.
-   What a person writes or ticks is kept on the phone at once, sent to the spreadsheet right after, and only ever shown to that person. */
+   What a person writes or ticks is kept on the phone at once, sent to the spreadsheet right after, and only ever shown to that person.
+   Individual Progress (#dgprog) shows leaders how much each person has done, never what was written. */
 'use strict';
 (function () {
   const KEY = 'bhbc-dg', MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -66,7 +67,7 @@
   const count = (n, of) => of && n === of ? 'Finished' : n ? n + ' of ' + of + ' answered' : plural(of, 'question');
   const link = (b, l, p) => '#study?b=' + b + (l ? '&l=' + l : '') + (p > 1 ? '&p=' + p : '');
   const at = () => { const q = new URLSearchParams(location.hash.split('?')[1] || ''); return ['b', 'l', 'p'].map(k => +q.get(k) || 0); };
-  const PRIV = '<p class="sub dgpriv">Only you can read your answers in the app.</p>';
+  const PRIV = '<p class="sub dgpriv">Only you can read your answers in the app. Super Users and DGroup Leaders can see how many you have done.</p>';
   const blank = (t, s) => `<div class="card pad mnempty"><p>${t}</p>${s ? `<p class="sub">${s}</p>` : ''}</div>`;
 
   let shown = '';
@@ -219,9 +220,39 @@
     else return; bible();
   });
 
+  /* ---------- Individual Progress (#dgprog?p=name): how much each person has done, for Super Users and DGroup Leaders. Never the answers ---------- */
+  let prog = null, pstate = '', pasked = 0, pwho = '', find = '', pshown = '';
+  async function getProg() {
+    if (pwho !== me()) { prog = null; pstate = ''; pasked = 0; pwho = me(); find = ''; } if (!me() || Date.now() - pasked < 15000) return; pasked = Date.now(); const who = pwho;
+    try { const j = await BHBC.call('dgprog', {}); if (who !== me()) return; if (j.ok) { prog = j; pstate = ''; } else { pstate = /Unknown action/.test(j.error) ? 'old' : 'error'; pasked = 0; } }
+    catch (e) { pstate = 'error'; pasked = 0; }
+    draw();
+  }
+  const lastOn = t => { const x = new Date(t), y = new Date(); return 'Last active ' + x.getDate() + ' ' + MONTH[x.getMonth()] + (x.getFullYear() === y.getFullYear() ? '' : ' ' + x.getFullYear()); };
+  const line = (t, n, of, what) => `<small>${t}: ${n === of ? 'finished' : n + ' of ' + of + (what ? ' ' + what : '')}</small>${bar(n, of)}`;
+  function progress() {
+    const el = $('dgProg'), B = d.text ? parse() : [];
+    if (!prog || (!B.length && !loaded)) { el.innerHTML = pstate === 'old' ? oldScript('Individual Progress is') : pstate === 'error' ? blank('The progress could not be loaded.', 'Check your internet connection, then open this page again.') : blank('Loading…'); return; }
+    const all = B.flatMap(b => b.q), sum = l => l.reduce((a, b) => a + b, 0), P = prog.people.map(p => { const s = new Set(p.q.map(String)); return { p, s, q: all.filter(x => s.has(x)).length, b: sum(p.b) }; }).sort((x, y) => x.p.name.localeCompare(y.p.name));
+    const name = new URLSearchParams(location.hash.split('?')[1] || '').get('p'), one = name && P.find(x => x.p.name === name), to = x => '#dgprog?p=' + encodeURIComponent(x.p.name);
+    const moved = pshown !== (name || ''); pshown = name || '';
+    if (one) { const inB = q => q.filter(x => one.s.has(x)).length;
+      el.innerHTML = `<a class="tlback" href="#dgprog">Everyone</a><div class="dgwho">${BHBC_AVL(one.p.name)}<div><h2>${esc(one.p.name)}</h2><p>${one.p.at ? lastOn(one.p.at) : 'Not started yet'}</p></div></div>
+        ${B.length ? `<div class="dgmh"><h3>Study Lessons</h3><span>${one.q} of ${all.length} answered</span></div>` + B.map((b, i) => `<details class="card dgbk"><summary><span class="dgt"><b>Book ${i + 1}: ${esc(b.n)}</b>${(n => `<small>${n ? count(n, b.q.length) : 'Not started yet'}</small>${bar(n, b.q.length)}`)(inB(b.q))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><ul>${b.l.map(l => { const n = inB(l.q); return `<li><span>${esc(l.n)}</span><em>${n === l.q.length ? 'Finished' : n + ' of ' + l.q.length}</em></li>`; }).join('')}</ul></details>`).join('') : ''}
+        <div class="dgmh"><h3>Bible Reading ${esc(prog.year)}</h3><span>${one.b} of ${ALL} readings</span></div><div class="card dgbk"><ul>${MONTH.map((m, i) => { const n = one.p.b[i] || 0; return `<li><span>${m}</span><em>${n === 50 ? 'Finished' : n + ' of 50'}</em></li>`; }).join('')}</ul></div>`;
+    } else { const on = P.filter(x => x.q || x.b), off = P.filter(x => !x.q && !x.b);
+      if (moved || !$('dgFind')) el.innerHTML = `<p class="dglead">See how far each person is. Their answers stay private.</p><p class="dgnum">${on.length} of ${plural(P.length, 'person').replace('persons', 'people')} started</p>${bar(on.length, P.length)}<label class="vh" for="dgFind">Find a person</label><input id="dgFind" type="search" autocomplete="off" placeholder="Find a person" value="${esc(find)}"><div id="dgPeople"></div>`;
+      const f = find.trim().toLowerCase(), hit = l => l.filter(x => x.p.name.toLowerCase().includes(f)), a = hit(on), z = hit(off);
+      $('dgPeople').innerHTML = (a.length ? '<div class="card dglist dgppl">' + a.map(x => `<a href="${to(x)}">${BHBC_AVL(x.p.name)}<span class="dgt"><b>${esc(x.p.name)}</b>${all.length ? line('Study Lessons', x.q, all.length) : ''}${line('Bible Reading', x.b, ALL)}<small class="dgat">${lastOn(x.p.at)}</small></span></a>`).join('') + '</div>' : '') +
+        (z.length ? `<div class="dgmh"><h3>Not started yet</h3><span>${z.length}</span></div><div class="card dglist dgnone">${z.map(x => `<div>${BHBC_AVL(x.p.name)}<b>${esc(x.p.name)}</b></div>`).join('')}</div>` : '') + (a.length || z.length ? '' : blank('No one with that name.'));
+    }
+    if (window.BHBC_PIC) BHBC_PIC.rest(el); if (moved) scrollTo(0, 0);
+  }
+  $('dgProg').addEventListener('input', e => { if (e.target.id === 'dgFind') { find = e.target.value; progress(); } });
+
   let loaded = false;
-  function draw() { loaded = loaded || asked > 0; const v = document.body.dataset.view; if (v === 'study') study(); else if (v === 'bible') bible(); }
-  function show(e) { const v = document.body.dataset.view; if (e && e.type === 'viewchange' && note === 'Saved') note = ''; if (v !== 'study') shown = ''; if (v !== 'study' && v !== 'bible') { if (waiting()) send(); return; } mine(); if (v === 'bible' && !$('dgBible').dataset.on) { $('dgBible').dataset.on = 1; } draw(); get(); }
+  function draw() { loaded = loaded || asked > 0; const v = document.body.dataset.view; if (v === 'study') study(); else if (v === 'bible') bible(); else if (v === 'dgprog') progress(); }
+  function show(e) { const v = document.body.dataset.view; if (e && e.type === 'viewchange' && note === 'Saved') note = ''; if (v !== 'study') shown = ''; if (v !== 'dgprog') pshown = ''; if (v !== 'study' && v !== 'bible' && v !== 'dgprog') { if (waiting()) send(); return; } mine(); if (v === 'bible' && !$('dgBible').dataset.on) { $('dgBible').dataset.on = 1; } draw(); get(); if (v === 'dgprog') getProg(); }
   document.addEventListener('viewchange', show);
   document.addEventListener('bhbcdata', () => { mine(); if (waiting()) later(500); show(); });
   show();

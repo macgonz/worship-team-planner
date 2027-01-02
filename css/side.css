@@ -37,7 +37,7 @@
  :root:root body main .secbar{max-width:820px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;margin-bottom:14px;position:relative;z-index:12}
  :root:root body main .secbar[hidden]{display:none!important}
  :root:root body[data-view=month] main .secbar{max-width:1040px}
- :root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=sschool],[data-view=study],[data-view=bible],[data-view=print],[data-view=prayer]) main .secbar{max-width:720px}
+ :root:root body:is([data-view=announce],[data-view=pastor],[data-view=tools],[data-view=sschool],[data-view=study],[data-view=bible],[data-view=dgprog],[data-view=print],[data-view=prayer]) main .secbar{max-width:720px}
  #secPills{display:none}
  .sectitle:not([hidden]){display:block;padding:0;border:0;min-height:44px;text-align:left;font-size:26px!important;color:var(--ink)!important;pointer-events:none}
  .sectitle b{font-weight:600}
