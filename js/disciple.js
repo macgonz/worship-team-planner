@@ -60,7 +60,7 @@
   // every Bible reference opens that passage
   const BOOK = '(?:[123] )?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Rom\\.|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Pet\\.|Jude|Revelation|Rev\\.)';
   const NUM = '\\d+(?::\\s?\\d+[ab]?)?(?:\\s?[-–]\\s?\\d+)?', REF = new RegExp(BOOK + ' ' + NUM + '(?:\\s?[,;&]\\s?(?!\\d [A-Z])' + NUM + ')*', 'g');
-  const refs = s => { let out = '', at = 0; s.replace(REF, (m, i) => { out += esc(s.slice(at, i)) + linked(m); at = i + m.length; return m; }); return out + esc(s.slice(at)); };
+  const refs = s => { let out = '', at = 0; s.replace(REF, (m, i) => { out += esc(s.slice(at, i)) + open(m); at = i + m.length; return m; }); return out + esc(s.slice(at)); };
   const words = s => refs(s).replace(/_{3,}/g, '<span class="dgblank" role="img" aria-label="blank"></span>');
   const bar = (n, of) => `<span class="dgbar" aria-hidden="true"><i style="width:${of ? Math.round(n / of * 100) : 0}%"></i></span>`;
   const count = (n, of) => of && n === of ? 'Finished' : n ? n + ' of ' + of + ' answered' : plural(of, 'question');
@@ -82,7 +82,7 @@
       box.innerHTML = `<a class="tlback" href="#study">All booklets</a><h2 class="dgh">Book ${bi}: ${esc(b.n)}</h2>` + (n && next >= 0 ? `<p class="dgnum">${count(n, b.q.length)}</p>` : '') +
         `<div class="card dglist dgles">` + b.l.map((x, i) => { const n = done(x.q); return `<a href="${link(bi, i + 1, n && n < x.q.length ? first(x) : 1)}"><span class="dgn">${i + 1}</span><span class="dgt"><b>${esc(x.n)}</b><small>${count(n, x.q.length)}</small></span>${n === x.q.length ? CHECK : ''}</a>`; }).join('') + '</div>'; }
     else { const p = Math.min(Math.max(pi, 1), l.p.length), last = p === l.p.length, more = b.l[li];
-      box.innerHTML = `<a class="tlback" href="${link(bi)}">Book ${bi}: ${esc(b.n)}</a><article class="card dgpage"><div class="dgtop"><h2>${esc(l.n)}</h2><p>Page ${p} of ${l.p.length}</p></div><p class="dghint">Tap a verse to read it in ESV on bible.com. Come back here to write your answer.</p>${page(l.p[p - 1])}</article>
+      box.innerHTML = `<a class="tlback" href="${link(bi)}">Book ${bi}: ${esc(b.n)}</a><article class="card dgpage"><div class="dgtop"><h2>${esc(l.n)}</h2><p>Page ${p} of ${l.p.length}</p></div><p class="dghint">Tap a verse to read it here.</p>${page(l.p[p - 1])}</article>
         ${ro ? ONLY : `<p class="dgsave" role="status">${esc(note)}</p>`}<div class="dgturn">${p > 1 ? `<a href="${link(bi, li, p - 1)}">Back</a>` : '<span></span>'}${last ? more ? `<a class="go" href="${link(bi, li + 1)}">Next lesson</a>` : `<a class="go" href="${link(bi)}">Finish</a>` : `<a class="go" href="${link(bi, li, p + 1)}">Next page</a>`}</div>`;
       box.querySelectorAll('textarea').forEach(grow); }
     if (moved) scrollTo(0, 0);
@@ -105,30 +105,57 @@
   $('dgStudy').addEventListener('input', e => { const t = e.target, id = t.dataset.q; if (!id || ro) return; grow(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200); });
   $('dgStudy').addEventListener('change', () => send());
 
-  /* ---------- the verses: links to the ESV on bible.com; no Bible text is kept in the app ---------- */
+  /* ---------- the verses, in a window: King James Version (public domain; one file for each book in bible/), with a link to the ESV on bible.com ---------- */
   const BOOKS = 'Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
   const CODES = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
   const CHAP = '50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22'.split(',').map(Number);
-  const bookOf = n => BOOKS.indexOf(n.replace('Rom.', 'Romans').replace('Pet.', 'Peter').replace('Rev.', 'Revelation').replace(/^Psalm$/, 'Psalms').replace('Song of Songs', 'Song of Solomon')); // -> its place, or -1
-  const esv = (b, c, a, z) => `https://www.bible.com/bible/59/${CODES[b]}.${c}${a ? '.' + a + (z > a ? '-' + z : '') : ''}.ESV`;
-  const away = (url, text, label) => `<a href="${url}" target="_blank" rel="noopener"${label ? ` aria-label="${esc(label)}"` : ''}>${esc(text)}</a>`;
-  // "Romans 3:10, 23" -> two links, Romans 3:10 and 23: bible.com opens one passage at a time
-  function linked(ref) {
-    let b = -1, ch = 0;
-    return ref.split(/([,;&]\s*)/).map((t, i) => { if (i % 2 || !t) return esc(t);
-      const m = t.match(/^((?:[123] )?[A-Z][A-Za-z ]*?\.?)(?: (\d.*))?$/); if (m) { b = bookOf(m[1]); ch = CHAP[b] === 1 ? 1 : 0; } if (b < 0) return esc(t);
-      const k = (m ? m[2] || '' : t).replace(/\s+/g, '').match(/^(?:(\d+):)?(\d+)[ab]?(?:[-–](\d+))?/); if (k && k[1]) ch = +k[1];
-      const url = !k ? esv(b, 1) : ch ? esv(b, ch, +k[2], +(k[3] || 0)) : esv(b, +k[2]), tail = t.match(/\s*$/)[0];
-      return away(url, t.slice(0, t.length - tail.length), m ? '' : `${BOOKS[b]} ${ch ? ch + ':' : ''}${t.trim()}`) + tail; }).join('');
+  const bookOf = n => { n = n.replace('Rom.', 'Romans').replace('Pet.', 'Peter').replace('Rev.', 'Revelation').replace(/^Psalm$/, 'Psalms').replace('Song of Songs', 'Song of Solomon'); return BOOKS.includes(n) ? n : ''; };
+  const ONE = ['Obadiah', 'Philemon', '2 John', '3 John', 'Jude']; // one chapter: a number is a verse
+  // "Hosea 6:1-2, 5-6, 4:6" -> { book, parts: [[6,1,2],[6,5,6],[4,6,6]] }; a whole chapter has no verses, a whole book no parts. Several books are split by ";"
+  function spots(ref) {
+    return ref.split(/; (?=\d? ?[A-Z])/).map(s => {
+      const m = s.match(/^((?:[123] )?[A-Z][A-Za-z ]*?\.?)(?: (\d.*))?$/), b = m && bookOf(m[1]); if (!b) return null;
+      let ch = ONE.includes(b) ? 1 : 0; const parts = [];
+      (m[2] || '').split(/[,;&]/).map(x => x.replace(/\s+/g, '')).filter(Boolean).forEach(x => {
+        const k = x.match(/^(?:(\d+):)?(\d+)[ab]?(?:[-–](\d+))?/); if (!k) return; const from = +k[2], to = +(k[3] || k[2]);
+        if (k[1]) ch = +k[1];
+        if (ch) parts.push([ch, from, to]); else for (let c = from; c <= to; c++) parts.push([c]);
+      }); return { b, parts };
+    }).filter(Boolean);
   }
-  // a reading of the journal: "Genesis 3-5" -> a link for each chapter
-  function readLinks(r) {
-    if (r === '2 & 3 John') return [2, 3].map(n => away(esv(bookOf(n + ' John'), 1), n + ' John', `Read ${n} John in ESV`));
-    const m = r.match(/^(.*?)(?: (\d+)(?::(\d+)-(\d+)|-(\d+))?)?$/), b = bookOf(m[1]);
-    if (m[3]) return [away(esv(b, +m[2], +m[3], +m[4]), 'Read in ESV', `Read ${r} in ESV`)];
-    const from = +(m[2] || 1), to = +(m[5] || m[2] || CHAP[b]); if (from === to) return [away(esv(b, from), 'Read in ESV', `Read ${r} in ESV`)];
-    return Array.from({ length: to - from + 1 }, (_, k) => away(esv(b, from + k), String(from + k), `Read ${m[1]} ${from + k} in ESV`));
+  const chapters = b => CHAP[BOOKS.indexOf(b)], shortName = b => b === 'Psalms' ? 'Psalm' : b;
+  const title = x => shortName(x.b) + (chapters(x.b) > 1 ? ' ' + x.c : ''), name = x => x.a ? `${shortName(x.b)} ${chapters(x.b) > 1 ? x.c + ':' : ''}${x.a}${x.z > x.a ? '\u2013' + x.z : ''}` : title(x);
+  const esv = x => `https://www.bible.com/bible/59/${CODES[BOOKS.indexOf(x.b)]}.${x.c}${x.a ? '.' + x.a + (x.z > x.a ? '-' + x.z : '') : ''}.ESV`;
+  const open = (ref, text, label) => `<a href="${esv(pages(ref)[0][0])}" data-ref="${esc(ref)}"${label ? ` data-name="${esc(label)}" aria-label="Read ${esc(label)}"` : ''} target="_blank" rel="noopener">${esc(text || ref)}</a>`;
+  // one page of the window holds a question's verses, or one chapter
+  function pages(ref) {
+    const all = spots(ref).flatMap(x => x.parts.length ? x.parts.map(([c, a, z]) => ({ b: x.b, c, a, z })) : Array.from({ length: chapters(x.b) }, (_, k) => ({ b: x.b, c: k + 1 })));
+    return all.every(x => x.a) ? [all] : all.map(x => [x]);
   }
+  const got = {}, file = b => got[b] || (got[b] = fetch('bible/' + b.replace(/ /g, '') + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete got[b]; throw e; }));
+  const kjv = page => Promise.all(page.map(async x => { const C = (await file(x.b))[x.c - 1] || [], out = []; for (let v = x.a || 1; v <= Math.min(x.z || C.length, C.length); v++) out.push([v, C[v - 1]]); return out; }));
+  let vwant = 0, vp = null; // vp: { title, pages, at, hit }
+  function verses(ref, label) { vp = { title: nice(label || ref), pages: pages(ref), at: 0 }; openModal('dgVerse', 'dgVX'); turn(); }
+  async function turn(focus) {
+    const n = ++vwant, o = vp, page = o.pages[o.at], many = o.pages.length > 1, box = $('dgVB');
+    $('dgVT').textContent = o.title; $('dgVW').hidden = true; box.innerHTML = '<p class="sub">Loading…</p>';
+    $('dgVP').hidden = !o.at; $('dgVN').textContent = o.at === o.pages.length - 1 ? 'Close' : 'Next chapter'; if (focus) $('dgVT').focus({ preventScroll: true });
+    const to = (x, t) => `<a href="${esv(x)}" target="_blank" rel="noopener" aria-label="Read ${esc(name(x))} in ESV on bible.com">${esc(t)}</a>`;
+    $('dgVE').innerHTML = page.length === 1 ? to(page[0], 'Read in ESV') : '<span>Read in ESV:</span>' + page.map(x => to(x, name(x))).join('');
+    $('dgVerse').querySelector('.sheet').scrollTop = $('dgVerse').scrollTop = 0;
+    let parts; try { parts = await kjv(page); } catch (e) { parts = null; } if (n !== vwant) return;
+    if (!parts) { box.innerHTML = '<p>The verses could not be loaded. Check your internet connection, then try again.</p>'; return; }
+    let was = ''; const head = many || page.length > 1;
+    box.innerHTML = parts.map((l, i) => { const t = title(page[i]), h = t === was ? '<hr>' : head && !(many && t === o.title) ? `<h3>${esc(t)}</h3>` : ''; was = t;
+      return h + l.map(([v, s]) => `<p${o.hit && o.hit.some(y => v >= y.a && v <= y.z) ? ' class="hit"' : ''}><b>${v}</b>${esc(s)}</p>`).join(''); }).join('');
+    const one = page[0].a && page.every(x => x.b === page[0].b && x.c === page[0].c); $('dgVW').hidden = !one;
+    if (one) $('dgVW').onclick = () => { vp = { title: title(page[0]), pages: [[{ b: page[0].b, c: page[0].c }]], at: 0, hit: page }; turn(true); };
+    const hit = box.querySelector('.hit'); if (hit) hit.scrollIntoView({ block: 'center' });
+  }
+  $('dgVN').onclick = () => { if (vp.at < vp.pages.length - 1) { vp.at++; turn(true); } else closeModal('dgVerse'); };
+  $('dgVP').onclick = () => { vp.at--; turn(true); };
+  $('dgVX').onclick = () => closeModal('dgVerse');
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.dgp a[data-ref]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); verses(a.dataset.ref, a.dataset.name); });
 
   /* ---------- the Bible Reading Journal ---------- */
   // Book-at-a-Time Bible Reading Plan, (c) 2001, 2004 Mark Bogart and Peter Mayberry. Free to reprint for noncommercial use.
@@ -154,7 +181,7 @@
   const ticks = y => d.bible[y] || '', on = (y, k) => ticks(y)[k] === '1', total = s => s.split('1').length - 1;
   function put(y, k, v) { const l = ticks(y).padEnd(672, '0').split(''); l[k] = v ? '1' : '0'; d.bible[y] = l.join(''); }
   const nice = s => s.replace(/-/g, '\u2060–\u2060');
-  const reads = r => { const l = readLinks(r); return `<div class="dgread">${l.length > 1 ? `<span>Read in ESV${r === '2 & 3 John' ? '' : ', chapter'}:</span>` : ''}${l.join('')}</div>`; };
+  const reads = r => open(r === '2 & 3 John' ? '2 John; 3 John' : r, 'Read', r);
   const box = (y, m, n, i, big) => { const k = place(m, n, i), r = READ[m][i][nth(n)];
     return `<label class="dgtick"><input type="checkbox" data-k="${k}"${on(y, k) ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${esc(nice(r))}</span></label>` + (big ? reads(r) : ''); };
   function firstOpen(y) { for (let m = 0; m < 12; m++) for (let n = 1; n <= 28; n++) if (!rest(n) && !(on(y, place(m, n, 0)) && on(y, place(m, n, 1)))) return [m, n]; return null; }
