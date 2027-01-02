@@ -501,7 +501,6 @@ function secBar(h) {
   $('subNav').hidden = pages.length < 2;
   $('subNav').setAttribute('aria-label', sec && sec[0] || 'Page');
   $('subNav').innerHTML = pages.map(x => `<button type="button" data-to="${x[0]}" aria-pressed="${x[0] === h}">${esc(x[1])}</button>`).join('');
-  { const n = $('subNav'); n.classList.remove('fit'); n.classList.toggle('fit', n.scrollWidth > n.clientWidth + 1); } // names too wide for a phone: smaller and closer, so that all of them are in view
 }
 function route() {
   let h = location.hash.slice(1).split('?')[0];
