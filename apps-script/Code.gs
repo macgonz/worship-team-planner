@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songdel|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songname|songdel|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -161,6 +161,7 @@ function handle_(req) {
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
+    case 'songname': return songName_(me, req);
     case 'songdel': return songDel_(me, req);
     case 'tsadd': return tsAdd_(me, req);
     case 'tsget': return tsGet_(me, req);
@@ -2691,7 +2692,9 @@ function songNo_() { return { ok: false, error: 'Only Worship Team admins can us
 function songType_(req) { return req.type === 'l' ? 'l' : 'c'; }
 function songFolder_(type) { return DriveApp.getFolderById(type === 'l' ? LYRICS_FOLDER_ID : SONG_FOLDER_ID); }
 function songCache_(type) { return type === 'l' ? 'songsl1' : 'songs1'; }
-// [{ id, n: title, k: key, m: changed (ms) }], kept for six hours; fresh = look in Drive again
+// what the app keeps in a file's description: the key, and the title in the file when it was renamed
+function songNote_(type, k, o) { return [type === 'l' ? '' : 'Key: ' + k, o ? 'Title in the file: ' + o : ''].filter(Boolean).join('\n'); }
+// [{ id, n: title, k: key, m: changed (ms), o: title in the file }], kept for six hours; fresh = look in Drive again
 function songs_(type, fresh) {
   var list = fresh ? null : cacheGet_(songCache_(type));
   if (list) return list;
@@ -2702,8 +2705,10 @@ function songs_(type, fresh) {
     var f = it.next(), name = f.getName();
     if (!/\.docx$/i.test(name) || f.isTrashed()) continue;
     name = name.replace(/\.docx$/i, '');
-    var said = type === 'l' ? null : /^Key:\s*(\S*)/.exec(f.getDescription() || ''), k = type === 'l' ? '' : said ? said[1] : seed[name] || '';
-    list.push({ id: f.getId(), n: name, k: SONG_KEY.test(k) ? k : '', m: f.getLastUpdated().getTime() });
+    var note = f.getDescription() || '', was = /^Title in the file: (.+)$/m.exec(note), said = type === 'l' ? null : /^Key:[ \t]*(\S*)/m.exec(note), k = type === 'l' ? '' : said ? said[1] : seed[name] || '';
+    var s = { id: f.getId(), n: name, k: SONG_KEY.test(k) ? k : '', m: f.getLastUpdated().getTime() };
+    if (was && was[1].trim() !== name) s.o = was[1].trim(); // renamed in the app: the title that is written in the Word file
+    list.push(s);
   }
   list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
   cachePut_(songCache_(type), list, 21600);
@@ -2738,7 +2743,7 @@ function songSave_(me, req) {
       if (type === 'l') return { ok: false, error: 'Lyrics have no key.' };
       s = list.filter(function (x) { return x.id === String(req.id); })[0];
       if (!s) return { ok: false, error: 'That song is no longer in the Worship Songs folder.' };
-      DriveApp.getFileById(s.id).setDescription('Key: ' + key); s.k = key;
+      DriveApp.getFileById(s.id).setDescription(songNote_(type, key, s.o)); s.k = key; s.m = DriveApp.getFileById(s.id).getLastUpdated().getTime();
     } else {
       var name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-').replace(/\.docx$/i, ''), bytes = Utilities.base64Decode(req.data || '');
       if (!name) return { ok: false, error: 'Give the song a title.' };
@@ -2753,6 +2758,25 @@ function songSave_(me, req) {
       sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Added the ' + (type === 'l' ? 'lyrics ' : 'song ') + name]]);
     }
     cachePut_(songCache_(type), list, 21600);
+    return { ok: true, song: s };
+  } finally { lock.releaseLock(); }
+}
+// req: { type, id, name }: another title. The key is written down too, as the keys of the first songs are found by their title
+function songName_(me, req) {
+  if (!canSong_(me)) return songNo_();
+  var type = songType_(req), name = str_(req.name, 100).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').replace(/\.docx$/i, '').trim();
+  if (!name) return { ok: false, error: 'Give the song a title.' };
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var list = songs_(type, true), s = list.filter(function (x) { return x.id === String(req.id); })[0], old; // only files from the songs folders
+    if (!s) return { ok: false, error: 'That song is no longer in the folder.' };
+    if (list.some(function (x) { return x.id !== s.id && x.n.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'There is already a song named ' + name + '. Use another title.' };
+    if (s.n === name) return { ok: true, song: s };
+    old = s.n; var o = s.o || old; if (o === name) o = '';
+    try { var f = DriveApp.getFileById(s.id); f.setDescription(songNote_(type, s.k, o)); f.setName(name + '.docx'); } catch (e) { return { ok: false, error: 'Google Drive did not allow this song to be renamed. The owner of the file can rename it in Drive.' }; }
+    s.n = name; s.m = DriveApp.getFileById(s.id).getLastUpdated().getTime(); if (o) s.o = o; else delete s.o;
+    list.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; }); cachePut_(songCache_(type), list, 21600);
+    sheet_(T_LOG).insertRowsAfter(1, 1); sheet_(T_LOG).getRange(2, 1, 1, 3).setValues([[new Date(), me.name, 'Renamed the ' + (type === 'l' ? 'lyrics ' : 'song ') + old + ' to ' + name]]);
     return { ok: true, song: s };
   } finally { lock.releaseLock(); }
 }

@@ -641,3 +641,8 @@ html.getting{overflow:hidden}
  :root:root #admodal .adx button{display:block;width:100%;min-height:52px;margin:0;padding:6px 16px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font-size:16px;font-weight:500;color:var(--peachink)}:root:root #admodal .adx button[hidden]{display:none}:root:root #admodal .adx button+button{border-top:1px solid var(--line)}:root:root #admodal .adx .ghostwarn{color:var(--warn)}
  #adMsg{scroll-margin-bottom:110px}
 }
+
+/* the title of a song, with a pencil to rename it */
+.tlhead{display:flex;align-items:flex-start;gap:8px}.tlhead h2{flex:1;min-width:0;overflow-wrap:anywhere}
+:root:root #tlRen,:root:root #tlRen:hover{flex:none;width:44px;height:44px;min-width:0;min-height:44px;margin:-6px -6px 0 0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--peachink);display:grid;place-items:center}
+#tlRenBox{margin-bottom:14px}#tlRenBox .hint{margin:8px 0 0}:root:root #tlModal .tltwin{display:flex;flex-direction:row;align-items:center;gap:14px;min-height:48px;margin:6px 0 0;color:var(--ink);font-size:16px;font-weight:400;cursor:pointer}.tltwin input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--acc)}

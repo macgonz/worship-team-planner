@@ -334,7 +334,7 @@ window.SONGFILE = (function () {
       last = k;
     });
   }
-  // a song's lines in the one look; o: { name, from, to, skip, keys } (the keys, when the chords are to move)
+  // a song's lines in the one look; o: { name, was (its title in the file, when it was renamed in the app), from, to, skip, keys } (the keys, when the chords are to move)
   function read(s, pdf, o) {
     o = o || {}; const mv = o.from && o.to && o.from !== o.to ? mover(o.from, o.to) : null, raw = [], n = {}; let odd = false;
     layout(s, pdf).parts.forEach(p => p.L.forEach(l => {
@@ -344,8 +344,11 @@ window.SONGFILE = (function () {
     }));
     while (raw.length && !raw[raw.length - 1].w.length) raw.pop();
     const own = +((Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [STD])[0]), left = raw.filter(q => q.w.length && !q.l.c), x0 = left.length ? Math.min(...left.map(q => q.w[0].a)) : 0;
-    const nm = plainName(o.name || ''), first = raw.find(q => q.w.length), ft = first ? plainName(first.t) : ''; if (first && !first.ch && !first.head && ft && nm && (nm.startsWith(ft) || ft.startsWith(nm))) first.title = true;
-    if (first && !first.title && nm) raw.unshift({ l: { it: [], before: 0 }, w: (o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
+    const nm = plainName(o.name || ''), first = raw.find(q => q.w.length), ft = first ? plainName(first.t) : '', like = x => !!x && (x.startsWith(ft) || ft.startsWith(x)); let said = '';
+    if (first && !first.ch && !first.head && ft && (like(nm) || like(plainName(o.was || '')))) first.title = true;
+    // renamed: the new title takes the place of the one in the file; a key that was said there stays
+    const swap = !!(first && first.title && o.was && nm); if (swap) { said = (KEYAT.exec(first.t) || [''])[0]; raw.splice(raw.indexOf(first), 1); while (raw.length && !raw[0].w.length) raw.shift(); }
+    if (first && (swap || !first.title) && nm) raw.unshift({ l: { it: [], before: 0 }, w: ((o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name) + (said ? ' (' + said + ')' : '')).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
     split(raw); fill(raw); if (o.parts) return raw.parts; const no = (o.skip || []).map(partKey); partKeys(raw, o, mv, no); if (no.length) { const l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
@@ -532,7 +535,7 @@ window.SONGFILE = (function () {
   // files: [{ bytes, name, from, to }], from and to only when the chords are to move to another key; type: 'l' lyrics only, 'c' with chords
   async function set(files, type) { const pdf = await blankPdf(), songs = []; for (const f of files) songs.push(read(await open(f.bytes), pdf, f)); return [pdf, plan(songs, pdf, type)]; }
   // returns { pages: [{ w, h, paint(canvas, width in pixels) }], starts: [page number each song starts on], loose: [true where chords may sit a little off] }
-  const parts = async (bytes, name) => read(await open(bytes), await blankPdf(), { name, parts: true });
+  const parts = async (bytes, name, was) => read(await open(bytes), await blankPdf(), { name, was, parts: true });
   async function preview(files, type) {
     const [, p] = await set(files, type);
     return { pages: p.pages.map(q => ({ w: q.w, h: q.h, paint: (c, px) => paint(c, q, px) })), starts: p.starts, loose: p.loose };

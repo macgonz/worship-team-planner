@@ -1238,7 +1238,11 @@
 <div class="modal bs" id="tlModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tlTitle">
     <div class="grab" aria-hidden="true"></div>
-    <h2 id="tlTitle">Add a song</h2>
+    <div class="tlhead"><h2 id="tlTitle">Add a song</h2><button type="button" id="tlRen" aria-label="Rename this song" hidden></button></div>
+    <div id="tlRenBox" hidden><label for="tlNew">Song title</label>
+      <input id="tlNew" maxlength="100" autocomplete="off" enterkeyhint="done">
+      <label class="tltwin" id="tlTwinBox" hidden><input type="checkbox" id="tlTwin" checked><span id="tlTwinT"></span></label>
+      <p class="hint">The new title is for everyone. The file in Drive is renamed too.</p></div>
     <div class="seg" id="tlHow" role="group" aria-label="Add from"><button type="button" id="tlHowF" aria-pressed="true">Word file</button><button type="button" id="tlHowW" aria-pressed="false">From the web</button></div>
     <div id="tlFileBox"><p class="lbl">Word file (.docx)</p><div class="mnfl" id="tlFileRow" hidden><span class="mnf doc" id="tlFile"></span></div>
       <label class="mnup"><input type="file" id="tlPickF" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><span id="tlPickT">Choose file</span></label></div>

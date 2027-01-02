@@ -218,7 +218,7 @@
     return list.map(s => files.get(s.id).bytes);
   }
   // what the file maker needs for each song
-  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).n, keys: aloneOf(s) }; });
+  const forFile = (list, bytes) => list.map((s, i) => { const k = type === 'c' ? keyOf(s) : ''; return { bytes: bytes[i], name: s.n, was: s.o || '', from: s.k, to: k !== s.k ? k : '', skip: cutOf(s).n, keys: aloneOf(s) }; });
   const mix = () => picks.map(id => { const s = byId(id); return id + (s ? (type === 'c' ? keyOf(s) : '') + '/' + cutOf(s).n.join() + '/' + aloneOf(s).join() : ''); }).join();
   const canShare = f => !!(navigator.canShare && navigator.canShare({ files: [f] }));
   async function make(kind, btn) {
@@ -306,7 +306,24 @@
     if (!s) return; openSong(s); F.play = true; F.key = type === 'c' ? keyOf(s) : ''; $('tlSave').textContent = 'Save'; hint('');
     if (type === 'c') { $('tlFix').textContent = 'Not written in ' + s.k + '? Correct it'; keys(); if (s.k) say(); }
     $('tlKeyBox').classList.add('play'); $('tlPartK').hidden = type !== 'c' || !s.k; whole(); $('tlPartH').textContent = '';
-    $('tlParts').hidden = $('tlDel').hidden = false; verses(s);
+    $('tlParts').hidden = $('tlDel').hidden = $('tlRen').hidden = false; verses(s);
+  }
+  /* another title, for everyone: the file in Drive gets it too. The same song in the other list can be renamed with it */
+  const other = () => type === 'l' ? 'c' : 'l', twin = s => (all[other()] || []).find(x => x.n.toLowerCase() === s.n.toLowerCase());
+  const both2 = s => { const t = twin(s); $('tlTwinBox').hidden = !t; $('tlTwinT').textContent = 'Also rename it under ' + (type === 'l' ? 'With chords' : 'Lyrics only'); };
+  $('tlRen').innerHTML = PEN;
+  $('tlRen').onclick = async () => {
+    const s = byId(F.id), form = F, t = other(), by = me(); if (!s) return; F.ren = true; $('tlTitle').hidden = $('tlRen').hidden = true; $('tlRenBox').hidden = false; $('tlNew').value = s.n; $('tlTwin').checked = true; both2(s); $('tlNew').focus(); $('tlNew').setSelectionRange(s.n.length, s.n.length);
+    if (!all[t]) try { const j = await BHBC.call('songs', { type: t }); if (j.ok && by === me() && (j.type || 'c') === t) { all[t] = j.songs; store(LKEY, { me: by, songs: all }); if (form === F) both2(s); } } catch (e) { console.error(e); } // the other list wasn't opened yet
+  };
+  $('tlNew').addEventListener('input', () => { $('tlSErr').textContent = ''; });
+  $('tlNew').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('tlSave').click(); } });
+  const byName = (a, b) => a.n.localeCompare(b.n);
+  async function rename(s, t, name) {
+    const by = me(), j = await BHBC.call('songname', { type: t, id: s.id, name });
+    if (!j.ok) throw fail(/unknown action/i.test(j.error || '') ? 'Renaming needs the new script. Ask the administrator to install it.' : j.error || 'Not saved. Please try again.');
+    if (by !== me()) return false; const c = cuts[s.id], f = files.get(s.id); if (c && c.m === s.m) c.m = j.song.m; if (f && f.m === s.m) f.m = j.song.m; // only its title changed, the words are the same
+    all[t] = (all[t] || []).filter(x => x.id !== s.id).concat(j.song).sort(byName); if (t === type) songs = all[t]; store(LKEY, { me: by, songs: all }); return true;
   }
   // a song no longer needed: out of the folder in Drive, for everyone
   $('tlDel').onclick = e => {
@@ -323,7 +340,7 @@
   async function verses(s) {
     const form = F, box = $('tlPartL'); box.innerHTML = '<p class="hint" role="status">Getting the verses…</p>';
     try {
-      const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), l = await SONGFILE.parts(bytes, s.n); if (form !== F) return;
+      const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), l = await SONGFILE.parts(bytes, s.n, s.o); if (form !== F) return;
       const no = cutOf(s).n; F.parts = l; F.cut = new Set(l.map((n, i) => i).filter(i => no.includes(l[i]))); const s0 = type === 'c' && s.k; F.alone = s0 ? Object.fromEntries(Object.entries(alone[s.id] || {}).filter(([n, k]) => l.includes(n) && minor(k) === minor(s.k))) : null;
       box.innerHTML = F.parts.map((n, i) => `<div class="tlpr"><label class="tlpt"><input type="checkbox" value="${i}"${F.cut.has(i) ? '' : ' checked'}><span>${esc(n)}</span></label>${s0 ? `<button type="button" class="tlpk" data-pk="${i}" aria-expanded="false"></button>` : ''}</div>`).join('') || '<p class="hint">No verses were found in this song.</p>'; count(); partKeys();
     } catch (er) { console.error(er); if (form === F) box.innerHTML = `<p class="hint" role="alert">${esc(er.userMessage || 'The verses could not be loaded.')}</p><button type="button" class="tlfix" data-again="1">Try again</button>`; }
@@ -368,7 +385,7 @@
   const say = () => { const s = byId(F.id); hint(F.key === s.k ? 'Written in ' + s.k + '. No chords are changed.' : 'All chords move from ' + s.k + ' to ' + F.key + ' in the files you make. The song in Drive stays in ' + s.k + '.'); };
   function openSong(s) {
     F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlKeyBox').classList.remove('play'); $('tlWhole').hidden = true; $('tlHint').hidden = false; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
-    $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
+    $('tlRenBox').hidden = $('tlRen').hidden = true; $('tlTitle').hidden = false; $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
     $('tlText').value = ''; $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;
     hint(); keys(); openModal('tlModal', 'tlCancel');
@@ -424,20 +441,33 @@
   }
   const sayLyrics = (m, bytes, title) => m ? toast(m) : toastAction('Song added with chords. The lyrics were not saved.', 'Try again', async () => sayLyrics(await alsoLyrics(bytes, title), bytes, title), 12000);
   const to64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  // the key and the verses, for the files made on this device: nothing to save in Drive
+  function saved(err, quiet) {
+    const s = byId(F.id), was = cutOf(s).n.join(), k0 = keyOf(s), a0 = partsIn(aloneOf(s));
+    if (F.cut) { const x = [...F.cut].sort((a, b) => a - b); if (x.length && x.length === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
+      if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => F.parts[i]) }; else delete cuts[s.id]; }
+    if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; if (F.alone) { F.cut.forEach(i => delete F.alone[F.parts[i]]); if (Object.keys(F.alone).length) alone[s.id] = F.alone; else delete alone[s.id]; } }
+    const c = cutOf(s), a = partsIn(aloneOf(s)), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', a !== a0 ? a ? 'with ' + a : 'all in one key' : '', c.n.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
+    keepPicks(); stale(); closeModal('tlModal'); list(); order(); if (said.length && !quiet) toast(s.n + ' is ' + said.join(', ') + '.');
+    const b = [...document.querySelectorAll('#p-tools .tlk')].find(x => x.dataset.key === s.id && x.offsetParent); if (b) b.focus({ preventScroll: true }); return;
+  }
   $('tlSave').onclick = e => {
     const err = $('tlSErr'), title = $('tlSong').value.trim(); err.textContent = '';
     if (F.web && !$('tlText').value.trim()) { err.textContent = F.type === 'l' ? 'Paste the words first.' : 'Paste the words and chords first.'; $('tlText').focus(); return; }
     if (!F.id && !F.web && !F.data) { err.textContent = 'Choose the Word file.'; return; }
     if (!F.id && !title) { err.textContent = 'Give the song a title.'; $('tlSong').focus(); return; }
-    if (F.play) { // nothing to save in Drive
-      const s = byId(F.id), was = cutOf(s).n.join(), k0 = keyOf(s), a0 = partsIn(aloneOf(s));
-      if (F.cut) { const x = [...F.cut].sort((a, b) => a - b); if (x.length && x.length === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
-        if (x.length) cuts[s.id] = { m: s.m, x, n: x.map(i => F.parts[i]) }; else delete cuts[s.id]; }
-      if (type === 'c') { if (F.key === s.k) delete to[s.id]; else to[s.id] = F.key; if (F.alone) { F.cut.forEach(i => delete F.alone[F.parts[i]]); if (Object.keys(F.alone).length) alone[s.id] = F.alone; else delete alone[s.id]; } }
-      const c = cutOf(s), a = partsIn(aloneOf(s)), said = [type === 'c' && F.key !== k0 ? 'now in ' + F.key : '', a !== a0 ? a ? 'with ' + a : 'all in one key' : '', c.n.join() !== was ? c.x.length ? without(c).replace(/^W/, 'w').replace(/^\d+ parts/, m => 'with ' + m) : 'whole again' : ''].filter(Boolean);
-      keepPicks(); stale(); closeModal('tlModal'); list(); order(); if (said.length) toast(s.n + ' is ' + said.join(', ') + '.');
-      const b = [...document.querySelectorAll('#p-tools .tlk')].find(x => x.dataset.key === s.id && x.offsetParent); if (b) b.focus({ preventScroll: true }); return;
+    const name = F.ren ? $('tlNew').value.trim().replace(/\s+/g, ' ') : '', s1 = F.ren && byId(F.id);
+    if (F.ren && !name) { err.textContent = 'Give the song a title.'; $('tlNew').focus(); return; }
+    if (F.ren && F.cut && F.parts.length && F.cut.size === F.parts.length) { err.textContent = 'Keep at least one verse.'; return; }
+    if (s1 && name !== s1.n) {
+      const form = F, t = type, o = other(), w = $('tlTwin').checked && twin(s1);
+      return busy(e.currentTarget, 'Saving…', async () => {
+        if (!(await rename(s1, t, name))) return; let miss = ''; if (w) try { await rename(w, o, name); } catch (er) { console.error(er); miss = (er && er.userMessage) || 'No connection.'; }
+        if (form === F) { F.ren = false; saved(err, true); } const where = o === 'l' ? 'Lyrics only' : 'With chords';
+        $('tlSearch').value = ''; stale(); draw(); toast(miss ? 'Renamed here, but not under ' + where + '. ' + miss : 'Renamed to ' + byId(s1.id).n + (w ? ', also under ' + where : '') + '.');
+      }, err);
     }
+    if (F.play) return saved(err);
     const form = F;
     return busy(e.currentTarget, F.id ? 'Saving…' : 'Adding…', async () => {
       if (form.web) { await engine(); form.data = await SONGFILE.fromText($('tlText').value, form.type); }
