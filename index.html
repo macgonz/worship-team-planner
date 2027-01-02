@@ -1209,6 +1209,14 @@
     <footer><button id="tlPvDocx" type="button">Word file</button><button class="dark" id="tlPvPdf" type="button">PDF file</button></footer>
   </div>
 </div>
+<div class="modal tlpv" id="dgView" hidden>
+  <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="dgPvT">
+    <header><button id="dgPvX" type="button">Close</button><h2 id="dgPvT">Preview</h2><button id="dgPvZ" type="button" aria-pressed="false">Zoom in</button></header>
+    <div class="tlpvs"><p id="dgPvN"></p></div>
+    <div class="tlpages" id="dgPages" tabindex="0" aria-label="Pages"></div>
+    <footer><button class="dark" id="dgPvS" type="button">Save PDF</button></footer>
+  </div>
+</div>
 <div class="modal tlpv" id="tsView" hidden>
   <div class="tlpvin" role="dialog" aria-modal="true" aria-labelledby="tsT">
     <header><button id="tsX" type="button">Close</button><h2 id="tsT"></h2><button id="tsZ" type="button" aria-pressed="false">Zoom in</button></header>
@@ -1357,6 +1365,7 @@
 <script src="js/print.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/teamsongs.js"></script>
+<script src="js/dgpdf.js"></script>
 <script src="js/disciple.js"></script>
 <script src="js/desk.js"></script>
 <script src="js/settings.js"></script>
