@@ -1258,9 +1258,26 @@
     <div class="anchips wrap" id="tlKey" role="group" aria-label="Key"></div>
     <p class="hint" id="tlHint"></p>
     <button type="button" class="tlfix" id="tlFix" hidden></button></div>
+    <button type="button" class="tlwords" id="tlWords" hidden></button>
     <div id="tlParts" hidden><p class="tlcap"><span id="tlPartH" role="status"></span><span id="tlPartK">Key</span></p><div id="tlPartL" role="group" aria-label="Verses"></div></div>
     <p class="fieldmsg" id="tlSErr" role="alert"></p>
     <div class="sfoot"><button class="ghostwarn" id="tlDel" type="button" hidden>Delete</button><button id="tlCancel" type="button">Cancel</button><button class="dark" id="tlSave" type="button">Add song</button></div>
+  </div>
+</div>
+<div class="modal bs" id="tlEdit" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tlEdT">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="tlEdT"></h2>
+    <div class="seg" id="tlEdHow" role="group" aria-label="Show"><button type="button" id="tlEdW" aria-pressed="true">Edit</button><button type="button" id="tlEdP" aria-pressed="false">Preview</button></div>
+    <div id="tlEdBox">
+      <p class="hint" id="tlEdH"></p>
+      <div id="tlEdC" role="group" aria-label="Add a chord"></div>
+      <label class="vh" for="tlEdX" id="tlEdL">Words and chords</label><textarea id="tlEdX" spellcheck="false" autocomplete="off"></textarea>
+    </div>
+    <div id="tlEdV" hidden></div>
+    <label class="tltwin" id="tlEdTw" hidden><input type="checkbox" id="tlEdTwin"><span>Also replace the words under Lyrics only</span></label>
+    <p class="fieldmsg" id="tlEdErr" role="alert"></p>
+    <div class="sfoot"><button id="tlEdNo" type="button">Cancel</button><button class="dark" id="tlEdGo" type="button">Save</button></div>
   </div>
 </div>
 <div class="modal bs" id="grModal" hidden>

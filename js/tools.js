@@ -50,8 +50,9 @@
       if (t === 'l' && j.type !== 'l') return end('old', 'Lyrics are not switched on yet.'); // a script from before v3.57 answers with the chords
       if (by !== who) return '';
       all[t] = j.songs; store(LKEY, { me: by, songs: all });
+      let moved = false; j.songs.forEach(s => (s.p || []).forEach(o => { if ((sets[t] || []).includes(o) || to[o] || cuts[o] || alone[o]) { follow(o, s); moved = true; } })); // its words were changed on another phone
       const ids = new Set(j.songs.map(s => s.id)), had = sets[t] || [], now = had.filter(id => ids.has(id)); sets[t] = now;
-      if (t === type) use(); if (now.length !== had.length) store(PKEY, { me: by, type, picks: sets, keys: to, cuts, alone });
+      if (t === type) use(); if (moved || now.length !== had.length) store(PKEY, { me: by, type, picks: sets, keys: to, cuts, alone });
       return end('', '');
     } catch (e) { return end('fail', 'No connection. Please try again.'); }
   }
@@ -306,15 +307,87 @@
     if (!s) return; openSong(s); F.play = true; F.key = type === 'c' ? keyOf(s) : ''; $('tlSave').textContent = 'Save'; hint('');
     if (type === 'c') { $('tlFix').textContent = 'Not written in ' + s.k + '? Correct it'; keys(); if (s.k) say(); }
     $('tlKeyBox').classList.add('play'); $('tlPartK').hidden = type !== 'c' || !s.k; whole(); $('tlPartH').textContent = '';
-    $('tlParts').hidden = $('tlDel').hidden = $('tlRen').hidden = false; verses(s);
+    $('tlParts').hidden = $('tlDel').hidden = $('tlRen').hidden = $('tlWords').hidden = false; $('tlWords').innerHTML = '<span>' + (type === 'l' ? 'Edit words' : 'Edit words and chords') + '</span>' + NEXT; verses(s);
   }
+  /* the words and chords themselves, for everyone. Each chord is in brackets before the letter it is played on: that way it stays with its word */
+  const NEXT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  let E = null; const drafts = new Map(); // E: { s, type, title, was: the text as it was }; drafts: text that was not saved yet, while the app is open
+  const edErr = m => { $('tlEdErr').textContent = m || ''; if (m) $('tlEdErr').scrollIntoView({ block: 'nearest' }); };
+  async function loadOther() { // the other list may not have been opened yet
+    const t = other(), by = me(); if (all[t]) return;
+    try { const j = await BHBC.call('songs', { type: t }); if (j.ok && by === me() && (j.type || 'c') === t) { all[t] = j.songs; store(LKEY, { me: by, songs: all }); } } catch (e) { console.error(e); }
+  }
+  $('tlWords').onclick = e => { const s = byId(F.id), t = type; if (!s) return; $('tlSErr').textContent = '';
+    return busy(e.currentTarget, 'Opening…', async () => {
+      const [[bytes]] = await Promise.all([fetchAll([s]), engine()]), x = await SONGFILE.textOf(bytes, s.n, s.o); if (!F || F.id !== s.id || $('tlModal').hidden) return;
+      E = { s, type: t, title: x.title, was: x.text }; const d = drafts.get(s.id), old = d && d.m === s.m && d.text !== x.text;
+      closeModal('tlModal'); $('tlEdT').textContent = s.n; $('tlEdX').value = old ? d.text : x.text; $('tlEdL').textContent = t === 'l' ? 'Words' : 'Words and chords'; $('tlEdTwin').checked = false; $('tlEdTw').hidden = true; edErr(''); side(false);
+      $('tlEdH').innerHTML = (t === 'l' ? '' : 'Each chord is in <b>[ ]</b>, right before the letter where it is played. To add one, tap the place in the words, then tap the chord.<br>') + 'A name alone, like <b>Chorus</b>, repeats its words.';
+      if (t === 'c' && keyOf(s) !== s.k) $('tlEdH').innerHTML += '<br>This is the song in ' + esc(s.k) + ', as it is in Drive. Your files are still made in ' + esc(keyOf(s)) + '.';
+      chips(); openModal('tlEdit', 'tlEdW'); $('tlEdX').scrollTop = 0; $('tlEdX').setSelectionRange(0, 0); if (old) toast('Your changes that were not saved are still here.');
+      if (t === 'c') { const now = E; await loadOther(); if (E === now) $('tlEdTw').hidden = !twin(s); }
+    }, $('tlSErr')); };
+  // the chords of this song, to tap: on a phone the brackets are hard to find
+  function chips() {
+    const box = $('tlEdC'); box.hidden = E.type === 'l'; if (box.hidden) return; const n = new Map(); $('tlEdX').value.replace(/\[([^\[\]\s]+)\]/g, (_, c) => n.set(c, (n.get(c) || 0) + 1));
+    const l = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).filter(c => /^[A-G]/.test(c)).slice(0, 14); box.innerHTML = l.map(c => `<button type="button" data-c="${esc(c)}" aria-label="Add the chord ${esc(c)}">${esc(c)}</button>`).join('') + '<button type="button" data-c="">Other</button>';
+  }
+  $('tlEdC').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); }); // the keyboard and the place in the words stay
+  $('tlEdC').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const x = $('tlEdX'), c = b.dataset.c, i = x.selectionStart, top = x.scrollTop; x.focus({ preventScroll: true });
+    x.setRangeText('[' + c + ']', i, x.selectionEnd, 'end'); if (!c) x.setSelectionRange(i + 1, i + 1); x.scrollTop = top; x.dispatchEvent(new Event('input'));
+  };
+  $('tlEdX').addEventListener('input', () => { edErr(''); if (E) drafts.set(E.s.id, { m: E.s.m, text: $('tlEdX').value }); });
+  // what is wrong with the text, in words; '' = fine. The line with the mistake is selected
+  function amiss() {
+    const t = $('tlEdX').value; if (!t.trim()) return 'The song has no words yet.'; if (E.type === 'l') return '';
+    const w = SONGFILE.wrong(t)[0], ls = t.split('\n'), half = ls.findIndex(l => (l.match(/\[/g) || []).length !== (l.match(/\]/g) || []).length), empty = ls.findIndex(l => /\[\s*\]/.test(l)), n = w ? w.n - 1 : half >= 0 ? half : empty; if (n < 0) return '';
+    side(false); const at = ls.slice(0, n).join('\n').length + (n ? 1 : 0), x = $('tlEdX'); x.focus(); x.setSelectionRange(at, at + ls[n].length);
+    return w ? '“' + w.t + '” is not a chord. Please check line ' + (n + 1) + '.' : half >= 0 ? 'A bracket is missing in line ' + (n + 1) + '. A chord looks like [G].' : 'The brackets in line ' + (n + 1) + ' are empty. Type the chord between them.';
+  }
+  const side = v => { $('tlEdW').setAttribute('aria-pressed', String(!v)); $('tlEdP').setAttribute('aria-pressed', String(v)); $('tlEdBox').hidden = v; $('tlEdV').hidden = !v; $('tlEdV').classList.remove('big'); if (!v) $('tlEdV').innerHTML = ''; };
+  $('tlEdW').onclick = () => side(false);
+  $('tlEdP').onclick = async () => {
+    const m = amiss(); edErr(m); if (m) return; const now = E, text = $('tlEdX').value, box = $('tlEdV'); side(true); box.innerHTML = '<p class="hint" role="status">Making the preview…</p>';
+    try {
+      const p = await SONGFILE.preview([{ bytes: await SONGFILE.fromTyped(E.title, text, E.type), name: E.s.n }], E.type); if (E !== now || box.hidden) return;
+      box.innerHTML = p.pages.map((q, i) => `<canvas role="img" aria-label="Page ${i + 1}" width="0" height="0" style="aspect-ratio:${q.w}/${q.h}"></canvas>`).join('');
+      box.querySelectorAll('canvas').forEach((c, i) => p.pages[i].paint(c, Math.min(2000, c.clientWidth * Math.max(2, devicePixelRatio || 1))));
+    } catch (er) { console.error(er); if (E === now) { side(false); edErr(er.userMessage || 'The preview could not be made. Please try again.'); } }
+  };
+  $('tlEdV').addEventListener('click', e => { const c = e.target.closest('canvas'), b = $('tlEdV'); if (!c) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const n = c.getBoundingClientRect(), o = b.getBoundingClientRect(); b.scrollBy(n.left + n.width * x - (o.left + o.width / 2), n.top + n.height * y - (o.top + o.height / 2)); });
+  $('tlEdNo').onclick = () => { if ($('tlEdX').value !== E.was && !confirm('Leave without saving? Your changes to this song will be lost.')) return; drafts.delete(E.s.id); closeModal('tlEdit'); };
+  // a song that was changed is a new file in Drive: what was chosen for it on this device goes with it
+  function follow(old, s, names) {
+    Object.values(sets).concat([picks]).forEach(l => { const i = (l || []).indexOf(old); if (i >= 0) l[i] = s.id; });
+    [to, cuts, alone].forEach(o => { if (o[old]) { o[s.id] = o[old]; if (s.id !== old) delete o[old]; } });
+    const c = cuts[s.id]; if (c) { c.m = s.m; if (names) { c.n = c.n.filter(n => names.includes(n)); c.x = c.n.map(n => names.indexOf(n)); if (!c.n.length || c.n.length === names.length) delete cuts[s.id]; } }
+    if (names && alone[s.id]) { Object.keys(alone[s.id]).forEach(n => { if (!names.includes(n)) delete alone[s.id][n]; }); if (!Object.keys(alone[s.id]).length) delete alone[s.id]; }
+  }
+  async function rewrite(s, t, title, text, was) {
+    const by = me(), data = await SONGFILE.fromTyped(title, text, t), send = m => BHBC.call('songedit', { type: t, id: s.id, m, data: to64(data) }); let j = await send(s.m);
+    if (!j.ok && j.now) { // changed since: only its title, key or date? Then the words are still the ones that were opened, and it can be saved
+      const g = await BHBC.call('songfiles', { type: t, ids: [s.id] }), b = g.ok && g.files[s.id]; if (b && (was == null || (await SONGFILE.textOf(un64(b), j.now.n, j.now.o)).text === was)) j = await send(j.now.m); }
+    if (!j.ok && /someone else/.test(j.error || '') && by === me()) { asked[t] = false; if (t === type) get(); } // the newest list, for when the song is opened again
+    if (!j.ok) throw fail(/unknown action/i.test(j.error || '') ? 'Changing a song needs the new script. Ask the administrator to install it. Your text is kept until you close the app.' : j.error || 'Not saved. Please try again.');
+    if (by !== me()) return null; files.delete(s.id); files.set(j.song.id, { m: j.song.m, bytes: data }); follow(s.id, j.song, await SONGFILE.parts(data, j.song.n));
+    all[t] = (all[t] || []).filter(x => x.id !== s.id && x.id !== j.song.id).concat(j.song).sort(byName); if (t === type) songs = all[t]; store(LKEY, { me: by, songs: all }); return { song: j.song, data };
+  }
+  $('tlEdGo').onclick = e => {
+    const m = amiss(); edErr(m); if (m) return; const now = E, text = $('tlEdX').value, same = text === E.was, w = !$('tlEdTw').hidden && $('tlEdTwin').checked && twin(E.s); if (same && !w) { drafts.delete(E.s.id); closeModal('tlEdit'); return; }
+    return busy(e.currentTarget, 'Saving…', async () => {
+      const r = same ? { song: now.s, data: await SONGFILE.fromTyped(now.title, text, now.type) } : await rewrite(now.s, now.type, now.title, text, now.was); if (!r) return; drafts.delete(now.s.id);
+      let miss = ''; if (w) try { const l = await SONGFILE.lyricsOf(r.data, now.title); if (!l) throw fail('No words were found.'); await rewrite(w, 'l', w.n.replace(/\s*\(.*?\)/g, '').trim() || w.n, l); } catch (er) { console.error(er); miss = er.userMessage || 'No connection.'; }
+      keepPicks(); stale(); if (E === now) { E = null; closeModal('tlEdit'); } draw(); toast(miss ? 'Saved with chords, but not under Lyrics only. ' + miss : 'Saved' + (w ? ', also under Lyrics only' : '') + '.');
+    }, $('tlEdErr'));
+  };
   /* another title, for everyone: the file in Drive gets it too. The same song in the other list can be renamed with it */
   const other = () => type === 'l' ? 'c' : 'l', twin = s => (all[other()] || []).find(x => x.n.toLowerCase() === s.n.toLowerCase());
   const both2 = s => { const t = twin(s); $('tlTwinBox').hidden = !t; $('tlTwinT').textContent = 'Also rename it under ' + (type === 'l' ? 'With chords' : 'Lyrics only'); };
   $('tlRen').innerHTML = PEN;
   $('tlRen').onclick = async () => {
-    const s = byId(F.id), form = F, t = other(), by = me(); if (!s) return; F.ren = true; $('tlTitle').hidden = $('tlRen').hidden = true; $('tlRenBox').hidden = false; $('tlNew').value = s.n; $('tlTwin').checked = true; both2(s); $('tlNew').focus(); $('tlNew').setSelectionRange(s.n.length, s.n.length);
-    if (!all[t]) try { const j = await BHBC.call('songs', { type: t }); if (j.ok && by === me() && (j.type || 'c') === t) { all[t] = j.songs; store(LKEY, { me: by, songs: all }); if (form === F) both2(s); } } catch (e) { console.error(e); } // the other list wasn't opened yet
+    const s = byId(F.id), form = F; if (!s) return; F.ren = true; $('tlTitle').hidden = $('tlRen').hidden = true; $('tlRenBox').hidden = false; $('tlNew').value = s.n; $('tlTwin').checked = true; both2(s); $('tlNew').focus(); $('tlNew').setSelectionRange(s.n.length, s.n.length);
+    if (!all[other()]) { await loadOther(); if (form === F) both2(s); }
   };
   $('tlNew').addEventListener('input', () => { $('tlSErr').textContent = ''; });
   $('tlNew').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('tlSave').click(); } });
@@ -384,7 +457,7 @@
   });
   const say = () => { const s = byId(F.id); hint(F.key === s.k ? 'Written in ' + s.k + '. No chords are changed.' : 'All chords move from ' + s.k + ' to ' + F.key + ' in the files you make. The song in Drive stays in ' + s.k + '.'); };
   function openSong(s) {
-    F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlKeyBox').classList.remove('play'); $('tlWhole').hidden = true; $('tlHint').hidden = false; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
+    $('tlWords').hidden = true; F = { id: s ? s.id : '', key: s ? s.k : '', data: null, type }; $('tlFix').hidden = $('tlParts').hidden = $('tlDel').hidden = true; $('tlPartL').innerHTML = ''; $('tlKeyBox').classList.remove('play'); $('tlWhole').hidden = true; $('tlHint').hidden = false; $('tlKeyT').textContent = s ? 'Written in' : 'Key'; $('tlKeyT').hidden = $('tlKey').hidden = type === 'l';
     $('tlRenBox').hidden = $('tlRen').hidden = true; $('tlTitle').hidden = false; $('tlTitle').textContent = s ? s.n : type === 'l' ? 'Add lyrics' : 'Add a song'; $('tlSongBox').hidden = $('tlHow').hidden = !!s;
     $('tlFileRow').hidden = true; $('tlPickT').textContent = 'Choose file'; $('tlSong').value = ''; $('tlSErr').textContent = ''; $('tlSave').textContent = s ? 'Save key' : 'Add song';
     $('tlText').value = ''; $('tlTextL').textContent = type === 'l' ? 'Words' : 'Words and chords'; how(''); if (s) $('tlFileBox').hidden = true;

@@ -351,6 +351,7 @@ window.SONGFILE = (function () {
     if (first && (swap || !first.title) && nm) raw.unshift({ l: { it: [], before: 0 }, w: ((o.name.replace(/\s*\(.*?\)/g, '').trim() || o.name) + (said ? ' (' + said + ')' : '')).split(/\s+/).map((t, i) => ({ t, a: x0 + i * 4, b: x0 + i * 4 + 1, at: [x0 + i * 4], sp: 3, z: own })), t: o.name, title: true });
     // a section starts after the same room everywhere; no empty line under its name or the title
     for (let i = raw.length - 1; i > 0; i--) if (!raw[i].w.length && (raw[i - 1].head || raw[i - 1].title)) raw.splice(i, 1);
+    if (o.text) return typed(raw, own);
     split(raw); fill(raw); if (o.parts) return raw.parts; const no = (o.skip || []).map(partKey); partKeys(raw, o, mv, no); if (no.length) { const l = raw.filter(q => q.title || q.part < 0 || !no.includes(partKey(raw.parts[q.part]))); while (l.length && !l[l.length - 1].w.length) l.pop(); raw.splice(0, raw.length, ...l); }
     raw.forEach((q, i) => { q.room = i && (q.head || raw[i - 1].title) ? raw[i - 1].w.length || raw[i - 1].name ? 1e3 : 0 : q.l.before * STD / own; });
     const item = (t, x, r) => ({ t, x, w: measure(pdf, t, r, FACE), r, f: FACE });
@@ -393,6 +394,38 @@ window.SONGFILE = (function () {
     return { odd, size: STD, L: L.map(({ q, it, r }) => { const up = FACE.up * r.size, dn = FACE.dn * r.size;
       return { it, up, dn, h: (up + dn) * 1.08, before: q.room, c: false, ch: q.ch, head: q.head, title: q.title }; }) };
   }
+  /* ---------- changing the words and chords ---------- */
+  // a song as text to change: each chord in brackets, right before the letter it is played on. A line of chords only stays as it is
+  function typed(raw, own) {
+    const bare = t => t.replace(/[\[\]]/g, ''), gaps = w => w.map((y, m) => { if (!m) return y.t; const g = y.a - w[m - 1].b; return ' '.repeat(g < y.sp * 1.9 ? 1 : Math.min(40, Math.max(3, Math.round(g / own / .6)))) + y.t; });
+    const out = []; let title = '';
+    raw.forEach(q => { if (q.w.length && !q.ch) q.w = q.w.map(y => Object.assign({}, y, { t: y.t.replace(/\[/g, '(').replace(/\]/g, ')') })); }); // [ ] is for chords here
+    for (let i = 0; i < raw.length; i++) {
+      const q = raw[i], nx = raw[i + 1]; if (q.title) { title = q.w.map(y => y.t).join(' '); continue; }
+      if (!q.ch || !nx || !nx.w.length || nx.ch || nx.head) { out.push(q.ch ? bare(gaps(q.w).join('')) : gaps(q.w).join('')); continue; }
+      const low = nx.w, tx = gaps(low), from = []; let n = 0; tx.forEach((t, m) => { from.push(n + t.length - low[m].t.length); n += t.length; }); const line = tx.join('');
+      const col = x => {
+        for (let m = 0; m < low.length; m++) { const y = low[m], z = low[m + 1]; if (x <= y.a) return from[m];
+          if (x < y.b - .5) { let c = 0; y.at.forEach((a, k) => { if (Math.abs(a - x) < Math.abs(y.at[c] - x)) c = k; }); return z && z.a - y.b < y.sp * 1.9 && z.a - x < Math.abs(y.at[c] - x) ? from[m + 1] : from[m] + c; }
+          if (z && x < z.a) { const g = z.a - y.b; return g < y.sp * 1.9 ? from[m + 1] : Math.min(from[m + 1], from[m] + y.t.length + Math.max(1, Math.round((x - y.b) / g * (from[m + 1] - from[m] - y.t.length)))); } }
+        return line.length + Math.max(1, Math.round((x - low[low.length - 1].b) / own / .6));
+      };
+      let t = '', at = 0, over = 0; q.w.forEach((y, m) => { let c = col(y.a);
+        // a chord that stands a little late, inside d-one or L-ord, belongs to the start of the word: nothing is sung before its first vowel
+        const z = c < line.length ? line.slice(0, c).search(/[^\s(“"'‘-]+$/) : -1; if (z >= 0 && /\S/.test(line[c]) && !/[aeiou]|.y/i.test(line.slice(z, c)) && (!m || z > at)) c = z;
+        if (c > at) { t += line.slice(at, c).padEnd(c - at - (at > line.length ? over : 0)); at = c; } t += '[' + bare(y.t) + ']'; if (c > line.length) over = 0; }); out.push(t + line.slice(at)); i++;
+    }
+    return { title, text: out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '') };
+  }
+  const textOf = async (bytes, name, was) => read(await open(bytes), await blankPdf(), { name, was, text: true });
+  // one line of that text as [chords, words], or null when it has no chords in brackets
+  function pair(l) {
+    const x = l.split(/\[([^\[\]]*)\]/); if (x.length < 2 || !x.some((t, i) => i % 2 && isChords(t))) return null;
+    let c = '', w = ''; x.forEach((t, i) => { if (!(i % 2)) { w += t; return; } if (!t.trim()) return; c = c.padEnd(Math.max(w.length, c ? c.length + 1 : 0)) + t.trim().replace(/\s+/g, '\u00a0'); });
+    return [c, w.replace(/\s+$/, '')];
+  }
+  // what can't be read as a chord: [{ n: line, t: what it says }]
+  const wrong = text => text.split('\n').flatMap((l, n) => pair(l) ? [...l.matchAll(/\[([^\[\]]*)\]/g)].map(m => m[1].trim()).filter(t => t && !isChords('C ' + t) && !/^[A-Za-z][A-Za-z -]*\d*\s*:$/.test(t)).map(t => ({ n: n + 1, t })) : []);
   const words = l => { const w = []; l.it.forEach(i => { const p = w[w.length - 1]; if (p && i.x - p.b < .6) { p.b = i.x + i.w; p.t += i.t; } else w.push({ a: i.x, b: i.x + i.w, t: i.t }); }); return w; };
   // a line too wide for the column (with the chords over it) is turned at one word, best after a comma and near the middle
   function fold(ls) {
@@ -575,6 +608,7 @@ window.SONGFILE = (function () {
     t = t.map((x, i) => /^\W*(intro|interlude|instrumental|outro|ending)\b.{0,12}$/i.test(x) && (!next(i) || HEAD.test(next(i)) || !t[i + 1]) ? '' : x);
     const text = t.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, ''); return text.split('\n').some(x => x && !HEAD.test(x)) ? text : '';
   }
+  const fromTyped = (title, text, type) => fromText((title ? title + '\n\n' : '') + text.replace(/\r\n?/g, '\n').split('\n').map(l => { const p = type === 'l' ? null : pair(l); return p ? p[0] + (p[1].trim() ? '\n' + p[1] : '') : l; }).join('\n'), type);
   async function fromText(text, type) {
     const z = new JSZip(), x = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\u0000-\u0008\u000b-\u001f]/g, ''), H0 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', T = 'application/vnd.openxmlformats-';
     const f = type === 'l' ? 'Arial' : 'Courier New', b = l => type !== 'l' && isChords(l) || HEAD.test(l.trim()) ? '<w:b/>' : '';
@@ -585,5 +619,5 @@ window.SONGFILE = (function () {
     return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
   const load = () => Promise.all([lib('vendor/jszip.min.js', () => window.JSZip), loadPdf()]);
-  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf, parts, moveKey };
+  return { load, open, guess, make, preview, tidyText, fromText, lyricsOf, parts, moveKey, textOf, fromTyped, wrong };
 })();
