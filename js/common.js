@@ -327,7 +327,7 @@ const TABS = [
     ['Prayer Meeting', [['prayer', 'Prayer Meeting']]],
     ['Sunday Summary', [['ssum', 'Sunday Summary']]]]],
   ['calendar', [['Calendar', [['calendar', 'Calendar']]]]],
-  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preachers’ Corner', [['pastor', 'Preachers’ Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
+  ['ministries', [['Announcement', [['announce', 'Announcement']]], ['Preachers’ Corner', [['pastor', 'Preachers’ Corner']]], ['Children’s Sunday School', [['sschool', 'Children’s Sunday School']]], ['Discipleship Groups', [['study', 'Study Lessons'], ['bible', 'Bible Reading Journal']]], ['Worship Team Tools', [['tools', 'Worship Team Tools']]], ['Printing Request', [['print', 'Printing Request']]]]],
   ['officers', [['Finance', [['finance', 'Finance']]], ['Surveys', [['survey', 'Surveys']]], ['Meetings', [['meetings', 'Meetings']]]]],
   ['admin', [['Admin', [['admin', 'People'], ['groups', 'Groups'], ['logins', 'Login History']]]]]];
 const VIEWS = TABS.flatMap(t => t[1].flatMap(s => s[1].map(v => v[0])));
@@ -371,6 +371,7 @@ const SECICON = {
   'Printing Request': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4V9.5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5V17h-3"/><path d="M7 14h10v7H7z"/></svg>',
   'Preachers’ Corner': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM12 7v8M9 10h6"/></svg>',
   'Children’s Sunday School': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M2.5 20v-1.500A5.500 5.500 0 0 1 8 13a5.500 5.500 0 0 1 5.500 5.500V20M16 15.200a4.500 4.500 0 0 1 5.500 4.300v.5"/></svg>',
+  'Discipleship Groups': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 4.800 7 4 3 4v14.500c4 0 7 .8 9 2.500 2-1.700 5-2.500 9-2.500V4c-4 0-7 .8-9 2.500zM12 6.500V21"/></svg>',
   'Worship Team Tools': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   Announcement: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l8 4V6l-8 4zM18.5 9a4 4 0 0 1 0 6"/></svg>',
   'Worship Speaker': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>',
@@ -532,7 +533,7 @@ document.addEventListener('click', e => { const b = e.target.closest('details.me
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false; });
 
 /* ---------- settings dialog ---------- */
-const APP_VERSION = '4.49';
+const APP_VERSION = '4.50';
 const PM_HINT = 'Shown as Join online on Me and Calendar, to people who are logged in. Kept in your spreadsheet.';
 function fillSettings() {
   $('appVer').textContent = 'BHBC Portal, version ' + APP_VERSION;

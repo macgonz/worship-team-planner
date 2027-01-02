@@ -656,3 +656,40 @@ html.getting{overflow:hidden}
 #tlEdV{max-height:60vh;max-height:60dvh;overflow:auto;border-radius:6px;background:var(--soft)}#tlEdV canvas{display:block;width:100%;height:auto;background:#fff}#tlEdV canvas+canvas{margin-top:10px}#tlEdV canvas{cursor:zoom-in}#tlEdV.big canvas{width:210%;cursor:zoom-out}#tlEdV .hint{padding:14px}
 #tlEdit .tltwin{display:flex;flex-direction:row;align-items:center;gap:14px;min-height:48px;margin:6px 0 0;color:var(--ink);font-size:16px;font-weight:400;cursor:pointer}
 @media(min-width:761px){#tlEdit .sheet{max-width:720px}#tlEdit .sfoot{bottom:0;padding-bottom:14px}}
+
+/* ---------- Discipleship Groups: Study Lessons and the Bible Reading Journal ---------- */
+.dgp{max-width:720px}.dglead{margin:2px 2px 14px;font-size:16px;line-height:1.5}.dgh{margin:4px 2px 10px;font-size:24px}.dgnum{margin:0 2px 8px;font-size:15px;color:var(--mute)}.dgpriv{margin:12px 2px}
+a.tlback{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.dgbar{display:block;height:5px;background:light-dark(#d3d8e1,#2c3c5e);overflow:hidden}.dgbar i{display:block;height:100%;background:var(--acc)}
+.dgok{width:20px;height:20px;flex:none;color:light-dark(#1d7a46,#6fd39b)}
+.dglist{overflow:hidden}.dglist>a{display:flex;align-items:center;gap:16px;padding:16px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}.dglist>a:first-child{border-top:0}.dglist>a:hover{background:var(--soft)}
+.dgt{flex:1;min-width:0}.dgt b{display:block;font-size:17px;font-weight:600;line-height:1.35}.dgt small{display:block;font-size:15px;color:var(--mute)}.dgt .dgbar{margin-top:8px}
+/* a small booklet: its cover, its fold on the left, the edge of its pages on the right */
+.dgcover{flex:none;width:58px;height:78px;display:grid;place-items:center;background:#1F2A44;color:#fff;border-left:5px solid var(--acc);box-shadow:2px 2px 0 var(--card),3px 3px 0 light-dark(#b9bfcc,#4a5873)}.dgcover i{font:600 30px/1 var(--serif);font-style:normal}
+.dgles>a{min-height:64px;padding:11px 16px}.dgn{flex:none;width:24px;font-size:17px;font-weight:600;color:var(--mute);text-align:center}
+:root:root .dgpage{padding:20px 18px 24px;border-left:5px solid var(--acc);border-radius:0}.dgpage .dgtop{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}.dgpage .dgtop h2{font-size:25px;margin:0}.dgpage .dgtop p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.dgpage h3{font-size:20px;margin:26px 0 8px}.dgpage h4{font-size:17px;margin:24px 0 2px}.dgpage .dgtop+h3,.dgpage .dgtop+h4{margin-top:0}.dgpage>p,.dgpage li,.dgpage blockquote{font-size:16px;line-height:1.6;margin:0 0 14px}.dgpage .dgask{font-weight:600;margin:22px 0 10px}.dgpage .dgref{margin:0 0 4px}
+.dgpage blockquote{border-left:3px solid var(--line);padding-left:14px;font-style:italic}.dgpage ul{margin:0 0 16px;padding:0;list-style:none}.dgpage li b{display:block;font-weight:600}
+.dgpage a,.dgtwo a{color:var(--peachink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.dgq{margin:0 0 22px}.dgq label{display:flex;align-items:baseline;gap:8px;font-size:16.5px;font-weight:500;line-height:1.5;margin-bottom:6px}.dgq label>span:first-child{flex:none;min-width:22px;color:var(--mute)}.dgq label a{display:inline-block;padding:3px 0}
+.dgblank{display:inline-block;width:72px;border-bottom:1.5px solid currentColor}
+/* the answer: lined paper that grows with the words */
+:root:root .dgq textarea{display:block;min-height:72px;height:72px;padding:3px 12px 6px;line-height:32px;font-size:16px;resize:none;overflow:hidden;border:0!important;border-radius:0!important;box-shadow:none!important;background:repeating-linear-gradient(transparent 0 31px,light-dark(#cfd5e0,#34456a) 31px 32px) 0 3px/100% 100% var(--soft)!important}
+.dgsave{min-height:22px;margin:10px 2px 0;font-size:15px;color:var(--mute)}
+.dgturn{display:flex;justify-content:space-between;align-items:center;margin:10px 0 30px}.dgturn a{display:inline-flex;align-items:center;min-height:48px;padding:0 8px;font-size:16px;font-weight:600;color:var(--peachink);text-decoration:none}.dgturn a.go{background:var(--acc);color:#171B26;border-radius:6px;padding:0 24px}
+.dgday{padding:6px 16px 10px}.dgdh{display:flex;align-items:center;justify-content:space-between}.dgdh h3{font-size:20px;margin:0;text-align:center}
+:root:root .dgdh button{width:44px;height:48px;padding:0;border:0;background:none;box-shadow:none;font-size:28px;font-weight:400;color:var(--peachink)}:root:root .dgdh button:disabled{opacity:.3}
+.dgtwo{display:flex;align-items:center;border-top:1px solid var(--line)}.dgtwo .dgtick{flex:1;min-height:56px;font-size:18px;font-weight:500}.dgtwo a{display:flex;align-items:center;min-height:48px;padding:0 6px 0 16px;font-size:16px;font-weight:600}
+.dgrest{border-top:1px solid var(--line);margin:0;padding:14px 0;font-size:16px;line-height:1.5}
+.dgtick{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;min-width:0}
+:root:root .dgtick input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;border:2px solid light-dark(#8d95a5,#7f8db0)!important;border-radius:3px!important;background:var(--card)!important;box-shadow:none!important;cursor:pointer}
+:root:root .dgtick input:checked{border-color:light-dark(#1d7a46,#2f9a5e)!important;background:light-dark(#1d7a46,#2f9a5e) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.500'/%3E%3C/svg%3E") center/20px no-repeat!important}
+.dgtick input:checked+span{color:var(--mute)}
+:root:root .dglink{display:block;min-height:44px;padding:0 2px;border:0;background:none;box-shadow:none;color:var(--peachink);font-size:16px;font-weight:600;text-align:left}
+.dgday+.dgnum{margin-top:16px}
+.dgmon{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:14px 0 4px}:root:root .dgmon button{display:flex;align-items:center;justify-content:center;gap:2px;min-height:46px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:16px;font-weight:500}:root:root .dgmon button[aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px 0 var(--acc)}.dgmon .dgok{width:15px;height:15px}
+.dgmh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 8px}.dgmh h3{margin:0;font-size:20px}.dgmh span{font-size:15px;color:var(--mute)}
+.dgrows{list-style:none;margin:0;padding:0;overflow:hidden}.dgrows li{display:grid;grid-template-columns:44px minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:0 8px;padding-right:10px;min-height:50px;border-top:1px solid var(--line);font-size:16px;line-height:1.25}.dgrows li:first-child{border-top:0}.dgrows .now{background:var(--rose)}
+:root:root .dgrows button{width:44px;height:48px;min-height:0;padding:0;border:0;background:none;box-shadow:none;font-size:16px;font-weight:600;color:var(--peachink)}
+.dgref2{grid-column:2/-1;color:var(--mute);font-style:italic}
+.dgabout{margin:18px 2px 30px}.dgabout summary{display:flex;align-items:center;min-height:44px;font-size:16px;font-weight:600;color:var(--peachink);cursor:pointer}.dgabout p{font-size:16px;line-height:1.55;margin:0 0 10px}

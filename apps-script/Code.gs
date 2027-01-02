@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songname|songedit|songdel|tsadd|tsdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songname|songedit|songdel|tsadd|tsdel|dgsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -160,6 +160,8 @@ function handle_(req) {
     case 'songs': return songList_(me, req);
     case 'songfiles': return songFiles_(me, req);
     case 'songsave': return songSave_(me, req);
+    case 'dgget': return dgGet_(me, req);
+    case 'dgsave': return dgSave_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
     case 'songedit': return songEdit_(me, req);
     case 'songname': return songName_(me, req);
@@ -2878,6 +2880,67 @@ function tsDel_(me, req) {
   } finally { lock.releaseLock(); }
 }
 function tsDay_(d) { return Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'); }
+/* ===================== Discipleship Groups: Study Lessons and the Bible Reading Journal ===================== */
+// The lessons are a text file in the private Study Lessons folder (its first line explains the marks). What a person writes or ticks
+// is kept here under their own user name and only ever sent back to that person: not to admins, and not when someone views as them.
+var STUDY_FOLDER_ID = '16PdspPsFNVxxc8OmrdK3kygyyZ4HgPjf', T_DGA = 'Study Answers', T_DGB = 'Bible Reading', DG_TICKS = 672, DG_LONG = 5000;
+var DGA_HEAD = ['Name', 'Question', 'Answer', 'Updated', 'User'], DGB_HEAD = ['Name', 'Year', 'Readings done', 'Updated', 'User', 'Ticks'];
+function dgText_() {
+  var c = cacheGet_('dgtext'); if (c) return c;
+  var it = DriveApp.getFolderById(STUDY_FOLDER_ID).getFiles(), f = null;
+  while (it.hasNext()) { var x = it.next(); if (/\.txt$/i.test(x.getName()) && (!f || x.getLastUpdated() > f.getLastUpdated())) f = x; }
+  if (!f) return { v: '', t: '' };
+  c = { v: f.getId() + f.getLastUpdated().getTime(), t: f.getBlob().getDataAsString('UTF-8') }; cachePut_('dgtext', c, 600); return c;
+}
+// req: { have: the version of the lessons this phone keeps }
+function dgGet_(me, req) {
+  var out = { ok: true, ro: !!me.ro, ans: {}, bible: {} }, x = { v: '', t: '' };
+  try { x = dgText_(); } catch (e) { console.error('study: ' + e); out.noText = true; }
+  out.v = x.v; if (x.v && req.have !== x.v) out.text = x.t;
+  if (me.ro) return out;
+  var a = ss_().getSheetByName(T_DGA), b = ss_().getSheetByName(T_DGB);
+  if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { if (String(r[4]) === me.user && r[2] !== '') out.ans[String(r[1])] = String(r[2]); });
+  if (b && b.getLastRow() > 1) b.getRange(2, 1, b.getLastRow() - 1, 6).getValues().forEach(function (r) { if (String(r[4]) === me.user) out.bible[String(r[1])] = String(r[5]).slice(1); });
+  return out;
+}
+// req: { ans: { question: answer }, bible: { year: { place: 0|1 } } }. Only what changed is sent, so two phones of one person don't undo each other.
+function dgSave_(me, req) {
+  var ans = req.ans || {}, bib = req.bible || {}, ids = Object.keys(ans).filter(function (k) { return /^\d{1,6}$/.test(k); }).slice(0, 400), ys = Object.keys(bib).filter(function (y) { return /^20\d\d$/.test(y); }).slice(0, 5), now = new Date();
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    if (ids.length) {
+      var sh = survSheet_(T_DGA, DGA_HEAD, [5]), last = sh.getLastRow(), at = {}, add = [];
+      if (last > 1) sh.getRange(2, 1, last - 1, 5).getValues().forEach(function (r, i) { if (String(r[4]) === me.user) at[String(r[1])] = i + 2; });
+      ids.forEach(function (k) {
+        var row = [me.name, k, String(ans[k] == null ? '' : ans[k]).slice(0, DG_LONG), now, me.user];
+        if (at[k]) dgPut_(sh, at[k], [row], 4); else if (row[2]) add.push(row);
+      });
+      if (add.length) dgPut_(sh, Math.max(last, 1) + 1, add, 4);
+    }
+    ys.forEach(function (y) {
+      var sb = survSheet_(T_DGB, DGB_HEAD, [5, 6]), lb = sb.getLastRow(), row = 0, t = '';
+      if (lb > 1) sb.getRange(2, 1, lb - 1, 6).getValues().forEach(function (r, i) { if (String(r[4]) === me.user && String(r[1]) === y) { row = i + 2; t = String(r[5]).slice(1); } });
+      var l = t.split(''); while (l.length < DG_TICKS) l.push('0');
+      Object.keys(bib[y] || {}).forEach(function (k) { if (/^\d{1,3}$/.test(k) && +k < DG_TICKS) l[+k] = bib[y][k] ? '1' : '0'; });
+      // the t in front keeps the sheet from reading the ticks as a number
+      dgPut_(sb, row || Math.max(lb, 1) + 1, [[me.name, y, String(l.filter(function (c) { return c === '1'; }).length), now, me.user, 't' + l.join('')]], 4);
+    });
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function dgPut_(sh, row, rows, dateCol) {
+  var r = sh.getRange(row, 1, rows.length, rows[0].length); r.setNumberFormat('@'); sh.getRange(row, dateCol, rows.length, 1).setNumberFormat('d mmm yyyy'); r.setValues(rows);
+}
+// a user name changed (to): the answers and ticks go along. A person was removed: theirs are deleted, so nobody who gets that name later sees them.
+function dgUser_(from, to) {
+  [T_DGA, T_DGB].forEach(function (n) {
+    var sh = ss_().getSheetByName(n); if (!sh || sh.getLastRow() < 2) return;
+    var l = sh.getRange(2, 5, sh.getLastRow() - 1, 1).getValues();
+    for (var i = l.length - 1; i >= 0; i--) if (String(l[i][0]) === from) { if (to) sh.getRange(i + 2, 5).setValue(to); else sh.deleteRow(i + 2); }
+  });
+}
+
 // a user name changed (to) or was removed
 function tsUser_(from, to) {
   var sh = ss_().getSheetByName(T_TSO), hit = false; if (!sh) return;
@@ -2937,7 +3000,7 @@ function writeGrp_(me, op) {
 }
 // a user name changed or was removed on the Admin tab: groups and announcements follow
 function annUser_(from, to) {
-  picUser_(from, to); verseUser_(from, to); prnUser_(from, to); tsUser_(from, to);
+  picUser_(from, to); verseUser_(from, to); prnUser_(from, to); tsUser_(from, to); dgUser_(from, to);
   var ss = ss_(), g = ss.getSheetByName(T_GRP), a = ss.getSheetByName(T_ANN);
   if (g && g.getLastRow() > 1) g.getRange(2, 6, g.getLastRow() - 1, 1).getValues().forEach(function (r, i) {
     var l = json_(r[0], []); if (l.indexOf(from) < 0) return;
