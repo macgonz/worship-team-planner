@@ -119,7 +119,7 @@ function handle_(req) {
   var me = session_(req.token);
   if (!me) return { ok: false, error: 'login', message: 'Please log in again.' };
   // a Super User viewing as someone else sees what they see but can't change anything
-  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songname|songedit|songdel|tsadd|tsdel|dgsave|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
+  if (me.ro && /^(save|password|file|svfile|svimg|minfile|finfile|annfile|pcfile|ssfile|ssdrop|ssnotify|mepic|meverse|prn|prnfile|prndrop|prnqrset|songsave|songname|songedit|songdel|tsadd|tsdel|dgsave|dgadd|dgdel|pushsub|pushunsub|admin)$/.test(req.action)) return { ok: false, error: 'View only. You are viewing as ' + me.name + '.' };
   // a child's log-in opens only the Juniors class: everything else is refused here, whatever the app shows
   if (me.access === 'student' && !studentMay_(req)) return { ok: false, error: 'Your account can’t do this.' };
   switch (req.action) {
@@ -163,6 +163,8 @@ function handle_(req) {
     case 'dgget': return dgGet_(me, req);
     case 'dgprog': return dgProg_(me);
     case 'dgsave': return dgSave_(me, req);
+    case 'dgadd': return dgAdd_(me, req);
+    case 'dgdel': return dgDel_(me, req);
     case 'tslist': return songNoOr_(me, function () { return { ok: true, files: tsFor_(me) }; });
     case 'songedit': return songEdit_(me, req);
     case 'songname': return songName_(me, req);
@@ -2887,18 +2889,79 @@ function tsDay_(d) { return Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'
 // Super Users and DGroup Leaders get how much each person has done (dgProg_), never what was written.
 var STUDY_FOLDER_ID = '16PdspPsFNVxxc8OmrdK3kygyyZ4HgPjf', T_DGA = 'Study Answers', T_DGB = 'Bible Reading', DG_TICKS = 672, DG_LONG = 5000;
 var DGA_HEAD = ['Name', 'Question', 'Answer', 'Updated', 'User'], DGB_HEAD = ['Name', 'Year', 'Readings done', 'Updated', 'User', 'Ticks'];
-function dgText_() {
-  var c = cacheGet_('dgtext'); if (c) return c;
+// -> { v: version, t: the lessons as one text, a: [{ id, b, l }] where the lessons added in the app stand (book and lesson, from 0) }
+function dgText_() { return cacheGet_('dgtext2') || dgMake_(); }
+function dgMake_() {
   var it = DriveApp.getFolderById(STUDY_FOLDER_ID).getFiles(), f = null;
   while (it.hasNext()) { var x = it.next(); if (/\.txt$/i.test(x.getName()) && (!f || x.getLastUpdated() > f.getLastUpdated())) f = x; }
-  if (!f) return { v: '', t: '' };
-  c = { v: f.getId() + f.getLastUpdated().getTime(), t: f.getBlob().getDataAsString('UTF-8') }; cachePut_('dgtext', c, 600); return c;
+  var c = { v: f ? f.getId() + f.getLastUpdated().getTime() : '', t: f ? f.getBlob().getDataAsString('UTF-8') : 'BHBC Study Lessons', a: [] }, rows = dgRows_(), h = 7;
+  if (!f && !rows.length) return { v: '', t: '', a: [] };
+  if (rows.length) {
+    // the file is never changed: each added lesson goes after the last lesson of its book, and a new book after the last book
+    var top = [], books = [], b = null;
+    c.t.split(/\r?\n/).forEach(function (x) { var m = x.match(/^# (.+)/); if (m) books.push(b = { n: m[1].trim(), x: [], l: 0 }); else if (b) { b.x.push(x); if (/^## /.test(x)) b.l++; } else top.push(x); });
+    rows.forEach(function (r) {
+      var k = -1; books.forEach(function (y, i) { if (y.n === r.book) k = i; }); if (k < 0) { k = books.length; books.push({ n: r.book, x: [], l: 0 }); }
+      books[k].x.push('## ' + r.name, r.text); c.a.push({ id: r.id, b: k, l: books[k].l++ });
+      (r.id + r.book + r.name + r.text).split('').forEach(function (q) { h = (h * 31 + q.charCodeAt(0)) % 2147483647; });
+    });
+    c.t = top.concat(books.map(function (y) { return '# ' + y.n + '\n' + y.x.join('\n'); })).join('\n'); c.v += '+' + rows.length + '.' + h;
+  }
+  cachePut_('dgtext2', c, 600); return c;
+}
+
+/* Lessons added in the app by a Super User. Each is a row with the same marks as the file. */
+var T_DGL = 'Added Lessons', DGL_HEAD = ['Lesson', 'Book', 'Text', 'Updated', 'Added by', 'ID'];
+function dgRows_() {
+  var sh = ss_().getSheetByName(T_DGL); if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().map(function (r, i) { return { row: i + 2, name: dgLine_(r[0], 120), book: dgLine_(r[1], 80), text: String(r[2]), id: String(r[5]) }; }).filter(function (r) { return r.id && r.name && r.book && r.text; });
+}
+function dgLine_(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+function dgNo_(me) { return me.access === 'super' ? null : { ok: false, error: 'Only Super Users can add or change lessons.' }; }
+// req: { id: '' for a new lesson, book, n: its name, items: [[mark, text, question number]] }. A question keeps its number, and with it people's answers.
+function dgAdd_(me, req) {
+  var no = dgNo_(me); if (no) return no;
+  var n = dgLine_(req.n, 120), book = dgLine_(req.book, 80), items = Array.isArray(req.items) ? req.items : [], id = String(req.id || '');
+  if (!n || !book) return { ok: false, error: 'Give the lesson a name and choose its book.' };
+  if (items.length > 400) return { ok: false, error: 'This lesson is too long. Please split it into two lessons.' };
+  var lock = lock_(); lock.waitLock(25000);
+  try {
+    var rows = dgRows_(), cur = id ? rows.filter(function (r) { return r.id === id; })[0] : null, kept = {}, used = {}, asked = 0;
+    if (id && !cur) return { ok: false, error: 'This lesson is no longer here. Close this page and open it again.' };
+    var all = dgMake_(), at = '', same = false, pos = {}, bi = -1, li = -1; all.a.forEach(function (a) { pos[a.b + '/' + a.l] = a.id; });
+    all.t.split(/\r?\n/).forEach(function (x) { var m; if ((m = x.match(/^# (.+)/))) { at = m[1].trim(); bi++; li = -1; } else if ((m = x.match(/^## (.+)/))) { li++; if (at === book && m[1].trim().toLowerCase() === n.toLowerCase() && (!id || pos[bi + '/' + li] !== id)) same = true; } });
+    if (same) return { ok: false, error: 'This book already has a lesson with that name. Choose another name.' };
+    if (cur) cur.text.split('\n').forEach(function (x) { var m = x.match(/^\[(\d+)\] /); if (m) kept[m[1]] = 1; });
+    var p = props_(), next = Math.max(+p.getProperty('dgNext') || 0, 100001), out = [];
+    items.forEach(function (x) {
+      var k = String((x && x[0]) || ''), t = dgLine_(x && x[1], 3000), q = String((x && x[2]) || '');
+      if (k === '===') { out.push(k); return; } if (!t) return;
+      if (k === 'q') { asked++; if (!kept[q] || used[q]) q = String(next++); used[q] = 1; out.push('[' + q + '] ' + t); }
+      else if (/^(#{3,4}|[?>@-])$/.test(k)) out.push(k + ' ' + t);
+      else out.push((/^([#?>@-]|\[\d|===)/.test(t) ? '\u200b' : '') + t); // a plain line that looks like a mark
+    });
+    if (!asked) return { ok: false, error: 'This lesson has no question to answer yet.' };
+    var text = out.join('\n'); if (text.length > 45000) return { ok: false, error: 'This lesson is too long. Please split it into two lessons.' };
+    p.setProperty('dgNext', String(next)); // a number is never used twice, so an old answer can't show under a new question
+    var sh = survSheet_(T_DGL, DGL_HEAD, [6]); if (!id) id = 'L' + next;
+    dgPut_(sh, cur ? cur.row : Math.max(sh.getLastRow(), 1) + 1, [[n, book, text, new Date(), me.name, id]], 4);
+    tsLog_(me, (cur ? 'Changed' : 'Added') + ' the study lesson ' + n + ' in ' + book); SpreadsheetApp.flush(); dgMake_();
+    return { ok: true, id: id };
+  } finally { lock.releaseLock(); }
+}
+function dgDel_(me, req) {
+  var no = dgNo_(me); if (no) return no; var lock = lock_(); lock.waitLock(25000);
+  try {
+    var r = dgRows_().filter(function (x) { return x.id === String(req.id); })[0];
+    if (r) { ss_().getSheetByName(T_DGL).deleteRow(r.row); tsLog_(me, 'Deleted the study lesson ' + r.name + ' in ' + r.book); SpreadsheetApp.flush(); dgMake_(); }
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }
 // req: { have: the version of the lessons this phone keeps }
 function dgGet_(me, req) {
   var out = { ok: true, ro: !!me.ro, ans: {}, bible: {} }, x = { v: '', t: '' };
   try { x = dgText_(); } catch (e) { console.error('study: ' + e); out.noText = true; }
-  out.v = x.v; if (x.v && req.have !== x.v) out.text = x.t;
+  out.v = x.v; if (x.v && req.have !== x.v) out.text = x.t; if (me.access === 'super') out.added = x.a || [];
   if (me.ro) return out;
   var a = ss_().getSheetByName(T_DGA), b = ss_().getSheetByName(T_DGB);
   if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { if (String(r[4]) === me.user && r[2] !== '') out.ans[String(r[1])] = String(r[2]); });

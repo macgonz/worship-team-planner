@@ -19,7 +19,7 @@
       await send();
       const j = await BHBC.call('dgget', { have: d.text ? d.v : '' }); if (who !== me()) return;
       if (!j.ok) { state = /Unknown action/.test(j.error) ? 'old' : 'error'; asked = 0; draw(); return; }
-      state = ''; ro = !!j.ro; if (j.text) { d.text = j.text; d.v = j.v; books = null; }
+      state = ''; ro = !!j.ro; if (j.text) { d.text = j.text; d.v = j.v; books = null; } d.added = j.added || [];
       // what is still on its way from this phone is newer than what came back
       d.ans = Object.assign(j.ans, d.pend.ans); d.bible = j.bible; Object.keys(d.pend.bible).forEach(y => Object.entries(d.pend.bible[y]).forEach(([k, on]) => put(y, +k, on)));
       if (!ro) keep(); draw();
@@ -71,20 +71,23 @@
   const blank = (t, s) => `<div class="card pad mnempty"><p>${t}</p>${s ? `<p class="sub">${s}</p>` : ''}</div>`;
 
   let shown = '';
+  const sup = () => !ro && !!BHBC.me && BHBC.me.access === 'super' && !BHBC.me.viewAs;
   function study() {
-    const box = $('dgStudy'), [bi, li, pi] = at(), B = d.text ? parse() : [], b = B[bi - 1], l = b && b.l[li - 1], where = [bi, li, pi].join();
+    const box = $('dgStudy'), [bi, li, pi] = at(), B = d.text ? parse() : [], b = B[bi - 1], l = b && b.l[li - 1], qs = new URLSearchParams(location.hash.split('?')[1] || ''), form = sup() && B.length && (qs.get('add') || qs.get('edit')), where = form ? 'form' + form : [bi, li, pi].join();
+    if (form) { const go = shown !== where; shown = where; BHBC_LESSON.draw(box, qs.get('edit') || ''); if (go) scrollTo(0, 0); return; } BHBC_LESSON.left();
     const moved = where !== shown; shown = where;
     if (!B.length) { box.innerHTML = state === 'old' ? oldScript('Study Lessons are') : state === 'error' ? blank('The lessons could not be loaded.', 'Check your internet connection, then open this page again.') : asked && !sending && d.v === '' && state === '' && loaded ? blank('There are no lessons yet.') : blank('Loading…'); return; }
     // a page being written on is not drawn again under the person's fingers
     if (!moved && box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
     if (!b) box.innerHTML = `<p class="dglead">Choose a booklet. Read each question, open the Bible verse, and write your answer.</p><div class="card dglist">` + B.map((x, i) => { const n = done(x.q);
-      return `<a href="${link(i + 1)}"><span class="dgcover" aria-hidden="true"><i>${i + 1}</i></span><span class="dgt"><b>Book ${i + 1}: ${esc(x.n)}</b><small>${plural(x.l.length, 'lesson')}</small><small>${count(n, x.q.length)}</small>${bar(n, x.q.length)}</span></a>`; }).join('') + '</div>' + (ro ? ONLY : PRIV);
+      return `<a href="${link(i + 1)}"><span class="dgcover" aria-hidden="true"><i>${i + 1}</i></span><span class="dgt"><b>Book ${i + 1}: ${esc(x.n)}</b><small>${plural(x.l.length, 'lesson')}</small><small>${count(n, x.q.length)}</small>${bar(n, x.q.length)}</span></a>`; }).join('') + '</div>' + (sup() ? '<a class="dgpdf dgaddb" href="#study?add=1">Add Lesson</a>' : '') + (ro ? ONLY : PRIV);
     else if (!l) { const next = b.l.findIndex(x => done(x.q) < x.q.length), n = done(b.q);
       box.innerHTML = `<a class="tlback" href="#study">All booklets</a><h2 class="dgh">Book ${bi}: ${esc(b.n)}</h2>` + (n && next >= 0 ? `<p class="dgnum">${count(n, b.q.length)}</p>` : '') + (ro ? '' : '<button class="dgpdf" type="button">Preview in PDF</button>') +
         `<div class="card dglist dgles">` + b.l.map((x, i) => { const n = done(x.q); return `<a href="${link(bi, i + 1, n && n < x.q.length ? first(x) : 1)}"><span class="dgn">${i + 1}</span><span class="dgt"><b>${esc(x.n)}</b><small>${count(n, x.q.length)}</small></span>${n === x.q.length ? CHECK : ''}</a>`; }).join('') + '</div>'; }
     else { const p = Math.min(Math.max(pi, 1), l.p.length), last = p === l.p.length, more = b.l[li];
       box.innerHTML = `<a class="tlback" href="${link(bi)}">Book ${bi}: ${esc(b.n)}</a><article class="card dgpage"><div class="dgtop"><h2>${esc(l.n)}</h2><p>Page ${p} of ${l.p.length}</p></div><p class="dghint">Tap a verse to read it here.</p>${page(l.p[p - 1])}</article>
         ${ro ? ONLY : `<p class="dgsave" role="status">${esc(note)}</p>`}<div class="dgturn">${p > 1 ? `<a href="${link(bi, li, p - 1)}">Back</a>` : '<span></span>'}${last ? more ? `<a class="go" href="${link(bi, li + 1)}">Next lesson</a>` : `<a class="go" href="${link(bi)}">Finish</a>` : `<a class="go" href="${link(bi, li, p + 1)}">Next page</a>`}</div>`;
+      const own = sup() && (d.added || []).find(x => x.b === bi - 1 && x.l === li - 1); if (own) box.insertAdjacentHTML('beforeend', `<div class="dgown"><p>This lesson was added in the app.</p><a href="#study?edit=${esc(own.id)}">Edit lesson</a><button type="button" data-del="${esc(own.id)}">Delete lesson</button></div>`);
       box.querySelectorAll('textarea').forEach(grow); }
     if (moved) scrollTo(0, 0);
   }
@@ -105,6 +108,8 @@
   const grow = t => { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 72) + 'px'; };
   $('dgStudy').addEventListener('input', e => { const t = e.target, id = t.dataset.q; if (!id || ro) return; grow(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200); });
   $('dgStudy').addEventListener('change', () => send());
+  $('dgStudy').addEventListener('click', e => { const t = e.target.closest('[data-del]'), [bi, li] = at(), b = t && parse()[bi - 1], l = b && b.l[li - 1]; if (!l || !confirm('Delete “' + l.n + '”? It is removed for everyone, and answers to it will no longer show.')) return;
+    busy(t, 'Deleting…', async () => { const j = await BHBC.call('dgdel', { id: t.dataset.del }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error }); await window.BHBC_DG.reload(); location.hash = parse()[bi - 1] ? link(bi) : '#study'; toast('Lesson deleted.'); }); });
   $('dgStudy').addEventListener('click', e => { const t = e.target.closest('.dgpdf'), i = at()[0], b = t && parse()[i - 1]; if (b) busy(t, 'Opening…', () => BHBC_DGPDF(Object.assign({ no: i }, b), d.ans, me())); });
 
   /* ---------- the verses, in a window: King James Version (public domain; one file for each book in bible/), with a link to the ESV on bible.com ---------- */
@@ -251,6 +256,9 @@
   }
   $('dgProg').addEventListener('input', e => { if (e.target.id === 'dgFind') { find = e.target.value; progress(); } });
 
+  // for Add Lesson (js/dglesson.js)
+  window.BHBC_DG = { books: () => d.text ? parse() : [], added: () => d.added || [], page, reload: () => { asked = 0; return get(); },
+    link: id => { const a = (d.added || []).find(x => x.id === id); return a ? link(a.b + 1, a.l + 1) : '#study'; }, onlyRefs: s => /\d/.test(s) && !/[A-Za-z]{2}/.test(s.replace(REF, '').replace(/\b(and|cf|see|read|vv?)\b/gi, '')) && s.replace(REF, '') !== s };
   let loaded = false;
   function draw() { loaded = loaded || asked > 0; const v = document.body.dataset.view; if (v === 'study') study(); else if (v === 'bible') bible(); else if (v === 'dgprog') progress(); }
   function show(e) { const v = document.body.dataset.view; if (e && e.type === 'viewchange' && note === 'Saved') note = ''; if (v !== 'study') shown = ''; if (v !== 'dgprog') pshown = ''; if (v !== 'study' && v !== 'bible' && v !== 'dgprog') { if (waiting()) send(); return; } mine(); if (v === 'bible' && !$('dgBible').dataset.on) { $('dgBible').dataset.on = 1; } draw(); get(); if (v === 'dgprog') getProg(); }
