@@ -109,7 +109,7 @@
   $('dgStudy').addEventListener('input', e => { const t = e.target, id = t.dataset.q; if (!id || ro) return; grow(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200); });
   $('dgStudy').addEventListener('change', () => send());
   $('dgStudy').addEventListener('click', e => { const t = e.target.closest('[data-del]'), [bi, li] = at(), b = t && parse()[bi - 1], l = b && b.l[li - 1]; if (!l || !confirm('Delete “' + l.n + '”? It is removed for everyone, and answers to it will no longer show.')) return;
-    busy(t, 'Deleting…', async () => { const j = await BHBC.call('dgdel', { id: t.dataset.del }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error }); await window.BHBC_DG.reload(); location.hash = parse()[bi - 1] ? link(bi) : '#study'; toast('Lesson deleted.'); }); });
+    busy(t, 'Deleting…', async () => { const j = await BHBC.call('dgdel', { id: t.dataset.del }); if (!j.ok) throw Object.assign(new Error(j.error), { userMessage: j.error }); await window.BHBC_DG.reload(j); location.hash = parse()[bi - 1] ? link(bi) : '#study'; toast('Lesson deleted.'); }); });
   $('dgStudy').addEventListener('click', e => { const t = e.target.closest('.dgpdf'), i = at()[0], b = t && parse()[i - 1]; if (b) busy(t, 'Opening…', () => BHBC_DGPDF(Object.assign({ no: i }, b), d.ans, me())); });
 
   /* ---------- the verses, in a window: King James Version (public domain; one file for each book in bible/), with a link to the ESV on bible.com ---------- */
@@ -227,23 +227,26 @@
   }
   const tall = t => { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 192) + 'px'; };
   const tick = (k, v) => { const y = today()[0]; put(y, k, v); (d.pend.bible[y] = d.pend.bible[y] || {})[k] = v ? 1 : 0; };
-  $('dgBible').addEventListener('change', e => { if (e.target.id === 'bjText') { send(); return; } const k = e.target.dataset.k; if (k == null || ro) return; tick(+k, e.target.checked); keep(); later(900); bible(); });
+  $('dgBible').addEventListener('change', e => { if (e.target.id === 'bjText') { send(); return; } const k = e.target.dataset.k; if (k == null || ro) return; tick(+k, e.target.checked); keep(); later(500); bible(); });
   $('dgBible').addEventListener('input', e => { const t = e.target, id = t.dataset.id; if (t.id !== 'bjText' || ro) return; tall(t); d.ans[id] = d.pend.ans[id] = t.value; keep(); say('Saving…'); later(1200);
     const c = $('dgBible').querySelector('.bjg [aria-pressed=true]'), y = today()[0]; if (c) { c.classList.toggle('done', !!t.value.trim()); c.classList.toggle('ref', !t.value.trim()); } });
   $('dgBible').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const [y, tm, td] = today(), x = b.dataset, [m, n] = sel || [tm, td]; if (note === 'Saved') note = '';
     if (x.day) sel = [m, +x.day]; else if (x.today) sel = null; else if (x.first) sel = firstOpen(y);
     else if (x.mon) { const k = m + +x.mon, f = firstOpen(y, k); sel = k === tm ? null : f && f[0] === k ? f : [k, 1]; }
-    else if (x.both) { [0, 1].forEach(i => tick(place(m, n, i), 1)); keep(); later(900); }
+    else if (x.both) { [0, 1].forEach(i => tick(place(m, n, i), 1)); keep(); later(500); }
     else return; if (sel && sel[0] === tm && sel[1] === td) sel = null; bible(true);
     if (x.first || x.today) $('dgBible').querySelector('.bjh').scrollIntoView({ block: 'center' });
   });
 
   /* ---------- Individual Progress (#dgprog?p=name): how much each person has done, for Super Users and DGroup Leaders. Never the answers ---------- */
   let prog = null, pstate = '', pasked = 0, pwho = '', find = '', pshown = '';
+  const PKEY = 'bhbc-dgp', asOther = () => document.body.classList.contains('viewas'), leads = () => BHBC.me && (BHBC.me.access === 'super' || (BHBC.me.tabs || []).includes('dgroup'));
   async function getProg() {
-    if (pwho !== me()) { prog = null; pstate = ''; pasked = 0; pwho = me(); find = ''; } if (!me() || Date.now() - pasked < 15000) return; pasked = Date.now(); const who = pwho;
-    try { const j = await BHBC.call('dgprog', {}); if (who !== me()) return; if (j.ok) { prog = j; pstate = ''; } else { pstate = /Unknown action/.test(j.error) ? 'old' : 'error'; pasked = 0; } }
+    // the last list shows at once, the newest comes in behind
+    if (pwho !== me()) { const k = asOther() ? null : load(PKEY); prog = k && k.me === me() ? k.j : null; pstate = ''; pasked = 0; pwho = me(); find = ''; if (prog) draw(); }
+    if (!me() || Date.now() - pasked < 15000) return; pasked = Date.now(); const who = pwho;
+    try { const j = await BHBC.call('dgprog', {}); if (who !== me()) return; if (j.ok) { prog = j; pstate = ''; if (!asOther()) store(PKEY, { me: who, j }); } else { prog = null; if (!asOther()) localStorage.removeItem(PKEY); pstate = /Unknown action/.test(j.error) ? 'old' : 'error'; pasked = 0; } }
     catch (e) { pstate = 'error'; pasked = 0; }
     draw();
   }
@@ -270,7 +273,7 @@
   $('dgProg').addEventListener('input', e => { if (e.target.id === 'dgFind') { find = e.target.value; progress(); } });
 
   // for Add Lesson (js/dglesson.js)
-  window.BHBC_DG = { books: () => d.text ? parse() : [], added: () => d.added || [], page, reload: () => { asked = 0; return get(); },
+  window.BHBC_DG = { books: () => d.text ? parse() : [], added: () => d.added || [], page, reload: j => { if (j && j.text && !ro) { d.text = j.text; d.v = j.v; d.added = j.added || []; books = null; keep(); draw(); return Promise.resolve(); } asked = 0; return get(); },
     link: id => { const a = (d.added || []).find(x => x.id === id); return a ? link(a.b + 1, a.l + 1) : '#study'; }, onlyRefs: s => /\d/.test(s) && !/[A-Za-z]{2}/.test(s.replace(REF, '').replace(/\b(and|cf|see|read|vv?)\b/gi, '')) && s.replace(REF, '') !== s };
   let loaded = false;
   function draw() { loaded = loaded || asked > 0; const v = document.body.dataset.view; if (v === 'study') study(); else if (v === 'bible') bible(); else if (v === 'dgprog') progress(); }
@@ -278,4 +281,6 @@
   document.addEventListener('viewchange', show);
   document.addEventListener('bhbcdata', () => { mine(); if (waiting()) later(500); show(); });
   show();
+  // the first time on this phone: fetched a moment after the app has opened, so the pages are ready before anyone taps them
+  BHBC.ready().then(() => setTimeout(() => { if (!me() || asOther() || BHBC.me.access === 'student' || document.hidden) return; mine(); if (!d.text) get(); if (leads() && !load(PKEY)) getProg().then(() => { pasked = 0; }); }, 4000));
 })();

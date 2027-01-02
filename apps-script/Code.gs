@@ -97,7 +97,7 @@ function props_() {
 function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService.getScriptLock(); }
 
 function handle_(req) {
-  if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|prnqr|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
+  if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|prnqr|picget|person|meverse|dgget|dgprog|dgsave|dgadd|dgdel)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
   if (req.action === 'admin') MEMO_.quick = PropertiesService.getScriptProperties().getProperties(); // all settings in one go
   if (req.action === 'admin' && /^(list|logins)$/.test(req.op)) MEMO_.grid = []; // only reading: each tab once
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
@@ -2891,12 +2891,19 @@ function tsDay_(d) { return Utilities.formatDate(dateOf_(d), tz_(), 'd MMM yyyy'
 var STUDY_FOLDER_ID = '16PdspPsFNVxxc8OmrdK3kygyyZ4HgPjf', T_DGA = 'Study Answers', T_DGB = 'Bible Reading', DG_TICKS = 672, DG_LONG = 5000;
 var DGA_HEAD = ['Name', 'Question', 'Answer', 'Updated', 'User'], DGB_HEAD = ['Name', 'Year', 'Readings done', 'Updated', 'User', 'Ticks'];
 // -> { v: version, t: the lessons as one text, a: [{ id, b, l }] where the lessons added in the app stand (book and lesson, from 0) }
+// Reading the file from Drive takes seconds, so it is kept ready; the 30-minute timer reads it again (dgWarm_).
 function dgText_() { return cacheGet_('dgtext2') || dgMake_(); }
-function dgMake_() {
+function dgFile_(fresh) {
+  var c = fresh ? null : cacheGet_('dgfile1'); if (c) return c;
   var it = DriveApp.getFolderById(STUDY_FOLDER_ID).getFiles(), f = null;
   while (it.hasNext()) { var x = it.next(); if (/\.txt$/i.test(x.getName()) && (!f || x.getLastUpdated() > f.getLastUpdated())) f = x; }
-  var c = { v: f ? f.getId() + f.getLastUpdated().getTime() : '', t: f ? f.getBlob().getDataAsString('UTF-8') : 'BHBC Study Lessons', a: [] }, rows = dgRows_(), h = 7;
-  if (!f && !rows.length) return { v: '', t: '', a: [] };
+  c = { v: f ? f.getId() + f.getLastUpdated().getTime() : '', t: f ? f.getBlob().getDataAsString('UTF-8') : '' };
+  cachePut_('dgfile1', c, 21600); return c;
+}
+function dgWarm_() { dgFile_(true); var lock = lock_(); if (!lock.tryLock(10000)) return; try { dgMake_(); } finally { lock.releaseLock(); } }
+function dgMake_() {
+  var f = dgFile_(), c = { v: f.v, t: f.v ? f.t : 'BHBC Study Lessons', a: [] }, rows = dgRows_(), h = 7;
+  if (!f.v && !rows.length) return { v: '', t: '', a: [] };
   if (rows.length) {
     // the file is never changed: each added lesson goes after the last lesson of its book, and a new book after the last book
     var top = [], books = [], b = null;
@@ -2908,7 +2915,7 @@ function dgMake_() {
     });
     c.t = top.concat(books.map(function (y) { return '# ' + y.n + '\n' + y.x.join('\n'); })).join('\n'); c.v += '+' + rows.length + '.' + h;
   }
-  cachePut_('dgtext2', c, 600); return c;
+  cachePut_('dgtext2', c, 21600); return c;
 }
 
 /* Lessons added in the app by a Super User. Each is a row with the same marks as the file. */
@@ -2946,16 +2953,16 @@ function dgAdd_(me, req) {
     p.setProperty('dgNext', String(next)); // a number is never used twice, so an old answer can't show under a new question
     var sh = survSheet_(T_DGL, DGL_HEAD, [6]); if (!id) id = 'L' + next;
     dgPut_(sh, cur ? cur.row : Math.max(sh.getLastRow(), 1) + 1, [[n, book, text, new Date(), me.name, id]], 4);
-    tsLog_(me, (cur ? 'Changed' : 'Added') + ' the study lesson ' + n + ' in ' + book); SpreadsheetApp.flush(); dgMake_();
-    return { ok: true, id: id };
+    tsLog_(me, (cur ? 'Changed' : 'Added') + ' the study lesson ' + n + ' in ' + book); SpreadsheetApp.flush(); var nw = dgMake_();
+    return { ok: true, id: id, v: nw.v, text: nw.t, added: nw.a }; // the new lessons come along: the app doesn't have to ask again
   } finally { lock.releaseLock(); }
 }
 function dgDel_(me, req) {
   var no = dgNo_(me); if (no) return no; var lock = lock_(); lock.waitLock(25000);
   try {
-    var r = dgRows_().filter(function (x) { return x.id === String(req.id); })[0];
-    if (r) { ss_().getSheetByName(T_DGL).deleteRow(r.row); tsLog_(me, 'Deleted the study lesson ' + r.name + ' in ' + r.book); SpreadsheetApp.flush(); dgMake_(); }
-    return { ok: true };
+    var nw, r = dgRows_().filter(function (x) { return x.id === String(req.id); })[0];
+    if (r) { ss_().getSheetByName(T_DGL).deleteRow(r.row); tsLog_(me, 'Deleted the study lesson ' + r.name + ' in ' + r.book); SpreadsheetApp.flush(); nw = dgMake_(); }
+    return nw && nw.t ? { ok: true, v: nw.v, text: nw.t, added: nw.a } : { ok: true };
   } finally { lock.releaseLock(); }
 }
 // req: { have: the version of the lessons this phone keeps }
@@ -2965,10 +2972,14 @@ function dgGet_(me, req) {
   out.v = x.v; if (x.v && req.have !== x.v) out.text = x.t; if (me.access === 'super') out.added = x.a || [];
   if (me.ro) return out;
   var a = ss_().getSheetByName(T_DGA), b = ss_().getSheetByName(T_DGB);
-  if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { if (String(r[4]) === me.user && r[2] !== '') out.ans[String(r[1])] = String(r[2]); });
-  if (b && b.getLastRow() > 1) b.getRange(2, 1, b.getLastRow() - 1, 6).getValues().forEach(function (r) { if (String(r[4]) === me.user) out.bible[String(r[1])] = String(r[5]).slice(1); });
+  dgAll_(a).forEach(function (r) { if (String(r[4]) === me.user && r[2] !== '') out.ans[String(r[1])] = String(r[2]); });
+  dgAll_(b).forEach(function (r) { if (String(r[4]) === me.user) out.bible[String(r[1])] = String(r[5]).slice(1); });
   return out;
 }
+// every row of the tab under its heading, in one trip
+function dgAll_(sh) { return sh ? sh.getDataRange().getValues().slice(1) : []; }
+// Answers and ticks have their own queue, so they don't wait for the schedules to be saved, nor the other way round
+function dgLock_() { try { return LockService.getDocumentLock(); } catch (e) { return null; } }
 function canDg_(me) { return me.access === 'super' || (me.tabs || []).indexOf('dgroup') >= 0; }
 // -> people: [{ name, q: [numbers of the questions answered], b: [readings done in each month of this year], at: last saved }]
 function dgProg_(me) {
@@ -2976,8 +2987,8 @@ function dgProg_(me) {
   var y = Utilities.formatDate(new Date(), tz_(), 'yyyy'), by = {}, list = [], a = ss_().getSheetByName(T_DGA), b = ss_().getSheetByName(T_DGB);
   accessRows_().forEach(function (r) { if (r.access !== 'student' && !by[r.user]) list.push(by[r.user] = { name: r.name, q: [], b: [], at: 0 }); });
   var when = function (p, d) { if (d instanceof Date && d.getTime() > p.at) p.at = d.getTime(); };
-  if (a && a.getLastRow() > 1) a.getRange(2, 1, a.getLastRow() - 1, 5).getValues().forEach(function (r) { var p = by[String(r[4])]; if (!p) return; when(p, r[3]); if (String(r[2]).trim()) p.q.push(+r[1]); });
-  if (b && b.getLastRow() > 1) b.getRange(2, 1, b.getLastRow() - 1, 6).getValues().forEach(function (r) {
+  dgAll_(a).forEach(function (r) { var p = by[String(r[4])]; if (!p) return; when(p, r[3]); if (String(r[2]).trim()) p.q.push(+r[1]); });
+  dgAll_(b).forEach(function (r) {
     var p = by[String(r[4])]; if (!p) return; when(p, r[3]); if (String(r[1]) !== y) return;
     for (var m = 0, t = String(r[5]).slice(1); m < 12; m++) p.b.push(t.substr(m * 56, 56).split('1').length - 1);
   });
@@ -2986,24 +2997,27 @@ function dgProg_(me) {
 // req: { ans: { question: answer }, bible: { year: { place: 0|1 } } }. Only what changed is sent, so two phones of one person don't undo each other.
 function dgSave_(me, req) {
   var ans = req.ans || {}, bib = req.bible || {}, ids = Object.keys(ans).filter(function (k) { return /^\d{1,6}$/.test(k); }).slice(0, 400), ys = Object.keys(bib).filter(function (y) { return /^20\d\d$/.test(y); }).slice(0, 5), now = new Date();
-  var lock = lock_(); lock.waitLock(25000);
+  var lock = dgLock_() || lock_(); lock.waitLock(25000);
+  // the tab and all its rows, in one trip; a new or empty one gets its heading first
+  var tab = function (name, head, hide) { var s = ss_().getSheetByName(name), v = s ? s.getDataRange().getValues() : []; if (!v.length || String(v[0][0]).trim() === '') { s = survSheet_(name, head, hide); v = s.getDataRange().getValues(); } return { sh: s, last: v.length, rows: v.slice(1) }; };
   try {
     if (ids.length) {
-      var sh = survSheet_(T_DGA, DGA_HEAD, [5]), last = sh.getLastRow(), at = {}, add = [];
-      if (last > 1) sh.getRange(2, 1, last - 1, 5).getValues().forEach(function (r, i) { if (String(r[4]) === me.user) at[String(r[1])] = i + 2; });
+      var ta = tab(T_DGA, DGA_HEAD, [5]), sh = ta.sh, last = ta.last, at = {}, add = [];
+      ta.rows.forEach(function (r, i) { if (String(r[4]) === me.user) at[String(r[1])] = i + 2; });
       ids.forEach(function (k) {
         var row = [me.name, k, String(ans[k] == null ? '' : ans[k]).slice(0, DG_LONG), now, me.user];
-        if (at[k]) dgPut_(sh, at[k], [row], 4); else if (row[2]) add.push(row);
+        if (at[k]) sh.getRange(at[k], 1, 1, 5).setValues([row]); else if (row[2]) add.push(row);
       });
       if (add.length) dgPut_(sh, Math.max(last, 1) + 1, add, 4);
     }
     ys.forEach(function (y) {
-      var sb = survSheet_(T_DGB, DGB_HEAD, [5, 6]), lb = sb.getLastRow(), row = 0, t = '';
-      if (lb > 1) sb.getRange(2, 1, lb - 1, 6).getValues().forEach(function (r, i) { if (String(r[4]) === me.user && String(r[1]) === y) { row = i + 2; t = String(r[5]).slice(1); } });
+      var tb = tab(T_DGB, DGB_HEAD, [5, 6]), sb = tb.sh, lb = tb.last, row = 0, t = '';
+      tb.rows.forEach(function (r, i) { if (String(r[4]) === me.user && String(r[1]) === y) { row = i + 2; t = String(r[5]).slice(1); } });
       var l = t.split(''); while (l.length < DG_TICKS) l.push('0');
       Object.keys(bib[y] || {}).forEach(function (k) { if (/^\d{1,3}$/.test(k) && +k < DG_TICKS) l[+k] = bib[y][k] ? '1' : '0'; });
       // the t in front keeps the sheet from reading the ticks as a number
-      dgPut_(sb, row || Math.max(lb, 1) + 1, [[me.name, y, String(l.filter(function (c) { return c === '1'; }).length), now, me.user, 't' + l.join('')]], 4);
+      var nr = [[me.name, y, String(l.filter(function (c) { return c === '1'; }).length), now, me.user, 't' + l.join('')]];
+      if (row) sb.getRange(row, 1, 1, 6).setValues(nr); else dgPut_(sb, Math.max(lb, 1) + 1, nr, 4); // a row that is there has its formats already
     });
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
@@ -3014,6 +3028,10 @@ function dgPut_(sh, row, rows, dateCol) {
 }
 // a user name changed (to): the answers and ticks go along. A person was removed: theirs are deleted, so nobody who gets that name later sees them.
 function dgUser_(from, to) {
+  var lock = dgLock_(); if (lock) lock.waitLock(25000); // rows move: no answer may be saved meanwhile
+  try { dgUserDo_(from, to); SpreadsheetApp.flush(); } finally { if (lock) lock.releaseLock(); }
+}
+function dgUserDo_(from, to) {
   [T_DGA, T_DGB].forEach(function (n) {
     var sh = ss_().getSheetByName(n); if (!sh || sh.getLastRow() < 2) return;
     var l = sh.getRange(2, 5, sh.getLastRow() - 1, 1).getValues();
@@ -3399,6 +3417,7 @@ function refreshFeeds() {
   MEMO_ = {};
   try { annTick_(true); } catch (e) { console.error('announcements: ' + e); }
   try { occTick_(); } catch (e) { console.error('birthdays: ' + e); }
+  try { dgWarm_(); } catch (e) { console.error('study: ' + e); }
   try { ssRemind_(); } catch (e) { console.error('reminders: ' + e); }
   try { base_(true); } catch (e) { console.error('warm: ' + e); } // a fresh copy of the data for the next half hour
 }

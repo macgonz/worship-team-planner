@@ -173,7 +173,7 @@
       if (!book) return say(E.book === '+' ? 'Type the name of the new book.' : 'Choose a book for this lesson.', E.book === '+' ? 'dgaFresh' : 'dgaBook'); if (!E.name.trim()) return say('Type the name of the lesson.', 'dgaName'); if (!nQ()) return say('Mark at least one line as a question.');
       busy(b, 'Saving…', async () => { const j = await BHBC.call('dgadd', { id: E.id, book, n: E.name.trim(), items: clean() });
         if (!j.ok) throw oops(/Unknown action/.test(j.error) ? 'The new script has to be installed in your Google Sheet first.' : j.error || 'The lesson could not be saved. Please try again.');
-        const was = E.id; E = null; key = ''; toast(was ? 'Saved.' : 'Lesson added.'); await BHBC_DG.reload(); location.hash = BHBC_DG.link(j.id); }, er); }
+        const was = E.id; E = null; key = ''; toast(was ? 'Saved.' : 'Lesson added.'); await BHBC_DG.reload(j); location.hash = BHBC_DG.link(j.id); }, er); }
   });
   window.BHBC_LESSON = { draw, left, read, paged };
 })();
