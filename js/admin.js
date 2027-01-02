@@ -9,7 +9,7 @@
   const LVN = Object.fromEntries(LV.map(x => [x[0], x[1]]));
   const TABN = { schedules: 'Prayer Meeting', survey: 'Surveys', finance: 'Finance', meetings: 'Meetings', pastor: 'Preachers’ Corner (can post)', announce: 'Announcement (can post)', dgroup: 'DGroup Leader' };
   const FIL = [['all', 'Everyone'], ['admins', 'Admins'], ['never', 'Never logged in'], ['locked', 'Locked out']];
-  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false;
+  let people = [], team = [], fil = 'all', loaded = false, busy = false, cur = null, lvl = 'user', lastCode = null, nm = false, st = false, sv = false; // sv: the script looks by itself if someone else changed the person
   const shown = t => t === 'pastor' ? !(window.PASTOR && PASTOR.old) : t !== 'announce' || (window.ANNS && ANNS.tab); // the sections this script knows
   const isSuper = () => BHBC.me && BHBC.me.access === 'super';
   const meUser = () => (localStorage.getItem('bhbc-user') || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -25,8 +25,8 @@
   // The last lists are kept on this device: the pages open with them at once, and the newest ones come in behind.
   const AKEY = 'bhbc-adm', viewing = () => document.body.classList.contains('viewas'), errHtml = m => `<div class="card pad"><p>${esc(m)}</p></div>`;
   let both = false, hist = null, trip = null, at = 0, turn = 0, sure = false; // trip: the request under way, at: when the lists last came in, turn: goes up with each save, sure: the list on screen is the newest
-  { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; hist = c.hist || null; loaded = true; } }
-  const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, hist });
+  { const c = window.load(AKEY); if (c && isSuper() && c.me === BHBC.me.name && Array.isArray(c.people)) { people = c.people; team = c.team || []; nm = !!c.nm; st = !!c.st; sv = !!c.sv; hist = c.hist || null; loaded = true; } }
+  const keep = () => store(AKEY, { me: BHBC.me.name, people, team, nm, st, sv, hist });
   const drawOn = () => { if (document.body.dataset.view === 'admin') { follow(); draw(); } if (document.body.dataset.view === 'groups') drawAcc(); if (hist && document.body.dataset.view === 'logins') drawHist(); };
   // both lists in one trip; a script from before this answers with the people only, then the log-ins are asked for after it
   function fetchAll() {
@@ -35,7 +35,7 @@
     return trip = (async () => {
       const j = await BHBC.call('admin', { op: 'list', log: 1 }); if (!j.ok) throw new Error(j.error);
       const was = JSON.stringify([people, team, nm, st, hist]);
-      if (t === turn) { people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; } // a save that came in between has newer ones
+      if (t === turn) { people = j.people; team = j.team || []; nm = !!j.nm; st = !!j.st; sv = !!j.sv; } // a save that came in between has newer ones
       if (j.log) hist = j.log;
       both = !!j.log; loaded = sure = true; at = Date.now(); keep(); if (JSON.stringify([people, team, nm, st, hist]) !== was) drawOn();
       return !!j.log;
@@ -153,11 +153,14 @@
     was0 = formNow(); $('admodal').hidden = false; side(); draw(); if (!p) $('adName').focus();
   }
   // the schedules and lists get the new name in the background; if this fails, the script does it with the next opening of the app
-  async function link() { try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy) { turn++; people = j.people; team = j.team; keep(); follow(); draw(); } } catch (e) { /* later */ } }
+  // once for a few saves in a row; a list asked for before a newer save is not used
+  let linkT = 0;
+  function link(now) { clearTimeout(linkT); linkT = setTimeout(async () => { const t = turn; try { const j = await BHBC.call('admin', { op: 'link' }); if (j.ok && !busy && t === turn) { turn++; people = j.people; team = j.team; keep(); follow(); draw(); if (cur) nameWarn(); } } catch (e) { /* later */ } }, now ? 0 : 1200); }
   async function run(btn, label, data, after) {
     if (busy) return; busy = true; const was = btn.textContent; btn.disabled = true; btn.textContent = label; $('adMsg').textContent = '';
     try {
       const j = await BHBC.call('admin', data);
+      if (j.changed) { turn++; people = j.people; keep(); draw(); const now = cur && people.find(p => p.user === cur.user); if (now) open(now); $('adMsg').textContent = j.error; return; }
       if (!j.ok) { $('adMsg').textContent = j.error || 'Not saved.'; return; }
       turn++; people = j.people || people; team = j.team || team; keep(); draw(); after(j);
     } catch (e) { $('adMsg').textContent = 'Can’t reach the spreadsheet. Check your internet connection, then try again.'; }
@@ -183,7 +186,7 @@
     // the list may still be the copy from last time: look first if someone else changed this person since
     if (cur && !busy) {
       const b = $('adSave'), c = cur;
-      if (!sure) {
+      if (!sure && !sv) {
         busy = b.disabled = true; b.textContent = 'Saving…';
         try { await fetchAll(); } catch (e) { /* no internet: saving says so */ }
         busy = b.disabled = false; b.textContent = 'Save';
@@ -192,10 +195,10 @@
       const now = people.find(p => p.user === c.user);
       if (sure && !same(now, c)) { if (now) open(now); else if (docked()) { done(); toast('This person was just removed by someone else.'); return; } $('adMsg').textContent = now ? 'Someone else just changed this person. This is the newest. Make your change again.' : 'This person was just removed by someone else.'; return; }
     }
-    const was = cur && cur.name;
-    run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs } }, j => {
+    const was = cur && cur.name, match = !!team.find(t => t !== name && bareName(name) !== name && t.toLowerCase() === bareName(name).toLowerCase()); // match: the schedules still have the name without its title
+    run($('adSave'), 'Saving…', { op: 'put', person: { orig: cur ? cur.user : '', name, user, level: lvl, tabs, match, seen: cur && { name: cur.name, userRaw: cur.userRaw, level: cur.level, tabs: cur.tabs } } }, j => {
       const old = cur; done(user); toast(old ? 'Saved. ' + name + ' sees the change the next time the app opens.' : 'Added ' + name + '. They make their own password the first time they log in.');
-      if (j.link) { if (was) team = team.map(t => t.toLowerCase() === was.toLowerCase() ? name : t); draw(); link(); }
+      if (j.link) { if (was) team = team.map(t => t.toLowerCase() === was.toLowerCase() ? name : t); draw(); link(was !== name || match); }
     });
   };
   $('adDel').onclick = () => {

@@ -98,7 +98,8 @@ function lock_() { MEMO_.quick = MEMO_.ss = MEMO_.ssv = null; return LockService
 
 function handle_(req) {
   if (/^(login|load|save|ssfile|ssget|ssnotify|prn|prnfile|prnget|prndrop|prnqr|picget|person|meverse)$/.test(req.action)) MEMO_.quick = PropertiesService.getScriptProperties().getProperties();
-  if (req.action === 'admin' && /^(list|logins)$/.test(req.op)) { MEMO_.quick = PropertiesService.getScriptProperties().getProperties(); MEMO_.grid = []; } // only reading: all settings in one go, each tab once
+  if (req.action === 'admin') MEMO_.quick = PropertiesService.getScriptProperties().getProperties(); // all settings in one go
+  if (req.action === 'admin' && /^(list|logins)$/.test(req.op)) MEMO_.grid = []; // only reading: each tab once
   if (req.action === 'login') { MEMO_.grid = []; ensureTabsCol_(); } // the Access tab is read once
   speakerSetup_();
   pmImport27_();
@@ -3810,7 +3811,7 @@ function adminList_(noTeam, kept) {
     if (tc.name && tl >= 2) vals_(tsh, 2, 1, tl - 1, tc.w).forEach(function (r) { var n = String(r[tc.name - 1]).trim(); if (n) team.push(n); });
     if (kept) cachePut_(tk, team, 21600);
   }
-  return { ok: true, people: out, team: team, nm: 1, st: SS_OPEN ? 1 : 0 }; // nm: a new display name goes to the schedules too
+  return { ok: true, people: out, team: team, nm: 1, sv: 1, st: SS_OPEN ? 1 : 0 }; // nm: a new display name goes to the schedules too, sv: a save looks by itself if someone else changed the person
 }
 /* ----- a new Display Name goes everywhere ----- */
 // The app links people to the schedules by their Display Name. So when it changes (Ivan to Bro. Ivan), on the Admin tab or on the Access tab of the
@@ -3946,6 +3947,9 @@ function admin_(me, req) {
       var p = req.person || {}, was = p.orig ? find(p.orig) : null, user = normUser_(p.user), name = String(p.name || '').trim().replace(/\s+/g, ' ');
       var lvl = LEVELS[p.level] ? p.level : 'user';
       if (p.orig && !was) return { ok: false, error: 'That person is no longer on the Access tab. Close this and try again.' };
+      // p.seen: how the person was on the screen. Someone else may have changed them since: then nothing is saved and the newest is shown
+      if (was && p.seen) { var nowP = adminList_(true).people.filter(function (x) { return x.user === was.user; })[0], sn = p.seen, tj = function (t) { return (t || []).slice().sort().join(); };
+        if (!nowP || nowP.name !== sn.name || nowP.userRaw !== sn.userRaw || nowP.level !== sn.level || tj(nowP.tabs) !== tj(sn.tabs)) return { ok: false, changed: true, error: 'Someone else just changed this person. This is the newest. Make your change again.', people: adminList_(true).people }; }
       if (!user) return { ok: false, error: 'Type a user name.' };
       if (!name) return { ok: false, error: 'Type a display name.' };
       if (rows.some(function (x) { return x.user === user && x !== was; })) return { ok: false, error: 'Someone already has the user name “' + user + '”.' };
@@ -3959,8 +3963,10 @@ function admin_(me, req) {
       set(c.user, String(p.user).trim()); set(c.name, name); set(c.role, LEVELS[lvl][0]); set(c.acc, LEVELS[lvl][1]);
       set(c.tabs, lvl === 'super' || lvl === 'student' ? '' : (p.tabs || []).filter(function (t) { return TAB_NAME[t]; }).map(function (t) { return TAB_NAME[t]; }).join(', '));
       sh.getRange(row, 1, 1, c.w).setValues([vals]); grid[row - 1] = vals;
-      // changing the schedules and lists takes longer (about 15 tabs), so it is written down here and done right after the answer
-      linkLater_(plan.map); res.link = true;
+      // Changing the schedules and lists takes longer (about 15 tabs, and nobody can save meanwhile), so it is written down here and done right after
+      // the answer, and only when a name can be different: not for a new level or section. The app asks for 'link' each time, to get the data ready.
+      if (!was || was.name !== name || was.user !== user || (was.access === 'student') !== (lvl === 'student') || p.match) linkLater_(plan.map);
+      res.link = true;
       if (!was) log.push('Admin: added ' + name + ' (' + LEVEL_NAME[lvl] + ')');
       else {
         var ch = [];
